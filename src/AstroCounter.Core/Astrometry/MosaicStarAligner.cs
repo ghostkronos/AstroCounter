@@ -268,7 +268,10 @@ public static class MosaicStarAligner
             double fittedRotationDeg = Math.Atan2(tB, tA) * (180.0 / Math.PI);
 
             double derivedPixelScale = referencePanel.Wcs.PixelScaleArcsec / (fittedScale > 1e-6 ? fittedScale : 1.0);
-            double derivedRotation = (referencePanel.Wcs.RotationDegrees + fittedRotationDeg + 360.0) % 360.0;
+            double derivedRotation = referencePanel.Wcs.RotationDegrees + fittedRotationDeg;
+            // A mirrored panel sees the roll angle with the opposite sense.
+            if (bestMirrored) derivedRotation = -derivedRotation;
+            derivedRotation = ((derivedRotation % 360.0) + 360.0) % 360.0;
 
             solvedWcs = new WcsMatrix(
                 centerCoordinates: centerCelestial,
@@ -305,6 +308,17 @@ public static class MosaicStarAligner
             double finalDegPerPx = referencePanel.Wcs.PixelScaleArcsec / 3600.0;
             double finalRotDeg = referencePanel.Wcs.RotationDegrees;
 
+            // Total parity relative to the sky = panel-vs-reference mirroring combined with the reference's own flip.
+            bool totalFlip = referencePanel.Wcs.IsFlippedHorizontally ^ bestMirrored;
+            if (referencePanel.Wcs.IsFlippedHorizontally)
+            {
+                for (int i = 0; i < matchedSkyPairs.Count; i++)
+                {
+                    var (u, sky) = matchedSkyPairs[i];
+                    matchedSkyPairs[i] = ((unalignedPanel.Width - u.X, u.Y), sky);
+                }
+            }
+
             for (int iter = 0; iter < 2; iter++)
             {
                 var tanWcs = new WcsMatrix(centerCoord, 0.0, 0.0, 3600.0, 0.0, 1000, 1000);
@@ -323,7 +337,9 @@ public static class MosaicStarAligner
                     double vCenter = (sb * unalignedCenterX) + (sa * unalignedCenterY) + sty;
                     centerCoord = tanWcs.PixelToEquatorial(uCenter, vCenter);
                     finalDegPerPx = Math.Sqrt((sa * sa) + (sb * sb));
-                    finalRotDeg = ((Math.Atan2(sb, sa) * (180.0 / Math.PI)) % 360.0 + 360.0) % 360.0;
+                    double fitRot = Math.Atan2(sb, sa) * (180.0 / Math.PI);
+                    if (totalFlip) fitRot = -fitRot;
+                    finalRotDeg = ((fitRot % 360.0) + 360.0) % 360.0;
                 }
             }
 
@@ -335,7 +351,7 @@ public static class MosaicStarAligner
                 rotationDegrees: finalRotDeg,
                 imageWidth: unalignedPanel.Width,
                 imageHeight: unalignedPanel.Height,
-                isFlippedHorizontally: referencePanel.Wcs.IsFlippedHorizontally ^ bestMirrored);
+                isFlippedHorizontally: totalFlip);
         }
 
         bool tr = CataloguePlateSolver.UseTurkishLanguage;

@@ -118,9 +118,11 @@ public static class MosaicStarCounter
         // Container for detections from each panel: Panel -> list of (local star, sky coordinate)
         var panelDetectionResults = new ConcurrentDictionary<string, List<(AstrophotographyObject Star, CelestialCoordinates Sky)>>();
 
-        // Parallel processing across panels with controlled concurrency
-        int maxConcurrency = Math.Clamp(Environment.ProcessorCount, 1, 8);
+        // Full-resolution frames are large and a DirectML session is not safe for concurrent runs.
+        bool usesNeuralModel = engine != null && engine.Mode != AstroCounter.Core.Inference.DetectionEngineMode.Photometric;
+        int maxConcurrency = usesNeuralModel ? 1 : Math.Clamp(Environment.ProcessorCount / 4, 1, 3);
         using var semaphore = new SemaphoreSlim(maxConcurrency);
+        var recommendedThresholds = new ConcurrentDictionary<string, float>();
 
         var tasks = activePanels.Select(async panel =>
         {
@@ -141,58 +143,29 @@ public static class MosaicStarCounter
                         : $"Counting stars in '{panel.Name}' at full resolution ({panel.Width}x{panel.Height} px)",
                     Math.Max(0.05f, (float)currentDone / totalPanels * 0.80f)));
 
-                IReadOnlyList<AstrophotographyObject>? stars = panel.DetectedStars;
-
-                if (stars == null || stars.Count == 0)
+                // Detection runs on the thread pool so the caller (the UI) stays responsive.
+                await Task.Run(async () =>
                 {
-                    if (engine != null && engine.Mode != AstroCounter.Core.Inference.DetectionEngineMode.Photometric &&
-                        !string.IsNullOrEmpty(panel.FilePath) && File.Exists(panel.FilePath))
+                    string countKey = $"{engine?.Mode}|{config.MinConfidence:F3}|{panel.FilePath}";
+                    var stars = panel.CountedStarsKey == countKey ? panel.CountedStars : null;
+
+                    if (stars == null)
                     {
-                        var dlRes = await engine.ProcessImageAsync(panel.FilePath, config, null, cancellationToken);
-                        stars = dlRes.AllObjects;
-                    }
-                    else
-                    {
-                        SKBitmap? bmp = null;
-                        bool shouldDispose = false;
-
-                        if (panel.CachedSkiaBitmap is SKBitmap skb1)
+                        stars = await DetectPanelStarsAsync(panel, config, engine, cancellationToken);
+                        if (stars != null)
                         {
-                            bmp = skb1;
+                            panel.CountedStars = stars;
+                            panel.CountedStarsKey = countKey;
+                            panel.DetectedStars ??= stars;
+                            recommendedThresholds[panel.Id] =
+                                AutoConfidenceCalculator.ComputeOptimalThreshold(stars, panel.IsLossyFormat);
                         }
-                        else if (panel.CachedBitmap is SKBitmap skb2)
+                        else
                         {
-                            bmp = skb2;
-                        }
-                        else if (!string.IsNullOrEmpty(panel.FilePath) && File.Exists(panel.FilePath))
-                        {
-                            bmp = ImagePreprocessor.LoadImage(panel.FilePath);
-                            shouldDispose = true;
-                        }
-
-                        if (bmp == null)
-                        {
-                            bmp = new SKBitmap(Math.Max(100, panel.Width), Math.Max(100, panel.Height));
-                            shouldDispose = true;
-                        }
-
-                        try
-                        {
-                            stars = PhotometricStarFinder.DetectStars(bmp, config, cancellationToken: cancellationToken);
-                        }
-                        finally
-                        {
-                            if (shouldDispose)
-                            {
-                                bmp.Dispose();
-                            }
+                            // No pixel source available: fall back to whatever was detected earlier.
+                            stars = panel.DetectedStars ?? Array.Empty<AstrophotographyObject>();
                         }
                     }
-
-                    float optimalConf = AutoConfidenceCalculator.ComputeOptimalThreshold(stars, panel.IsLossyFormat);
-                    panel.AutoConfidenceThreshold = optimalConf;
-                    panel.DetectedStars = stars;
-                }
 
                     var panelStars = new List<(AstrophotographyObject Star, CelestialCoordinates Sky)>(stars.Count);
                     var panelWcs = panel.Wcs ?? masterWcs;
@@ -206,24 +179,34 @@ public static class MosaicStarCounter
 
                     panelDetectionResults[panel.Id] = panelStars;
                     Interlocked.Add(ref rawDetectionsSum, stars.Count);
+                }, cancellationToken);
 
-                    int completed = Interlocked.Increment(ref completedCount);
-                    progress?.Report(new MosaicCountingProgress(
-                        completed,
-                        totalPanels,
-                        rawDetectionsSum,
-                        rawDetectionsSum,
-                        panel.Name,
-                        (float)completed / totalPanels * 0.85f));
+                int completed = Interlocked.Increment(ref completedCount);
+                progress?.Report(new MosaicCountingProgress(
+                    completed,
+                    totalPanels,
+                    rawDetectionsSum,
+                    rawDetectionsSum,
+                    panel.Name,
+                    (float)completed / totalPanels * 0.85f));
             }
             finally
             {
                 semaphore.Release();
             }
-        });
+        }).ToList();
 
         await Task.WhenAll(tasks);
         cancellationToken.ThrowIfCancellationRequested();
+
+        // Raised on the caller's context: these setters notify UI listeners.
+        foreach (var panel in activePanels)
+        {
+            if (recommendedThresholds.TryGetValue(panel.Id, out float optimalConf))
+            {
+                panel.AutoConfidenceThreshold = optimalConf;
+            }
+        }
 
         // Step 2: Celestial Coordinate Merging & Deduplication across overlapping panels
         // Uses high-performance spherical angular hash partitioning
@@ -235,8 +218,11 @@ public static class MosaicStarCounter
 
         var projectionWcs = targetWcs ?? masterWcs;
 
+        // Same rule and same panel indexes as the viewer, so each star lands on its own photo.
         var (deduplicatedStars, overlapCount, panelDetails) = MergeAndDeduplicate(
-            activePanels, panelDetectionResults, matchToleranceArcsec, projectionWcs, equirectangularProjection);
+            activePanels, mosaicProject.Panels, panelDetectionResults, matchToleranceArcsec,
+            mosaicProject.Count > 1 && !mosaicProject.Panels.Any(p => p.IsSolved) ? null : projectionWcs,
+            equirectangularProjection);
 
         stopwatch.Stop();
 
@@ -257,6 +243,31 @@ public static class MosaicStarCounter
             masterWcs);
     }
 
+    private static async Task<IReadOnlyList<AstrophotographyObject>?> DetectPanelStarsAsync(
+        MosaicPanel panel,
+        TilingConfig config,
+        AstroCounter.Core.Inference.IInferenceEngine? engine,
+        CancellationToken cancellationToken)
+    {
+        bool hasFile = !string.IsNullOrEmpty(panel.FilePath) && File.Exists(panel.FilePath);
+        if (engine != null && hasFile)
+        {
+            var result = await engine.ProcessImageAsync(panel.FilePath!, config, null, cancellationToken);
+            return result.AllObjects;
+        }
+
+        var cached = panel.CachedSkiaBitmap as SKBitmap ?? panel.CachedBitmap as SKBitmap;
+        if (cached != null)
+        {
+            return PhotometricStarFinder.DetectStars(cached, config, cancellationToken: cancellationToken);
+        }
+
+        if (!hasFile) return null;
+
+        using var bmp = ImagePreprocessor.LoadImage(panel.FilePath!);
+        return PhotometricStarFinder.DetectStars(bmp, config, cancellationToken: cancellationToken);
+    }
+
     /// <summary>
     /// Deduplicates multi-panel star observations within celestial coordinate angular tolerance
     /// and projects unified stars onto the master mosaic canvas coordinate system.
@@ -264,13 +275,22 @@ public static class MosaicStarCounter
     private static (List<AstrophotographyObject> Deduplicated, int OverlapCount, List<PanelCountDetail> Details)
         MergeAndDeduplicate(
             List<MosaicPanel> panels,
+            IReadOnlyList<MosaicPanel> allPanels,
             ConcurrentDictionary<string, List<(AstrophotographyObject Star, CelestialCoordinates Sky)>> panelDetections,
             double matchToleranceArcsec,
-            WcsMatrix projectionWcs,
+            WcsMatrix? projectionWcs,
             EquirectangularProjection? equirectangularProjection = null)
     {
-        // Spherical hash grid: cell size ~ 30 arcsec (0.00833 deg)
-        const double cellSizeDeg = 0.008333; // 30 arcseconds
+        // Two photos of one star disagree by alignment residuals and lens distortion: a pixel or two of either photo.
+        // A fixed few arcseconds is far below one pixel of a camera-lens frame, so overlaps were never merged.
+        static double PanelTolerance(MosaicPanel p, double baseArcsec)
+            => Math.Max(baseArcsec, p.IsSolved && p.Wcs != null ? p.Wcs.PixelScaleArcsec * 2.5 : 0.0);
+
+        double maxToleranceArcsec = panels.Select(p => PanelTolerance(p, matchToleranceArcsec)).DefaultIfEmpty(matchToleranceArcsec).Max();
+
+        // Cells are at least as large as the widest tolerance, so neighbours one cell away cover every match.
+        double cellSizeDeg = Math.Max(30.0, maxToleranceArcsec) / 3600.0;
+        int totalRaBins = (int)Math.Ceiling(360.0 / cellSizeDeg);
         var skyGrid = new Dictionary<long, List<CelestialStarRecord>>();
 
         var panelDetails = new List<PanelCountDetail>(panels.Count);
@@ -289,6 +309,22 @@ public static class MosaicStarCounter
             }
 
             int panelUnique = 0;
+            double panelTolerance = PanelTolerance(panel, matchToleranceArcsec);
+
+            // A lone panel has nothing to merge with, so the caller's WCS is used as given.
+            if (!panel.IsSolved && panels.Count > 1)
+            {
+                // The placeholder WCS says nothing about the sky, so these stars cannot be matched to other panels.
+                foreach (var (star, sky) in detections)
+                {
+                    unifiedList.Add(new CelestialStarRecord(
+                        nextId++, sky, star.Confidence, star.Snr, star.ClassName, star.Box.Width,
+                        panel.Id, star.CenterX, star.CenterY) { HasSky = false });
+                }
+
+                panelDetails.Add(new PanelCountDetail(panel.Id, panel.Name, detections.Count, detections.Count));
+                continue;
+            }
 
             for (int i = 0; i < detections.Count; i++)
             {
@@ -300,19 +336,22 @@ public static class MosaicStarCounter
                 int raBin = (int)Math.Floor(ra / cellSizeDeg);
                 int decBin = (int)Math.Floor(dec / cellSizeDeg);
 
-                // Account for declination convergence towards celestial poles:
-                // delta_RA = delta_theta / cos(Dec)
-                double cosDec = Math.Max(0.05, Math.Cos(dec * (Math.PI / 180.0)));
-                int maxRaStep = Math.Clamp((int)Math.Ceiling(1.0 / cosDec), 1, 10);
-                const int totalRaBins = 43200; // 360.0 / 0.008333333333333333
+                // RA cells shrink towards the poles: widen the RA search by 1/cos(Dec) at the cell edge nearest
+                // the pole, and search every RA cell where the neighbourhood touches the pole.
+                double edgeDec = Math.Min(90.0, Math.Abs(dec) + (2.0 * cellSizeDeg));
+                double cosEdge = Math.Cos(edgeDec * (Math.PI / 180.0));
+                int raSteps = cosEdge > 1e-6 ? (int)Math.Ceiling(1.0 / cosEdge) + 1 : totalRaBins;
+                bool allRa = (2 * raSteps) + 1 >= totalRaBins;
 
-                // Search neighboring cells for matching star within tolerance (including 0°/360° RA wrap-around)
+                // Nearest earlier record from a different photo; one record takes at most one star per photo.
                 CelestialStarRecord? match = null;
-                double bestDistArcsec = matchToleranceArcsec;
+                double bestDistArcsec = double.MaxValue;
 
-                for (int dRa = -maxRaStep; dRa <= maxRaStep && match == null; dRa++)
+                int raFrom = allRa ? 0 : -raSteps;
+                int raTo = allRa ? totalRaBins - 1 : raSteps;
+                for (int dRa = raFrom; dRa <= raTo; dRa++)
                 {
-                    int neighborRa = (raBin + dRa) % totalRaBins;
+                    int neighborRa = allRa ? dRa : (raBin + dRa) % totalRaBins;
                     if (neighborRa < 0) neighborRa += totalRaBins;
 
                     for (int dDec = -1; dDec <= 1; dDec++)
@@ -323,12 +362,14 @@ public static class MosaicStarCounter
                             for (int k = 0; k < cellStars.Count; k++)
                             {
                                 var existing = cellStars[k];
+                                if (existing.PanelIds.Contains(panel.Id)) continue;
+
                                 double distArcsec = sky.AngularDistanceTo(existing.Sky) * 3600.0;
-                                if (distArcsec <= bestDistArcsec)
+                                double pairTolerance = Math.Max(panelTolerance, existing.ToleranceArcsec);
+                                if (distArcsec <= pairTolerance && distArcsec < bestDistArcsec)
                                 {
                                     bestDistArcsec = distArcsec;
                                     match = existing;
-                                    break;
                                 }
                             }
                         }
@@ -340,6 +381,8 @@ public static class MosaicStarCounter
                     // Duplicate observation in overlap region: merge data
                     overlapCount++;
                     match.ObservationCount++;
+                    match.PanelIds.Add(panel.Id);
+                    match.Observations.Add(new PanelObservation(panel.Id, star.Confidence));
                     match.MaxConfidence = Math.Max(match.MaxConfidence, star.Confidence);
                     match.MaxSnr = Math.Max(match.MaxSnr, star.Snr);
                 }
@@ -356,7 +399,8 @@ public static class MosaicStarCounter
                         star.Box.Width,
                         panel.Id,
                         star.CenterX,
-                        star.CenterY);
+                        star.CenterY) { ToleranceArcsec = panelTolerance };
+                    rec.PanelIds.Add(panel.Id);
 
                     long myKey = (((long)raBin) << 32) ^ ((long)decBin & 0xFFFFFFFFL);
                     if (!skyGrid.TryGetValue(myKey, out var list))
@@ -374,9 +418,9 @@ public static class MosaicStarCounter
 
         // Precompute exact 2D canvas affine transforms for each panel so every star sits 1:1 on its photo pixel in 2D
         var panelTransforms = new Dictionary<string, (double M11, double M12, double M21, double M22, double OffsetX, double OffsetY)>(panels.Count);
-        for (int pIdx = 0; pIdx < panels.Count; pIdx++)
+        for (int pIdx = 0; pIdx < allPanels.Count; pIdx++)
         {
-            var p = panels[pIdx];
+            var p = allPanels[pIdx];
             panelTransforms[p.Id] = MosaicProject.GetPanelCanvasTransform(p, projectionWcs, pIdx);
         }
 
@@ -387,7 +431,13 @@ public static class MosaicStarCounter
             var u = unifiedList[i];
             double px, py;
 
-            if (equirectangularProjection != null)
+            if (equirectangularProjection != null && !u.HasSky)
+            {
+                // Unsolved panels are not drawn on the sky canvas: keep the star in the count, off-canvas.
+                px = -1000.0;
+                py = -1000.0;
+            }
+            else if (equirectangularProjection != null)
             {
                 equirectangularProjection.EquatorialToCanvas(u.Sky.RaDegrees, u.Sky.DecDegrees, out px, out py);
             }
@@ -397,7 +447,7 @@ public static class MosaicStarCounter
                 px = (u.LocalX * tr.M11) + (u.LocalY * tr.M21) + tr.OffsetX;
                 py = (u.LocalX * tr.M12) + (u.LocalY * tr.M22) + tr.OffsetY;
             }
-            else if (!projectionWcs.EquatorialToPixel(u.Sky, out px, out py))
+            else if (projectionWcs == null || !projectionWcs.EquatorialToPixel(u.Sky, out px, out py))
             {
                 continue;
             }
@@ -413,10 +463,16 @@ public static class MosaicStarCounter
                 TileOffsetX: 0,
                 TileOffsetY: 0,
                 Snr: u.MaxSnr,
-                RaDegrees: u.Sky.RaDegrees,
-                DecDegrees: u.Sky.DecDegrees,
+                RaDegrees: u.HasSky ? u.Sky.RaDegrees : null,
+                DecDegrees: u.HasSky ? u.Sky.DecDegrees : null,
                 PanelId: u.FirstPanelId
-            ));
+            )
+            {
+                Observations = u.Observations.Count > 1 ? u.Observations : null,
+                PhotoBox = new BoundingBox(
+                    (float)(u.LocalX - (u.EstimatedSize / 2.0)), (float)(u.LocalY - (u.EstimatedSize / 2.0)),
+                    u.EstimatedSize, u.EstimatedSize),
+            });
         }
 
         return (resultObjects, overlapCount, panelDetails);
@@ -434,6 +490,10 @@ public static class MosaicStarCounter
         public double LocalX { get; }
         public double LocalY { get; }
         public int ObservationCount { get; set; } = 1;
+        public bool HasSky { get; init; } = true;
+        public double ToleranceArcsec { get; init; }
+        public HashSet<string> PanelIds { get; } = new(StringComparer.Ordinal);
+        public List<PanelObservation> Observations { get; } = new();
 
         public CelestialStarRecord(
             int id,
@@ -455,6 +515,7 @@ public static class MosaicStarCounter
             FirstPanelId = firstPanelId;
             LocalX = localX;
             LocalY = localY;
+            Observations.Add(new PanelObservation(firstPanelId, confidence));
         }
     }
 }

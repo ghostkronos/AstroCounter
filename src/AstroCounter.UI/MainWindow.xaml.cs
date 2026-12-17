@@ -297,7 +297,7 @@ public partial class MainWindow : Window
                 static bool IsSupportedImage(string path)
                 {
                     string x = Path.GetExtension(path).ToLowerInvariant();
-                    return x is ".png" or ".jpg" or ".jpeg" or ".tif" or ".tiff" or ".bmp" or ".fits" or ".fit" or ".fts" or ".xisf";
+                    return x is ".png" or ".jpg" or ".jpeg" or ".tif" or ".tiff" or ".bmp" or ".fits" or ".fit" or ".fts" or ".dng";
                 }
 
                 var validFiles = new List<string>();
@@ -394,8 +394,9 @@ public partial class MainWindow : Window
     {
         var vm = Vm;
         if (vm == null) return;
-        double targetW = vm.MosaicProject.Count > 1 && vm.CanvasWidth > 10 ? vm.CanvasWidth : vm.ImageWidth;
-        double targetH = vm.MosaicProject.Count > 1 && vm.CanvasHeight > 10 ? vm.CanvasHeight : vm.ImageHeight;
+        bool useCanvas = vm.MosaicProject.Count > 1 || vm.ActiveEquirectangularProjection != null;
+        double targetW = useCanvas && vm.CanvasWidth > 10 ? vm.CanvasWidth : vm.ImageWidth;
+        double targetH = useCanvas && vm.CanvasHeight > 10 ? vm.CanvasHeight : vm.ImageHeight;
         if (targetW <= 0 || targetH <= 0) return;
 
         double viewW = ViewerScrollViewer.ViewportWidth > 0 ? ViewerScrollViewer.ViewportWidth : ViewerScrollViewer.ActualWidth;

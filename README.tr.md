@@ -40,7 +40,7 @@ Yüksek çözünürlüklü astrofotoğraflar ve çok parçalı gökyüzü mozaik
 
 ```mermaid
 flowchart TD
-    A["Girdi Astrofotoğrafları (FITS / TIFF / PNG / JPG / BMP)"] --> B["Radyometrik Analiz & Format Duyarlı Gürültü Eşiği"]
+    A["Girdi Astrofotoğrafları (FITS / DNG / TIFF / PNG / JPG / BMP)"] --> B["Radyometrik Analiz & Format Duyarlı Gürültü Eşiği"]
     B --> C{"Pozlama ve Format Durumu"}
     C -->|Çok Karanlık| D["Astronomik MTF Parlaklık Germe"]
     C -->|Çok Parlak| E["Bilineer Işık Kirliliği Çıkarımı"]

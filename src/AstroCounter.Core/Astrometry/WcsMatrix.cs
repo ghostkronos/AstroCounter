@@ -203,6 +203,19 @@ public class WcsMatrix
         double xi = xiDeg * (Math.PI / 180.0);
         double eta = etaDeg * (Math.PI / 180.0);
 
+        // EquatorialToPixel softens the projection beyond 40° off-axis; undo the same blend here.
+        if (Math.Abs(RadialDistortionK1) < 1e-7 && Math.Abs(RadialDistortionK2) < 1e-7 && SplineWarp == null)
+        {
+            double radius = Math.Sqrt((xi * xi) + (eta * eta));
+            double offAxis = InvertBlendedRadius(radius);
+            if (offAxis > 0.0)
+            {
+                double s = Math.Tan(offAxis) / radius;
+                xi *= s;
+                eta *= s;
+            }
+        }
+
         double a0 = CenterCoordinates.RaRadians;
         double d0 = CenterCoordinates.DecRadians;
 
@@ -226,6 +239,39 @@ public class WcsMatrix
         double decRad = Math.Atan2(vz, hyp);
 
         return CelestialCoordinates.FromRadians(raRad, decRad);
+    }
+
+    private const double BlendStartCos = 0.766;
+
+    /// <summary>Gnomonic up to 40° off-axis, then blending toward stereographic by 78°.</summary>
+    private static double BlendedDenominator(double cosC)
+    {
+        if (cosC >= BlendStartCos) return cosC;
+        double t = Math.Clamp((BlendStartCos - cosC) / 0.566, 0.0, 1.0);
+        return ((1.0 - t) * cosC) + (t * 0.5 * (1.0 + cosC));
+    }
+
+    /// <summary>
+    /// Off-axis angle (radians) whose blended tangent-plane radius is <paramref name="radius"/>,
+    /// or -1 when the radius is inside the plain gnomonic zone.
+    /// </summary>
+    private static double InvertBlendedRadius(double radius)
+    {
+        static double Radius(double c) => Math.Sin(c) / BlendedDenominator(Math.Cos(c));
+
+        double lo = Math.Acos(BlendStartCos);
+        if (radius <= Radius(lo)) return -1.0;
+
+        double hi = Math.Acos(0.0101);
+        if (radius >= Radius(hi)) return hi;
+
+        for (int i = 0; i < 60; i++)
+        {
+            double mid = 0.5 * (lo + hi);
+            if (Radius(mid) < radius) lo = mid; else hi = mid;
+        }
+
+        return 0.5 * (lo + hi);
     }
 
     /// <summary>
@@ -262,11 +308,9 @@ public class WcsMatrix
         // smoothly transition from Gnomonic (1/cosC) toward Stereographic (2/(1+cosC)) to prevent
         // hyperbolic horizon blow-up on 2D mosaic canvases while keeping narrow/medium fields 100% exact TAN.
         double denom = cosC;
-        if (cosC < 0.766 && Math.Abs(RadialDistortionK1) < 1e-7 && Math.Abs(RadialDistortionK2) < 1e-7 && SplineWarp == null)
+        if (Math.Abs(RadialDistortionK1) < 1e-7 && Math.Abs(RadialDistortionK2) < 1e-7 && SplineWarp == null)
         {
-            double t = Math.Clamp((0.766 - cosC) / 0.566, 0.0, 1.0);
-            double stgDenom = 0.5 * (1.0 + cosC);
-            denom = ((1.0 - t) * cosC) + (t * stgDenom);
+            denom = BlendedDenominator(cosC);
         }
 
         double xi = (cosD * Math.Sin(dRa)) / denom;

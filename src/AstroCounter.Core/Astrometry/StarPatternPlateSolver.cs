@@ -421,12 +421,14 @@ public class StarPatternPlateSolver : IPlateSolver
                             mwcs.ReferencePixelX,
                             mwcs.ReferencePixelY,
                             mwcs.PixelScaleArcsec,
-                            mwcs.RotationDegrees,
+                            // Mirroring the sensor X axis reverses the sense of the camera roll angle.
+                            (360.0 - mwcs.RotationDegrees) % 360.0,
                             imageWidth,
                             imageHeight,
                             mwcs.RadialDistortionK1,
                             mwcs.RadialDistortionK2,
-                            mwcs.SplineWarp,
+                            // The spline was fitted in mirrored pixel space, so it cannot be reused.
+                            splineWarp: null,
                             isFlippedHorizontally: true);
                         bestInliers = minliers;
                         bestScore = mscore;

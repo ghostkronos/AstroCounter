@@ -102,7 +102,11 @@ public sealed class SpatialHashIndex<T> where T : struct
             double normRaMin = ((raMin % 360.0) + 360.0) % 360.0;
             double normRaMax = ((raMax % 360.0) + 360.0) % 360.0;
 
-            if (normRaMin <= normRaMax)
+            if (raMax - raMin >= 359.999)
+            {
+                written = QueryRangeSpan(0, 359, dStart, dEnd, destination, written);
+            }
+            else if (normRaMin <= normRaMax)
             {
                 int rStart = (int)Math.Floor(normRaMin);
                 int rEnd = (int)Math.Floor(normRaMax);
@@ -195,7 +199,11 @@ public sealed class SpatialHashIndex<T> where T : struct
             double normRaMin = ((raMin % 360.0) + 360.0) % 360.0;
             double normRaMax = ((raMax % 360.0) + 360.0) % 360.0;
 
-            if (normRaMin <= normRaMax)
+            if (raMax - raMin >= 359.999)
+            {
+                QueryRange(0, 359, dStart, dEnd);
+            }
+            else if (normRaMin <= normRaMax)
             {
                 int rStart = (int)Math.Floor(normRaMin);
                 int rEnd = (int)Math.Floor(normRaMax);
@@ -219,12 +227,18 @@ public sealed class SpatialHashIndex<T> where T : struct
         double decMin = centerDec - radiusDeg;
         double decMax = centerDec + radiusDeg;
 
-        double cosDec = Math.Cos(Math.Clamp(Math.Abs(centerDec), 0.0, 89.0) * (Math.PI / 180.0));
-        double deltaRa = cosDec > 1e-4 ? (radiusDeg / cosDec) : 180.0;
+        // A cone that reaches a pole covers every right ascension.
+        if (decMax >= 90.0 || decMin <= -90.0 || radiusDeg >= 90.0)
+        {
+            QueryBoundingBox(0.0, 360.0, decMin, decMax, destination);
+            return;
+        }
 
-        double raMin = centerRa - deltaRa;
-        double raMax = centerRa + deltaRa;
+        // Exact half-width in RA of a small circle: sin(dRA) = sin(r) / cos(dec).
+        const double rad = Math.PI / 180.0;
+        double ratio = Math.Sin(radiusDeg * rad) / Math.Cos(centerDec * rad);
+        double deltaRa = ratio >= 1.0 ? 180.0 : Math.Asin(ratio) / rad;
 
-        QueryBoundingBox(raMin, raMax, decMin, decMax, destination);
+        QueryBoundingBox(centerRa - deltaRa, centerRa + deltaRa, decMin, decMax, destination);
     }
 }

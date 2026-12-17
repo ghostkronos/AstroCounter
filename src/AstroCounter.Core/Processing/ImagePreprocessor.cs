@@ -39,6 +39,16 @@ public static class ImagePreprocessor
 
         string ext = Path.GetExtension(filePath).ToLowerInvariant();
 
+        if (ext is ".fits" or ".fit" or ".fts")
+        {
+            return FitsDecoder.Decode(filePath);
+        }
+
+        if (ext == ".dng")
+        {
+            return DngDecoder.Decode(filePath);
+        }
+
         // If it's a TIFF file, decode with LibTiff first
         if (ext is ".tif" or ".tiff")
         {
@@ -61,6 +71,13 @@ public static class ImagePreprocessor
         if (fallbackTiff != null)
         {
             return fallbackTiff;
+        }
+
+        // Formats the readers above do not cover (tiled float TIFF, separate-plane TIFF, ...).
+        var magick = DngDecoder.TryDecodeAny(filePath);
+        if (magick != null)
+        {
+            return magick;
         }
 
         throw new InvalidOperationException($"Desteklenmeyen veya bozuk görsel formatı: {filePath}");
@@ -141,6 +158,10 @@ public static class ImagePreprocessor
         int sampleFormat = sampleFormatField != null ? sampleFormatField[0].ToInt() : 1; // 1 = uint, 3 = IEEEFP
         int photo = tiff.GetField(TiffTag.PHOTOMETRIC)?[0].ToInt() ?? 1; // 0 = WhiteIsZero, 1 = BlackIsZero, 2 = RGB
 
+        // Tiled and separate-plane files cannot be read row by row as interleaved samples.
+        int planar = tiff.GetField(TiffTag.PLANARCONFIG)?[0].ToInt() ?? 1;
+        if (tiff.IsTiled() || planar == 2) return null;
+
         int scanlineSize = tiff.ScanlineSize();
         if (scanlineSize <= 0) return null;
 
@@ -158,7 +179,13 @@ public static class ImagePreprocessor
                 {
                     for (int y = 0; y < height; y++)
                     {
-                        if (tiff.ReadScanline(scanlineBuf, y))
+                        if (!tiff.ReadScanline(scanlineBuf, y))
+                        {
+                            // A missing row would otherwise show whatever an earlier image left in the pooled buffer.
+                            skBitmap.Dispose();
+                            return null;
+                        }
+
                         {
                             int offset = y * width * spp;
                             Buffer.BlockCopy(scanlineBuf, 0, allFloats, offset * sizeof(float), Math.Min(scanlineSize, (width * spp) * sizeof(float)));
@@ -199,7 +226,7 @@ public static class ImagePreprocessor
                             for (int x = 0; x < width; x++)
                             {
                                 int srcIdx = srcRowOffset + x * spp;
-                                if (spp == 1)
+                                if (spp < 3)
                                 {
                                     byte b = (byte)Math.Clamp((allFloats[srcIdx] - offsetVal) * scale, 0f, 255f);
                                     if (photo == 0) b = (byte)(255 - b);
@@ -236,7 +263,13 @@ public static class ImagePreprocessor
                 {
                     for (int y = 0; y < height; y++)
                     {
-                        if (tiff.ReadScanline(scanlineBuf, y))
+                        if (!tiff.ReadScanline(scanlineBuf, y))
+                        {
+                            // A missing row would otherwise show whatever an earlier image left in the pooled buffer.
+                            skBitmap.Dispose();
+                            return null;
+                        }
+
                         {
                             int offset = y * width * spp;
                             Buffer.BlockCopy(scanlineBuf, 0, allUints, offset * sizeof(uint), Math.Min(scanlineSize, (width * spp) * sizeof(uint)));
@@ -254,7 +287,7 @@ public static class ImagePreprocessor
                             for (int x = 0; x < width; x++)
                             {
                                 int srcIdx = srcRowOffset + x * spp;
-                                if (spp == 1)
+                                if (spp < 3)
                                 {
                                     byte b = (byte)(allUints[srcIdx] >> 24);
                                     if (photo == 0) b = (byte)(255 - b);
@@ -288,7 +321,13 @@ public static class ImagePreprocessor
                 {
                     for (int y = 0; y < height; y++)
                     {
-                        if (tiff.ReadScanline(scanlineBuf, y))
+                        if (!tiff.ReadScanline(scanlineBuf, y))
+                        {
+                            // A missing row would otherwise show whatever an earlier image left in the pooled buffer.
+                            skBitmap.Dispose();
+                            return null;
+                        }
+
                         {
                             int offset = y * width * spp;
                             Buffer.BlockCopy(scanlineBuf, 0, allUshorts, offset * sizeof(ushort), Math.Min(scanlineSize, (width * spp) * sizeof(ushort)));
@@ -306,7 +345,7 @@ public static class ImagePreprocessor
                             for (int x = 0; x < width; x++)
                             {
                                 int srcIdx = srcRowOffset + x * spp;
-                                if (spp == 1)
+                                if (spp < 3)
                                 {
                                     byte b = (byte)(allUshorts[srcIdx] >> 8);
                                     if (photo == 0) b = (byte)(255 - b);

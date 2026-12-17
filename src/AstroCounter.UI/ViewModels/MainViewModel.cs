@@ -406,8 +406,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         ? "İlk Astrofotoğrafınızı Keşfetmeye Hazır mısınız?"
         : "Ready to Explore Your First Astrophotograph?";
     public string L_PlaceholderFormats => IsTurkish
-        ? "Tek fotoğraf veya klasörü buraya bırakın • TIFF, DNG/RAW, FITS, PNG ve JPG desteklenir"
-        : "Drop photos or folders right here • Supports TIFF, DNG/RAW, FITS, PNG & JPG";
+        ? "Tek fotoğraf veya klasörü buraya bırakın • TIFF, FITS, PNG ve JPG desteklenir"
+        : "Drop photos or folders right here • Supports TIFF, FITS, PNG & JPG";
     public string L_PlaceholderBrowse => IsTurkish
         ? "Fotoğraf Seç ve Başla"
         : "Open Photo to Begin";
@@ -481,7 +481,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         SyncToStellariumCommand = new RelayCommand(async () => await SyncCurrentCenterToStellariumAsync(), () => CanSyncToStellarium);
         ResetRotationCommand = new RelayCommand(ResetRotationToStellarium);
         AddToMosaicCommand = new RelayCommand(ExecuteAddToMosaic, () => CurrentWcs != null);
-        ClearMosaicCommand = new RelayCommand(ExecuteClearMosaic, () => MosaicProject.Count > 0);
+        ClearMosaicCommand = new RelayCommand(ExecuteClearMosaic, () => MosaicProject.Count > 0 && !IsExporting);
         ToggleSphereModeCommand = new RelayCommand(() => IsSphereModeActive = !IsSphereModeActive);
         Select2DViewCommand = new RelayCommand(() => IsSphereModeActive = false);
         Select3DViewCommand = new RelayCommand(() => IsSphereModeActive = true);
@@ -543,7 +543,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         PerformExportCommand = new RelayCommand(async () => await ExecutePerformExportAsync(), () => (HasLoadedImage || MosaicProject.Count > 0 || _lastDetectionResult != null) && !IsExporting);
         CancelExportCommand = new RelayCommand(() => _exportCts?.Cancel(), () => IsExporting);
         CloseMosaicDrawerCommand = new RelayCommand(() => IsMosaicDrawerOpen = false);
-        RemoveMosaicPanelCommand = new RelayCommand(p => ExecuteRemoveMosaicPanel(p as MosaicPanel));
+        RemoveMosaicPanelCommand = new RelayCommand(p => ExecuteRemoveMosaicPanel(p as MosaicPanel), _ => !IsExporting);
         MoveMosaicPanelUpCommand = new RelayCommand(p => ExecuteMoveMosaicPanelUp(p as MosaicPanel));
         MoveMosaicPanelDownCommand = new RelayCommand(p => ExecuteMoveMosaicPanelDown(p as MosaicPanel));
         BringMosaicPanelToFrontCommand = new RelayCommand(p => ExecuteBringMosaicPanelToFront(p as MosaicPanel));
@@ -551,7 +551,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         SelectMosaicPanelCommand = new RelayCommand(p => ExecuteSelectMosaicPanel(p as MosaicPanel));
         CountMosaicAtlasCommand = new RelayCommand(async () => await ExecuteAnalyzeAsync(), () => MosaicProject.Count > 0 && !IsLoading);
         AddPhotosCommand = new RelayCommand(ExecuteAddPhotos);
-        ClearAllPanelsCommand = new RelayCommand(ExecuteClearMosaic);
+        ClearAllPanelsCommand = new RelayCommand(ExecuteClearMosaic, () => !IsExporting);
         PlateSolveAllPanelsCommand = new RelayCommand(async () => await ExecutePlateSolveAllPanelsAsync(), () => MosaicProject.Count > 0 && !IsLoading);
         ToggleFeatheredBlendingCommand = new RelayCommand(() => UseFeatheredBlending = !UseFeatheredBlending);
         CloseLightPanelCommand = new RelayCommand(() => IsLightPanelOpen = false);
@@ -565,6 +565,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     private void ExecuteToggleLanguage()
     {
         CataloguePlateSolver.UseTurkishLanguage = !CataloguePlateSolver.UseTurkishLanguage;
+        if (!string.IsNullOrEmpty(SelectedImagePath))
+        {
+            UpdateFormatAccuracyBadge(SelectedImagePath);
+        }
 
         if (_engine != null)
         {
@@ -675,8 +679,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         try
         {
+            // Keep the working engine if the new model fails to load.
+            var next = new OnnxInferenceEngine(_modelPath, initialMode: _selectedEngineMode);
             _engine?.Dispose();
-            _engine = new OnnxInferenceEngine(_modelPath, initialMode: _selectedEngineMode);
+            _engine = next;
             HardwareInfo = _engine.ExecutionProviderName;
         }
         catch (Exception ex)
@@ -696,9 +702,18 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         };
         if (dialog.ShowDialog() == true)
         {
+            if (IsLoading)
+            {
+                StatusMessage = IsTurkish ? "Analiz sürerken model değiştirilemez." : "The model cannot be changed while an analysis is running.";
+                return;
+            }
             _modelPath = dialog.FileName;
             InitializeEngine();
-            IsPhotometricMode = false;
+            if (IsPhotometricMode)
+            {
+                SelectedEngineMode = DetectionEngineMode.HybridFusion;
+            }
+            _ = ExecuteAnalyzeAsync();
         }
     }
 
@@ -743,9 +758,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             if (MosaicProject.Count > 1)
             {
-                if (CurrentWcs != null) return CurrentWcs.ImageWidth;
-                double sumW = MosaicProject.Panels.Sum(p => (double)p.Width);
-                return sumW > 10 ? sumW : Math.Max(1, ImageWidth);
+                return MosaicProject.ComputeCanvasExtent(CurrentWcs).Width;
             }
             return Math.Max(1, ImageWidth);
         }
@@ -761,9 +774,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             if (MosaicProject.Count > 1)
             {
-                if (CurrentWcs != null) return CurrentWcs.ImageHeight;
-                double maxH = MosaicProject.Panels.Count > 0 ? MosaicProject.Panels.Max(p => (double)p.Height) : 0;
-                return maxH > 10 ? maxH : Math.Max(1, ImageHeight);
+                return MosaicProject.ComputeCanvasExtent(CurrentWcs).Height;
             }
             return Math.Max(1, ImageHeight);
         }
@@ -900,12 +911,14 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 if (!_suppressConfidenceSync)
                 {
-                    var activePanel = GetActiveMosaicPanel();
-                    if (activePanel != null)
+                    var targets = GetConfidenceTargetPanels();
+                    _suppressConfidenceSync = true;
+                    foreach (var target in targets)
                     {
-                        activePanel.IsAutoConfidenceEnabled = _isAutoConfidenceEnabled;
-                        activePanel.ConfidenceThreshold = rounded;
+                        target.IsAutoConfidenceEnabled = _isAutoConfidenceEnabled;
+                        target.ConfidenceThreshold = rounded;
                     }
+                    _suppressConfidenceSync = false;
                 }
                 OnPropertyChanged(nameof(ConfidencePercentText));
                 OnPropertyChanged(nameof(ConfidenceBrush));
@@ -914,6 +927,67 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 ApplyLiveFilter();
             }
         }
+    }
+
+    /// <summary>
+    /// False while the only WCS available is the placeholder given to photos that were never plate solved.
+    /// The mosaic layout still uses it, but it must not be presented as sky coordinates.
+    /// </summary>
+    private bool HasSkySolution => MosaicProject.Count == 0
+        ? _currentWcs != null
+        : MosaicProject.Panels.Any(p => p.IsSolved);
+
+    /// <summary>Each photo's own slider value, as the live view applies it.</summary>
+    private IReadOnlyDictionary<string, float>? BuildPerPanelThresholds()
+        => MosaicProject.Count == 0 ? null : MosaicProject.Panels.ToDictionary(p => p.Id, p => p.ConfidenceThreshold, StringComparer.Ordinal);
+
+    /// <summary>True once a mosaic count has produced the current detection result.</summary>
+    private bool _hasMosaicCount;
+
+    private WcsMatrix? ResolveCanvasWcs()
+    {
+        if (MosaicProject.Count == 0) return null;
+        if (MosaicProject.Count == 1)
+        {
+            var only = MosaicProject.Panels[0];
+            return only.IsSolved ? only.Wcs : null;
+        }
+
+        // With nothing solved there is no sky canvas; the photos are shown as a plain grid.
+        if (!MosaicProject.Panels.Any(p => p.IsSolved)) return null;
+
+        return MosaicProject.ComputeMasterWcs() ?? MosaicProject.Panels.First(p => p.IsSolved).Wcs;
+    }
+
+    private string SolvedCenterText()
+        => HasSkySolution && CurrentWcs != null ? CurrentWcs.CenterCoordinates.ToString() : "-";
+
+    /// <summary>
+    /// While the equirectangular view is active detection boxes live in canvas space; this maps them back
+    /// onto the photo they were measured on.
+    /// </summary>
+    private IReadOnlyList<AstrophotographyObject> ToImageSpace(IReadOnlyList<AstrophotographyObject> objects, WcsMatrix? imageWcs)
+    {
+        if (_activeEquirectangularProjection == null || imageWcs == null) return objects;
+
+        return objects.Select(o =>
+        {
+            if (o.RaDegrees is double ra && o.DecDegrees is double dec && imageWcs.EquatorialToPixel(ra, dec, out double x, out double y))
+            {
+                return o with { Box = new BoundingBox((float)(x - (o.Box.Width / 2.0)), (float)(y - (o.Box.Height / 2.0)), o.Box.Width, o.Box.Height) };
+            }
+            return o;
+        }).ToList();
+    }
+
+    /// <summary>Panels the confidence controls act on: the selection, otherwise every photo.</summary>
+    private List<MosaicPanel> GetConfidenceTargetPanels()
+    {
+        var selected = MosaicProject.Panels.Where(p => p.IsSelected).ToList();
+        if (selected.Count > 0) return selected;
+        if (MosaicProject.Count > 1) return MosaicProject.Panels.ToList();
+        var active = GetActiveMosaicPanel();
+        return active != null ? [active] : [];
     }
 
     private MosaicPanel? GetActiveMosaicPanel()
@@ -1184,12 +1258,20 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     private void ExecuteApplyAutoConfidence()
     {
         if (_lastDetectionResult == null) return;
-        var activePanel = GetActiveMosaicPanel();
-        if (activePanel != null)
+        var targets = GetConfidenceTargetPanels();
+        if (targets.Count > 0)
         {
-            activePanel.IsAutoConfidenceEnabled = true;
-            activePanel.ConfidenceThreshold = activePanel.AutoConfidenceThreshold;
-            ConfidenceThreshold = activePanel.AutoConfidenceThreshold;
+            // Every photo gets its own recommended value; the slider mirrors the active one.
+            _suppressConfidenceSync = true;
+            foreach (var target in targets)
+            {
+                target.IsAutoConfidenceEnabled = true;
+                target.ConfidenceThreshold = target.AutoConfidenceThreshold;
+            }
+            var shown = GetActiveMosaicPanel() ?? targets[0];
+            ConfidenceThreshold = shown.AutoConfidenceThreshold;
+            _suppressConfidenceSync = false;
+            ApplyLiveFilter();
         }
         else
         {
@@ -1214,6 +1296,15 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(RegionSummary));
         ApplyLiveFilter();
         CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void ResetScanMask()
+    {
+        // Regions are pixel coordinates of the photos they were drawn on.
+        if (_mask.IsEmpty) return;
+        _mask.Clear();
+        RegionSnapshot = Array.Empty<SelectionRegion>();
+        OnPropertyChanged(nameof(RegionSummary));
     }
 
     private void ResetForNewImage()
@@ -1681,14 +1772,13 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void ExecuteRemoveMosaicPanel(MosaicPanel? panel)
     {
-        if (panel == null) return;
+        if (panel == null || BlockedByExport()) return;
         panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
-        if (panel.DisplayBaseSkiaBitmap is SKBitmap proxySk)
-        {
-            proxySk.Dispose();
-            panel.DisplayBaseSkiaBitmap = null;
-        }
+        // A running display refresh may still be copying the proxy: drop the reference and let the GC collect it.
+        panel.DisplayBaseSkiaBitmap = null;
+        DetectionOverlay.InvalidatePanelCache(panel.FilePath);
         MosaicProject.RemovePanel(panel);
+        ResetScanMask();
         RefreshMosaicProperties();
 
         if (MosaicProject.Count == 0)
@@ -1697,8 +1787,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        var masterWcs = MosaicProject.ComputeMasterWcs();
-        CurrentWcs = masterWcs ?? MosaicProject.Panels[0].Wcs;
+        CurrentWcs = ResolveCanvasWcs();
+        SolvedCoordinatesText = SolvedCenterText();
         if (SelectedImagePath == panel.FilePath)
         {
             var remaining = MosaicProject.Panels.FirstOrDefault();
@@ -2182,19 +2272,43 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             : $"Added to mosaic atlas (Total panels: {MosaicProject.Count}).";
     }
 
+    private CancellationTokenSource? _importCts;
+
+    /// <summary>The export reads the photos on a background thread; they must stay while it runs.</summary>
+    private bool BlockedByExport()
+    {
+        if (!IsExporting) return false;
+        StatusMessage = IsTurkish
+            ? "Dışa aktarma sürüyor; bitmesini bekleyin ya da iptal edin."
+            : "An export is running; wait for it or cancel it first.";
+        return true;
+    }
+
     private void ExecuteClearMosaic()
     {
+        if (BlockedByExport()) return;
+        _importCts?.Cancel();
         _displayRefreshCts?.Cancel();
+        _analysisCts?.Cancel();
+        if (!_isBatchImporting)
+        {
+            IsLoading = false;
+        }
         foreach (var p in MosaicProject.Panels)
         {
             p.PropertyChanged -= OnMosaicPanelPropertyChanged;
-            if (p.DisplayBaseSkiaBitmap is SKBitmap proxySk)
-            {
-                proxySk.Dispose();
-                p.DisplayBaseSkiaBitmap = null;
-            }
+            p.DisplayBaseSkiaBitmap = null;
         }
         MosaicProject.Clear();
+        DetectionOverlay.ClearPanelCache();
+        ResetScanMask();
+        SelectedMosaicPanel = null;
+        _originalSkBitmap?.Dispose();
+        _originalSkBitmap = null;
+        MosaicUniqueStarsCount = 0;
+        _hasMosaicCount = false;
+        MosaicRawStarsCount = 0;
+        MosaicOverlapStarsCount = 0;
         _lastDetectionResult = null;
         VisibleObjects = Array.Empty<AstrophotographyObject>();
         TotalCount = 0;
@@ -2295,11 +2409,13 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (SetProperty(ref _isAutoConfidenceEnabled, value))
             {
-                var activePanel = GetActiveMosaicPanel();
-                if (activePanel != null)
+                bool wasSuppressed = _suppressConfidenceSync;
+                _suppressConfidenceSync = true;
+                foreach (var target in GetConfidenceTargetPanels())
                 {
-                    activePanel.IsAutoConfidenceEnabled = value;
+                    target.IsAutoConfidenceEnabled = value;
                 }
+                _suppressConfidenceSync = wasSuppressed;
                 OnPropertyChanged(nameof(ConfidenceButtonText));
                 if (value && _lastDetectionResult != null)
                 {
@@ -2493,7 +2609,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             ImageBitmap = wpfBitmap;
 
             var activePanel = GetActiveMosaicPanel();
-            if (activePanel != null)
+            if (activePanel != null && string.Equals(activePanel.FilePath, SelectedImagePath, StringComparison.OrdinalIgnoreCase))
             {
                 activePanel.CachedBitmap = wpfBitmap;
             }
@@ -2718,8 +2834,9 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                         !string.IsNullOrEmpty(p.FilePath) &&
                         string.Equals(p.FilePath, SelectedImagePath, StringComparison.OrdinalIgnoreCase))
                     {
-                        ImageWidth = wpfBmp.PixelWidth;
-                        ImageHeight = wpfBmp.PixelHeight;
+                        // The bitmap is a downscaled preview; detections, masks and solving stay in full-size pixels.
+                        ImageWidth = p.Width;
+                        ImageHeight = p.Height;
                         ImageBitmap = wpfBmp;
                     }
                 }
@@ -2768,7 +2885,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 {
                     anyChanged = true;
                 }
-                mapped.Add(o with { Box = nb });
+                mapped.Add(o with { Box = nb, PhotoBox = o.PhotoBox ?? o.Box });
             }
             else
             {
@@ -2822,7 +2939,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         string ext = Path.GetExtension(filePath).ToLowerInvariant();
         bool isCompressed = ext is ".jpg" or ".jpeg" or ".webp";
-        bool isLossless = ext is ".tif" or ".tiff" or ".fits" or ".fit" or ".png";
+        bool isLossless = ext is ".tif" or ".tiff" or ".fits" or ".fit" or ".png" or ".dng";
 
         if (isCompressed)
         {
@@ -2865,16 +2982,26 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(FormatBadgeForeground));
     }
 
+    /// <summary>Displays the freshly loaded photo without pushing the slider values onto the mosaic panels.</summary>
+    private void ShowOriginalBitmap()
+    {
+        bool wasSuppressed = _suppressDisplaySync;
+        _suppressDisplaySync = true;
+        ApplyDisplayAdjustments();
+        _suppressDisplaySync = wasSuppressed;
+    }
+
     private void LoadBitmapPreview(string filePath)
     {
         try
         {
+            var loaded = ImagePreprocessor.LoadImage(filePath);
             _originalSkBitmap?.Dispose();
-            _originalSkBitmap = ImagePreprocessor.LoadImage(filePath);
+            _originalSkBitmap = loaded;
 
             UpdateFormatAccuracyBadge(filePath);
 
-            ApplyDisplayAdjustments();
+            ShowOriginalBitmap();
 
             StatusMessage = IsTurkish
                 ? $"Görsel yüklendi: {Path.GetFileName(filePath)} ({ImageWidth}x{ImageHeight})"
@@ -2997,34 +3124,29 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             try
             {
                 // In mosaic mode, CurrentWcs MUST ALWAYS be the Master WCS representing the continuous master canvas
-                var masterWcs = MosaicProject.ComputeMasterWcs() ?? MosaicProject.Panels.FirstOrDefault(p => p.Wcs != null)?.Wcs;
-                if (masterWcs != null)
-                {
-                    CurrentWcs = masterWcs;
-                }
+                var masterWcs = ResolveCanvasWcs();
+                CurrentWcs = masterWcs;
                 OnPropertyChanged(nameof(CanvasWidth));
                 OnPropertyChanged(nameof(CanvasHeight));
 
-                var mosaicConfig = new TilingConfig(DefaultConfidenceThreshold: _confidenceThreshold, MinConfidence: Math.Max(0.05f, _confidenceThreshold * 0.35f));
+                // Same floor as single-photo analysis; the sliders filter afterwards without re-running detection.
+                var mosaicConfig = new TilingConfig(DefaultConfidenceThreshold: 0.25f, MinConfidence: 0.02f);
                 var eqProj = EquirectangularProjection.CreateForPanels(MosaicProject.Panels, masterWcs ?? _currentWcs, targetMaxDim: 3200);
-                if (eqProj != null)
-                {
-                    ActiveEquirectangularProjection = eqProj;
-                }
+                ActiveEquirectangularProjection = eqProj;
 
                 var mosaicResult = await MosaicStarCounter.CountMosaicStarsAsync(
                     MosaicProject,
                     mosaicConfig,
                     matchToleranceArcsec: 3.0,
                     progress: mosaicProgress,
-                    targetWcs: masterWcs ?? _currentWcs,
+                    targetWcs: masterWcs,
                     engine: _engine,
-                    equirectangularProjection: eqProj ?? _activeEquirectangularProjection,
+                    equirectangularProjection: eqProj,
                     cancellationToken: token);
 
                 if (token.IsCancellationRequested) return;
 
-                MosaicUniqueStarsCount = mosaicResult.TotalUniqueStars;
+                _hasMosaicCount = true;
                 MosaicRawStarsCount = mosaicResult.RawDetectionsCount;
                 MosaicOverlapStarsCount = mosaicResult.OverlapDetectionsCount;
 
@@ -3059,8 +3181,16 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 ApplyLiveFilter();
 
                 StatusMessage = IsTurkish
-                    ? $"🌌 Mozaik tamamlandı! {MosaicProject.Count} panelde {mosaicResult.TotalUniqueStars:N0} benzersiz gök cismi sayıldı ({mosaicResult.OverlapDetectionsCount:N0} örtüşme birleştirildi, {ProcessingTimeText})."
-                    : $"🌌 Mosaic completed! Counted {mosaicResult.TotalUniqueStars:N0} unique objects across {MosaicProject.Count} panels ({mosaicResult.OverlapDetectionsCount:N0} overlaps merged, {ProcessingTimeText}).";
+                    ? $"🌌 Mozaik tamamlandı! {MosaicProject.Count} panelde {TotalCount:N0} benzersiz gök cismi sayıldı ({mosaicResult.OverlapDetectionsCount:N0} örtüşme birleştirildi, {ProcessingTimeText})."
+                    : $"🌌 Mosaic completed! Counted {TotalCount:N0} unique objects across {MosaicProject.Count} panels ({mosaicResult.OverlapDetectionsCount:N0} overlaps merged, {ProcessingTimeText}).";
+
+                int unsolvedCount = MosaicProject.Panels.Count(p => p.IsVisible && !p.IsSolved);
+                if (unsolvedCount > 0)
+                {
+                    StatusMessage += IsTurkish
+                        ? $" ⚠️ {unsolvedCount} fotoğraf çözülemedi: bunlarda tekrar eden yıldızlar birleştirilemedi."
+                        : $" ⚠️ {unsolvedCount} photos are unsolved: repeated stars in them could not be merged.";
+                }
             }
             catch (OperationCanceledException) { }
             catch (Exception ex)
@@ -3112,6 +3242,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 result.RecommendedConfidence);
 
             _lastDetectionResult = result;
+            _hasMosaicCount = false;
             var singlePanel = GetActiveMosaicPanel();
             float formatAwareAuto = AutoConfidenceCalculator.ComputeOptimalThreshold(
                 allObjects,
@@ -3158,7 +3289,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         finally
         {
-            if (!token.IsCancellationRequested)
+            // The batch import owns the busy state while it runs and clears it itself.
+            if (!token.IsCancellationRequested && !_isBatchImporting)
             {
                 IsLoading = false;
                 ProgressValue = 100;
@@ -3187,6 +3319,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         var filtered = _lastDetectionResult.Filter(_confidenceThreshold, _mask, perPanelMap);
 
         TotalCount = filtered.TotalCount;
+        MosaicUniqueStarsCount = _hasMosaicCount ? filtered.TotalCount : 0;
         Tier1Count = filtered.Tier1Count;
         Tier2Count = filtered.Tier2Count;
         Tier3Count = filtered.Tier3Count;
@@ -3203,7 +3336,15 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     public async Task LoadImagesAsync(IReadOnlyList<string> filePaths, bool append = false)
     {
         if (filePaths == null || filePaths.Count == 0) return;
-        if (_isBatchImporting) return;
+        if (_isBatchImporting)
+        {
+            StatusMessage = IsTurkish
+                ? "Önceki fotoğraflar hâlâ yükleniyor; bittikten sonra tekrar deneyin."
+                : "Earlier photos are still loading; try again when they are done.";
+            return;
+        }
+
+        if (BlockedByExport()) return;
 
         var valid = filePaths
             .Where(f => !string.IsNullOrWhiteSpace(f) && File.Exists(f))
@@ -3214,23 +3355,37 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         _isBatchImporting = true;
         IsLoading = true;
         ProgressValue = 2.0;
+        ResetScanMask();
+        _importCts?.Dispose();
+        _importCts = new CancellationTokenSource();
+        var importToken = _importCts.Token;
         StatusMessage = IsTurkish
             ? $"🌌 {valid.Count} fotoğraf yükleniyor ve hazırlanıyor..."
             : $"🌌 Loading {valid.Count} photos...";
 
         try
         {
+            _analysisCts?.Cancel();
+
             if (!append)
             {
                 foreach (var oldPanel in MosaicProject.Panels)
                 {
-                    if (oldPanel.CachedSkiaBitmap is SKBitmap oldSk && !ReferenceEquals(oldSk, _originalSkBitmap))
-                    {
-                        oldSk.Dispose();
-                    }
-                    oldPanel.CachedSkiaBitmap = null;
+                    oldPanel.PropertyChanged -= OnMosaicPanelPropertyChanged;
                 }
                 MosaicProject.Clear();
+                DetectionOverlay.ClearPanelCache();
+                ResetScanMask();
+                SelectedMosaicPanel = null;
+                _displayBrightness = 0.0;
+                _displayExposure = 1.0;
+                _displayContrast = 1.0;
+                OnPropertyChanged(nameof(DisplayBrightness));
+                OnPropertyChanged(nameof(DisplayExposure));
+                OnPropertyChanged(nameof(DisplayContrast));
+                OnPropertyChanged(nameof(DisplayBrightnessText));
+                OnPropertyChanged(nameof(DisplayExposureText));
+                OnPropertyChanged(nameof(DisplayContrastText));
                 _lastDetectionResult = null;
                 VisibleObjects = Array.Empty<AstrophotographyObject>();
                 TotalCount = 0;
@@ -3263,7 +3418,6 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
             int existingCount = MosaicProject.Count;
             var newlyAdded = new List<MosaicPanel>();
-            bool isBatchMode = valid.Count > 1 || existingCount > 0;
 
             // Decode images in parallel on background worker threads (bounded concurrency to avoid OOM on 8-16GB devices)
             int maxDecoders = Math.Clamp(Environment.ProcessorCount / 2, 1, 3);
@@ -3289,8 +3443,9 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                             sk,
                             new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f));
 
-                        // Keep full SKBitmap only for single-image mode or very small sets (<= 2) to prevent OOM on new devices
-                        if (!isBatchMode || valid.Count <= 2)
+                        // Only the previewed photo keeps its full-size bitmap; everything else is re-read from disk
+                        // when needed, so no bitmap ever has two owners.
+                        if (idx == 0)
                         {
                             items[idx] = (p, sk.Width, sk.Height, wpfPreview, sk, proxySk, stars, null);
                         }
@@ -3313,6 +3468,18 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             var successItems = decodedItems.Where(x => x.WpfPreview != null && x.Width > 0 && x.Height > 0).ToList();
             int failedCount = decodedItems.Length - successItems.Count;
 
+            if (importToken.IsCancellationRequested)
+            {
+                // Cleared while decoding: nothing of this import may reappear.
+                foreach (var item in decodedItems)
+                {
+                    item.KeptSkBmp?.Dispose();
+                    item.ProxySkBmp?.Dispose();
+                }
+
+                importToken.ThrowIfCancellationRequested();
+            }
+
             if (successItems.Count == 0)
             {
                 string firstErr = decodedItems.FirstOrDefault(x => !string.IsNullOrEmpty(x.Error)).Error ?? "Bilinmeyen hata";
@@ -3333,7 +3500,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 }
                 _originalSkBitmap = firstItem.KeptSkBmp;
                 UpdateFormatAccuracyBadge(firstItem.Path);
-                ApplyDisplayAdjustments();
+                ShowOriginalBitmap();
             }
             else
             {
@@ -3383,7 +3550,6 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                     path)
                 {
                     CachedBitmap = item.WpfPreview,
-                    CachedSkiaBitmap = item.KeptSkBmp,
                     DisplayBaseSkiaBitmap = item.ProxySkBmp,
                     DetectedStars = item.Stars
                 };
@@ -3436,7 +3602,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                         panel.Width,
                         panel.Height,
                         detectedStars: null,
-                        cancellationToken: default,
+                        cancellationToken: importToken,
                         hintCoordinates: neighbor.Wcs!.CenterCoordinates);
 
                     if (catRes.IsSuccess && catRes.Wcs != null)
@@ -3453,10 +3619,11 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                         panel.Width,
                         panel.Height,
                         detectedStars: null,
-                        cancellationToken: default,
+                        cancellationToken: importToken,
                         hintCoordinates: null);
                 }
 
+                panel.EstimatedTarget = bestCatRes?.EstimatedTarget;
                 if (bestCatRes != null && bestCatRes.IsSuccess && bestCatRes.Wcs != null)
                 {
                     panel.Wcs = bestCatRes.Wcs;
@@ -3477,6 +3644,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         });
 
         await Task.WhenAll(solveTasks);
+        importToken.ThrowIfCancellationRequested();
 
         // Pass 2: Multi-pass relative star-pattern alignment & neighbor-hint retry for any remaining unsolved panels
         // (Handles chains where Panel 1 was solved AFTER Panel 0, or Panel 3 overlaps with Panel 2 instead of Panel 0)
@@ -3498,6 +3666,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                     ? $"🔗 [Aşama 2/3 - Mozaik Kenetleme] '{panel.Name}' komşu karelerle ortak yıldızlardan hizalanıyor..."
                     : $"🔗 [Stage 2/3 - Mosaic Alignment] Aligning '{panel.Name}' against solved neighbor panels via shared stars...";
                 await Task.Yield();
+                importToken.ThrowIfCancellationRequested();
                 try
                 {
                     // 2A. Retry catalog solver using newly available neighbor hints
@@ -3509,7 +3678,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                             panel.Width,
                             panel.Height,
                             detectedStars: null,
-                            cancellationToken: default,
+                            cancellationToken: importToken,
                             hintCoordinates: neighbor.Wcs!.CenterCoordinates);
 
                         if (catRes.IsSuccess && catRes.Wcs != null)
@@ -3588,24 +3757,21 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
         RefreshMosaicProperties();
 
-        if (MosaicProject.Count == 1)
-        {
-            CurrentWcs = MosaicProject.Panels[0].Wcs;
-            SolvedCoordinatesText = CurrentWcs?.CenterCoordinates.ToString() ?? "-";
-        }
-        else
-        {
-            var masterWcs = MosaicProject.ComputeMasterWcs();
-            CurrentWcs = masterWcs ?? MosaicProject.Panels[0].Wcs;
-            SolvedCoordinatesText = CurrentWcs?.CenterCoordinates.ToString() ?? "-";
-        }
+        CurrentWcs = ResolveCanvasWcs();
+        SolvedCoordinatesText = SolvedCenterText();
 
         OnPropertyChanged(nameof(CanvasWidth));
         OnPropertyChanged(nameof(CanvasHeight));
         OnPropertyChanged(nameof(IsSingleImageActive));
 
         // Scan all loaded mosaic panels in parallel at 100% full sensor resolution
+        importToken.ThrowIfCancellationRequested();
         await ExecuteAnalyzeAsync();
+        AppendEstimateNote();
+        }
+        catch (OperationCanceledException) when (importToken.IsCancellationRequested)
+        {
+            // Cleared by the user: the clear already reset the view.
         }
         catch (Exception ex)
         {
@@ -3620,6 +3786,22 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Tells the user about file-name guesses that were deliberately not treated as solutions.</summary>
+    private void AppendEstimateNote()
+    {
+        var guesses = MosaicProject.Panels
+            .Where(p => !p.IsSolved && p.EstimatedTarget != null)
+            .Select(p => p.EstimatedTarget!)
+            .Distinct()
+            .ToList();
+        if (guesses.Count == 0) return;
+
+        string names = string.Join(", ", guesses);
+        StatusMessage += IsTurkish
+            ? $" ℹ️ Tahmini (dosya adından, doğrulanmadı): {names}"
+            : $" ℹ️ Estimate (from the file name, unconfirmed): {names}";
+    }
+
     private void ExecuteSelectImage()
     {
         var dialog = new OpenFileDialog
@@ -3627,8 +3809,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             Title = IsTurkish ? "Astrofotoğraf Seç" : "Select Astrophotograph",
             Multiselect = true,
             Filter = IsTurkish
-                ? "Desteklenen Görseller (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.xisf)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.xisf|Tüm Dosyalar (*.*)|*.*"
-                : "Supported Images (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.xisf)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.xisf|All Files (*.*)|*.*"
+                ? "Desteklenen Görseller (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|Tüm Dosyalar (*.*)|*.*"
+                : "Supported Images (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|All Files (*.*)|*.*"
         };
 
         if (dialog.ShowDialog() == true && dialog.FileNames.Length > 0)
@@ -3644,8 +3826,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             Title = IsTurkish ? "Fotoğrafları Projeye / Mozaik Atlasına Ekle" : "Add Photos to Project / Mosaic Atlas",
             Multiselect = true,
             Filter = IsTurkish
-                ? "Desteklenen Görseller (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.xisf)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.xisf|Tüm Dosyalar (*.*)|*.*"
-                : "Supported Images (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.xisf)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.xisf|All Files (*.*)|*.*"
+                ? "Desteklenen Görseller (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|Tüm Dosyalar (*.*)|*.*"
+                : "Supported Images (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|All Files (*.*)|*.*"
         };
 
         if (dialog.ShowDialog() == true && dialog.FileNames.Length > 0)
@@ -3658,6 +3840,23 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (MosaicProject.Count == 0) return;
         IsLoading = true;
+        try
+        {
+            await SolveAllPanelsCoreAsync();
+            AppendEstimateNote();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = IsTurkish ? $"Plate solving hatası: {ex.Message}" : $"Plate solving error: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task SolveAllPanelsCoreAsync()
+    {
         for (int i = 0; i < MosaicProject.Count; i++)
         {
             var p = MosaicProject.Panels[i];
@@ -3700,6 +3899,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                         hintCoordinates: null);
                 }
 
+                p.EstimatedTarget = bestCatRes?.EstimatedTarget;
                 if (bestCatRes != null && bestCatRes.IsSuccess && bestCatRes.Wcs != null)
                 {
                     p.Wcs = bestCatRes.Wcs;
@@ -3791,9 +3991,9 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
-        var masterWcs = MosaicProject.ComputeMasterWcs();
-        CurrentWcs = masterWcs ?? MosaicProject.Panels[0].Wcs;
-        SolvedCoordinatesText = CurrentWcs?.CenterCoordinates.ToString() ?? "-";
+        if (MosaicProject.Count == 0) return;
+        CurrentWcs = ResolveCanvasWcs();
+        SolvedCoordinatesText = SolvedCenterText();
         RefreshMosaicProperties();
         await ExecuteAnalyzeAsync();
     }
@@ -3918,7 +4118,15 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             };
             if (sfd.ShowDialog() == true)
             {
-                AstroCounter.Core.Export.ResultExporter.ExportToCsv(filtered, sfd.FileName);
+                try
+                {
+                    AstroCounter.Core.Export.ResultExporter.ExportToCsv(filtered, sfd.FileName);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    StatusMessage = IsTurkish ? $"⚠️ CSV kaydedilemedi: {ex.Message}" : $"⚠️ Could not save CSV: {ex.Message}";
+                    return;
+                }
                 IsExportPanelOpen = false;
                 StatusMessage = IsTurkish ? $"CSV kaydedildi: {Path.GetFileName(sfd.FileName)}" : $"CSV saved: {Path.GetFileName(sfd.FileName)}";
             }
@@ -3935,7 +4143,15 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             };
             if (sfd.ShowDialog() == true)
             {
-                AstroCounter.Core.Export.ResultExporter.ExportToJson(filtered, CurrentWcs, sfd.FileName);
+                try
+                {
+                    AstroCounter.Core.Export.ResultExporter.ExportToJson(filtered, HasSkySolution ? CurrentWcs : null, sfd.FileName);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    StatusMessage = IsTurkish ? $"⚠️ JSON kaydedilemedi: {ex.Message}" : $"⚠️ Could not save JSON: {ex.Message}";
+                    return;
+                }
                 IsExportPanelOpen = false;
                 StatusMessage = IsTurkish ? $"JSON kaydedildi: {Path.GetFileName(sfd.FileName)}" : $"JSON saved: {Path.GetFileName(sfd.FileName)}";
             }
@@ -3955,10 +4171,15 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         if (imgSfd.ShowDialog() != true) return;
 
         var cfg = BuildCurrentExportConfig(filtered.Count);
+        if (!HasSkySolution)
+        {
+            cfg = cfg with { IncludeSphericalGrid = false, IncludeConstellations = false, IncludeDsoMarkers = false };
+        }
         string sourceImg = SelectedImagePath ?? MosaicProject.Panels.FirstOrDefault(p => !string.IsNullOrEmpty(p.FilePath))?.FilePath ?? string.Empty;
         string targetPath = imgSfd.FileName;
-        var activeWcs = CurrentWcs;
-        var activeMask = _mask;
+        var activeWcs = HasSkySolution ? CurrentWcs : null;
+        // Regions drawn on the equirectangular view do not line up with the exported photo; filtering already applied them.
+        var activeMask = _activeEquirectangularProjection == null ? _mask : null;
         var activeProject = MosaicProject;
 
         IsExportPanelOpen = false;
@@ -4039,7 +4260,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (dialog.ShowDialog() == true)
         {
-            var filtered = _lastDetectionResult.Filter(_confidenceThreshold, _mask);
+            var filtered = _lastDetectionResult.Filter(_confidenceThreshold, _mask, BuildPerPanelThresholds());
             ResultExporter.ExportToCsv(filtered.FilteredObjects, dialog.FileName);
             MessageBox.Show(
                 IsTurkish ? $"CSV başarıyla kaydedildi:\n{dialog.FileName}" : $"CSV saved successfully:\n{dialog.FileName}",
@@ -4064,7 +4285,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (dialog.ShowDialog() == true)
         {
-            var filtered = _lastDetectionResult.Filter(_confidenceThreshold, _mask);
+            var filtered = _lastDetectionResult.Filter(_confidenceThreshold, _mask, BuildPerPanelThresholds());
             ResultExporter.ExportAnnotatedImage(SelectedImagePath, filtered.FilteredObjects, dialog.FileName, _mask);
             MessageBox.Show(
                 IsTurkish ? $"Etiketli görsel kaydedildi:\n{dialog.FileName}" : $"Annotated image saved:\n{dialog.FileName}",
@@ -4326,7 +4547,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         int refW = (int)Math.Max(1, CanvasWidth);
         int refH = (int)Math.Max(1, CanvasHeight);
 
-        if ((_currentWcs == null && _activeEquirectangularProjection == null) || refW <= 1 || refH <= 1)
+        if (!HasSkySolution || (_currentWcs == null && _activeEquirectangularProjection == null) || refW <= 1 || refH <= 1)
         {
             AvailableTargetsInPhoto = Array.Empty<CataloguePlateSolver.AstronomicalTarget>();
             return;
@@ -4348,7 +4569,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             var coords = new CelestialCoordinates(raDeg, decDeg);
             CursorCelestialText = $"RA: {coords.FormatRa()} | Dec: {coords.FormatDec()}";
         }
-        else if (_currentWcs != null)
+        else if (_currentWcs != null && HasSkySolution)
         {
             var coords = _currentWcs.PixelToEquatorial(pixelX, pixelY);
             CursorCelestialText = $"RA: {coords.FormatRa()} | Dec: {coords.FormatDec()}";
@@ -4381,17 +4602,41 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         _lastPolledStellariumCoords = coord;
         _lastPolledStellariumFov = fovDeg;
 
-        _ = Task.Run(async () =>
+        QueueStellariumFocus(coord, Math.Clamp(fovDeg, 0.5, 130.0));
+    }
+
+    private (CelestialCoordinates Coord, double Fov)? _pendingStellariumFocus;
+    private bool _isSendingStellariumFocus;
+
+    /// <summary>
+    /// Sends view changes to Stellarium one at a time; while one is in flight only the newest waiting target is kept.
+    /// Parallel requests could arrive out of order and leave Stellarium on an older view.
+    /// </summary>
+    private async void QueueStellariumFocus(CelestialCoordinates coord, double fov)
+    {
+        _pendingStellariumFocus = (coord, fov);
+        if (_isSendingStellariumFocus) return;
+
+        _isSendingStellariumFocus = true;
+        try
         {
-            try
+            while (_pendingStellariumFocus is { } next)
             {
-                await _stellariumClient.FocusCoordinatesAsync(coord, Math.Clamp(fovDeg, 0.5, 130.0), 0.0);
+                _pendingStellariumFocus = null;
+                try
+                {
+                    await _stellariumClient.FocusCoordinatesAsync(next.Coord, next.Fov, 0.0);
+                }
+                catch
+                {
+                    // Ignore transient network errors
+                }
             }
-            catch
-            {
-                // Ignore transient network errors
-            }
-        });
+        }
+        finally
+        {
+            _isSendingStellariumFocus = false;
+        }
     }
 
     public void OnViewportMoved(double centerPixelX, double centerPixelY, double visiblePixelsHeight, bool notifyStellarium = true)
@@ -4403,7 +4648,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (!notifyStellarium) return;
         if (!_isStellariumConnected || !_isStellariumSyncEnabled || (_currentWcs == null && _activeEquirectangularProjection == null)) return;
-        if (_isSyncingFromStellarium) return;
+        if (_isSyncingFromStellarium || !HasSkySolution) return;
 
         long now = Environment.TickCount64;
         if (now - _lastSyncTicks < 60) return;
@@ -4413,9 +4658,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         var eqProj = _activeEquirectangularProjection;
         double refHeight = visiblePixelsHeight > 10 ? visiblePixelsHeight : CanvasHeight;
 
-        _ = Task.Run(async () =>
+        try
         {
-            try
             {
                 CelestialCoordinates coord;
                 double fov;
@@ -4434,83 +4678,90 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 _lastPolledStellariumCoords = coord;
                 _lastPolledStellariumFov = fov;
 
-                await _stellariumClient.FocusCoordinatesAsync(coord, fov, 0.0);
+                QueueStellariumFocus(coord, fov);
             }
-            catch
-            {
-                // Ignore transient network errors
-            }
-        });
+        }
+        catch
+        {
+            // A position outside the projection: nothing to send.
+        }
     }
 
     public async void SetTarget(CataloguePlateSolver.AstronomicalTarget target)
     {
-        if ((_currentWcs == null && _activeEquirectangularProjection == null) || CanvasWidth <= 1 || CanvasHeight <= 1)
+        try
         {
-            return;
-        }
-
-        double px, py;
-        double fovSpanDeg;
-        double targetVisiblePixelsH;
-        if (_activeEquirectangularProjection != null)
-        {
-            if (!_activeEquirectangularProjection.EquatorialToCanvas(target.Coordinates.RaDegrees, target.Coordinates.DecDegrees, out px, out py))
+            if ((_currentWcs == null && _activeEquirectangularProjection == null) || CanvasWidth <= 1 || CanvasHeight <= 1)
             {
                 return;
             }
-            fovSpanDeg = Math.Max(0.5, _activeEquirectangularProjection.DecSpanDeg);
-            double minFov = Math.Min(0.15, fovSpanDeg * 0.2);
-            double maxFov = Math.Max(0.1, fovSpanDeg * 0.75);
-            double clampedFov = Math.Clamp(Math.Min(target.TypicalFovDegrees * 2.5, fovSpanDeg * 0.5), minFov, maxFov);
-            targetVisiblePixelsH = Math.Clamp(clampedFov * _activeEquirectangularProjection.PixelsPerDegreeY, 80.0, CanvasHeight);
-            fovSpanDeg = clampedFov;
-        }
-        else
-        {
-            if (!_currentWcs!.EquatorialToPixel(target.Coordinates, out px, out py))
+
+            double px, py;
+            double fovSpanDeg;
+            double targetVisiblePixelsH;
+            if (_activeEquirectangularProjection != null)
             {
-                return;
+                if (!_activeEquirectangularProjection.EquatorialToCanvas(target.Coordinates.RaDegrees, target.Coordinates.DecDegrees, out px, out py))
+                {
+                    return;
+                }
+                fovSpanDeg = Math.Max(0.5, _activeEquirectangularProjection.DecSpanDeg);
+                double minFov = Math.Min(0.15, fovSpanDeg * 0.2);
+                double maxFov = Math.Max(0.1, fovSpanDeg * 0.75);
+                double clampedFov = Math.Clamp(Math.Min(target.TypicalFovDegrees * 2.5, fovSpanDeg * 0.5), minFov, maxFov);
+                targetVisiblePixelsH = Math.Clamp(clampedFov * _activeEquirectangularProjection.PixelsPerDegreeY, 80.0, CanvasHeight);
+                fovSpanDeg = clampedFov;
             }
-            double maxFov = Math.Max(0.1, _currentWcs.FovHeightDegrees * 0.75);
-            double minFov = Math.Min(0.15, maxFov * 0.2);
-            fovSpanDeg = Math.Clamp(Math.Min(target.TypicalFovDegrees * 2.5, _currentWcs.FovHeightDegrees * 0.5), minFov, maxFov);
-            targetVisiblePixelsH = Math.Clamp((fovSpanDeg * 3600.0) / Math.Max(0.05, _currentWcs.PixelScaleArcsec), 80.0, CanvasHeight);
-        }
-
-        double targetFovDeg = fovSpanDeg;
-
-        // Highlight and jump directly to (px, py) on the photo / mosaic canvas
-        TargetMarkerPixel = new Point(px, py);
-        TargetMarkerLabel = target.CommonName;
-
-        _isSyncingFromStellarium = true;
-        RequestCenterOnPixel?.Invoke(px, py);
-        RequestSetVisiblePixelsHeight?.Invoke(targetVisiblePixelsH);
-        RequestCenterOnPixel?.Invoke(px, py);
-        RequestSet3DCamera?.Invoke(target.Coordinates.RaDegrees, target.Coordinates.DecDegrees, Math.Clamp(targetFovDeg * 2.2, 8.0, 75.0));
-        _isSyncingFromStellarium = false;
-
-        SolvedCoordinatesText = $"{target.Coordinates.FormatRa()}  {target.Coordinates.FormatDec()}";
-        TargetDetailsText = IsTurkish
-            ? $"{target.CommonName} — Fotoğraftaki Konum: X={px:F0}, Y={py:F0} px (FOV: {targetFovDeg:F1}°)"
-            : $"{target.CommonName} — Position in Image: X={px:F0}, Y={py:F0} px (FOV: {targetFovDeg:F1}°)";
-        StatusMessage = IsTurkish
-            ? $"'{target.CommonName}' üzerine odaklandı (X:{px:F0}, Y:{py:F0} px)."
-            : $"Centered on '{target.CommonName}' (X:{px:F0}, Y:{py:F0} px).";
-
-        if (IsStellariumConnected)
-        {
-            _lastPolledStellariumCoords = target.Coordinates;
-            _lastPolledStellariumFov = targetFovDeg;
-            _lastSyncTicks = Environment.TickCount64;
-
-            await _stellariumClient.FocusCoordinatesAsync(target.Coordinates, targetFovDeg, 0.0);
-            var status = await _stellariumClient.GetStatusAsync();
-            if (status.IsConnected)
+            else
             {
-                ApplyStellariumSkyAngle(status.SkyRollAngleDegrees);
+                if (!_currentWcs!.EquatorialToPixel(target.Coordinates, out px, out py))
+                {
+                    return;
+                }
+                double maxFov = Math.Max(0.1, _currentWcs.FovHeightDegrees * 0.75);
+                double minFov = Math.Min(0.15, maxFov * 0.2);
+                fovSpanDeg = Math.Clamp(Math.Min(target.TypicalFovDegrees * 2.5, _currentWcs.FovHeightDegrees * 0.5), minFov, maxFov);
+                targetVisiblePixelsH = Math.Clamp((fovSpanDeg * 3600.0) / Math.Max(0.05, _currentWcs.PixelScaleArcsec), 80.0, CanvasHeight);
             }
+
+            double targetFovDeg = fovSpanDeg;
+
+            // Highlight and jump directly to (px, py) on the photo / mosaic canvas
+            TargetMarkerPixel = new Point(px, py);
+            TargetMarkerLabel = target.CommonName;
+
+            _isSyncingFromStellarium = true;
+            RequestCenterOnPixel?.Invoke(px, py);
+            RequestSetVisiblePixelsHeight?.Invoke(targetVisiblePixelsH);
+            RequestCenterOnPixel?.Invoke(px, py);
+            RequestSet3DCamera?.Invoke(target.Coordinates.RaDegrees, target.Coordinates.DecDegrees, Math.Clamp(targetFovDeg * 2.2, 8.0, 75.0));
+            _isSyncingFromStellarium = false;
+
+            SolvedCoordinatesText = $"{target.Coordinates.FormatRa()}  {target.Coordinates.FormatDec()}";
+            TargetDetailsText = IsTurkish
+                ? $"{target.CommonName} — Fotoğraftaki Konum: X={px:F0}, Y={py:F0} px (FOV: {targetFovDeg:F1}°)"
+                : $"{target.CommonName} — Position in Image: X={px:F0}, Y={py:F0} px (FOV: {targetFovDeg:F1}°)";
+            StatusMessage = IsTurkish
+                ? $"'{target.CommonName}' üzerine odaklandı (X:{px:F0}, Y:{py:F0} px)."
+                : $"Centered on '{target.CommonName}' (X:{px:F0}, Y:{py:F0} px).";
+
+            if (IsStellariumConnected)
+            {
+                _lastPolledStellariumCoords = target.Coordinates;
+                _lastPolledStellariumFov = targetFovDeg;
+                _lastSyncTicks = Environment.TickCount64;
+
+                await _stellariumClient.FocusCoordinatesAsync(target.Coordinates, targetFovDeg, 0.0);
+                var status = await _stellariumClient.GetStatusAsync();
+                if (status.IsConnected)
+                {
+                    ApplyStellariumSkyAngle(status.SkyRollAngleDegrees);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = IsTurkish ? $"Hedefe gidilemedi: {ex.Message}" : $"Could not go to target: {ex.Message}";
         }
     }
 
@@ -4573,6 +4824,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_currentWcs == null && !IsSphereModeActive) return;
         if (Environment.TickCount64 - _lastSyncTicks < 450) return;
 
+        // Ticks every 220 ms but a reply can take seconds: overlapping polls finish out of order and pull the view back.
+        if (_isPollingStellarium) return;
+        _isPollingStellarium = true;
+
         try
         {
             var status = await _stellariumClient.GetStatusAsync();
@@ -4588,9 +4843,13 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                     {
                         _lastPolledStellariumFov = status.CurrentFovDegrees;
                         fovChanged = true;
-                        if (_currentWcs != null && _currentWcs.PixelScaleArcsec > 0.01)
+                        double pixelsPerDegree = _activeEquirectangularProjection?.PixelsPerDegreeY
+                            ?? (_currentWcs != null && HasSkySolution && _currentWcs.PixelScaleArcsec > 0.01
+                                ? 3600.0 / _currentWcs.PixelScaleArcsec
+                                : 0.0);
+                        if (pixelsPerDegree > 0.0)
                         {
-                            double targetVisiblePixelsH = (status.CurrentFovDegrees * 3600.0) / _currentWcs.PixelScaleArcsec;
+                            double targetVisiblePixelsH = status.CurrentFovDegrees * pixelsPerDegree;
                             _isSyncingFromStellarium = true;
                             RequestSetVisiblePixelsHeight?.Invoke(targetVisiblePixelsH);
                             _isSyncingFromStellarium = false;
@@ -4616,7 +4875,11 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                             status.CurrentFovDegrees > 0.5 ? status.CurrentFovDegrees : _sphereCameraFov);
 
                         // Also sync the 2D canvas if WCS is available
-                        if (_currentWcs != null && _currentWcs.EquatorialToPixel(status.CurrentCoordinates, out double px, out double py))
+                        double px = 0, py = 0;
+                        bool onCanvas = _activeEquirectangularProjection != null
+                            ? _activeEquirectangularProjection.EquatorialToCanvas(status.CurrentCoordinates.RaDegrees, status.CurrentCoordinates.DecDegrees, out px, out py)
+                            : _currentWcs != null && HasSkySolution && _currentWcs.EquatorialToPixel(status.CurrentCoordinates, out px, out py);
+                        if (onCanvas)
                         {
                             double cw = Math.Max(1.0, CanvasWidth);
                             double ch = Math.Max(1.0, CanvasHeight);
@@ -4638,9 +4901,31 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             // Ignore background polling issues
         }
+        finally
+        {
+            _isPollingStellarium = false;
+        }
     }
 
+    private bool _isPollingStellarium;
+    private bool _isStellariumConnecting;
+
     public async Task ToggleStellariumAsync()
+    {
+        // Connecting can wait several seconds for Stellarium to start; a second click must not launch it again.
+        if (_isStellariumConnecting) return;
+        _isStellariumConnecting = true;
+        try
+        {
+            await ToggleStellariumCoreAsync();
+        }
+        finally
+        {
+            _isStellariumConnecting = false;
+        }
+    }
+
+    private async Task ToggleStellariumCoreAsync()
     {
         if (IsStellariumConnected)
         {
@@ -4749,11 +5034,31 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 ? "Fotoğraftaki yıldız konumları analiz ediliyor (RANSAC Üçgen Eşleme)..."
                 : "Analyzing star positions in the image (RANSAC Triangle Matching)...";
 
+            var previousPanel = MosaicProject.Panels.FirstOrDefault(p =>
+                !string.IsNullOrEmpty(p.FilePath) &&
+                string.Equals(p.FilePath, SelectedImagePath, StringComparison.OrdinalIgnoreCase));
+            var previousWcs = previousPanel is { IsSolved: true } ? previousPanel.Wcs : null;
+            // Capture photo-space detections before a new solution moves the sky canvas.
+            var imageObjects = MosaicProject.Count <= 1 && _lastDetectionResult != null
+                ? ToImageSpace(_lastDetectionResult.AllObjects, previousWcs)
+                : null;
+            var solverStars = MosaicProject.Count <= 1 ? ToImageSpace(VisibleObjects, previousWcs) : VisibleObjects;
+
+            string solvingPath = SelectedImagePath;
             var result = await _plateSolver.SolveAsync(
-                SelectedImagePath,
+                solvingPath,
                 (int)ImageWidth,
                 (int)ImageHeight,
-                VisibleObjects.Count > 0 ? VisibleObjects : null);
+                solverStars.Count > 0 ? solverStars : null);
+
+            if (!string.Equals(solvingPath, SelectedImagePath, StringComparison.OrdinalIgnoreCase))
+            {
+                // Another photo was opened while solving: this solution is not for it.
+                StatusMessage = IsTurkish
+                    ? "Çözüm sırasında başka bir fotoğraf açıldı; sonuç uygulanmadı."
+                    : "Another photo was opened while solving; the result was not applied.";
+                return;
+            }
 
             if (result.IsSuccess && result.Wcs != null)
             {
@@ -4799,10 +5104,14 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 double refHeight = _lastVisiblePixelsHeight > 10 ? _lastVisiblePixelsHeight : ImageHeight;
                 double fov = Math.Clamp((refHeight * result.Wcs.PixelScaleArcsec) / 3600.0, 0.05, 130.0);
 
-                if (_lastDetectionResult != null && result.Wcs != null)
+                if (MosaicProject.Count > 1)
+                {
+                    await ExecuteAnalyzeAsync();
+                }
+                else if (_lastDetectionResult != null && imageObjects != null)
                 {
                     var anomalyChecked = AstroCounter.Core.Astrometry.TransientAnomalyDetector.DetectAnomalies(
-                        _lastDetectionResult.AllObjects,
+                        imageObjects.Select(o => o with { IsAnomaly = false, AnomalyType = null }).ToList(),
                         result.Wcs,
                         (int)ImageWidth,
                         (int)ImageHeight);
@@ -4821,13 +5130,14 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
                     _lastDetectionResult = new DetectionResult(
                         withSky,
-                        _lastDetectionResult.ImageWidth,
-                        _lastDetectionResult.ImageHeight,
+                        (int)ImageWidth,
+                        (int)ImageHeight,
                         _lastDetectionResult.TileCount,
                         _lastDetectionResult.ElapsedTime,
                         _lastDetectionResult.ExecutionProvider,
                         _lastDetectionResult.RecommendedConfidence);
 
+                    ReprojectDetectionResultForActiveProjection();
                     ApplyLiveFilter();
                 }
 
@@ -4863,8 +5173,11 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             else
             {
-                CurrentWcs = null;
-                SolvedCoordinatesText = IsTurkish ? "Eşleşme Yok" : "No Match";
+                if (previousWcs == null)
+                {
+                    CurrentWcs = null;
+                    SolvedCoordinatesText = IsTurkish ? "Eşleşme Yok" : "No Match";
+                }
                 DiagnosticWarningText = result.DiagnosticReason ?? (IsTurkish ? "Yıldız üçgen deseni katalogda bulunamadı." : "Star triangle pattern not found in catalog.");
                 TargetDetailsText = DiagnosticWarningText;
                 StatusMessage = $"⚠️ {DiagnosticWarningText}";
@@ -4884,7 +5197,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     public async Task SyncCurrentCenterToStellariumAsync()
     {
         if (!IsStellariumConnected) return;
-        if (_currentWcs == null && !IsSphereModeActive) return;
+        if (!IsSphereModeActive && (_currentWcs == null || !HasSkySolution)) return;
         try
         {
             CelestialCoordinates targetCoords;
@@ -4900,8 +5213,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 RequestCenterOnPixel?.Invoke(CanvasWidth / 2.0, CanvasHeight / 2.0);
                 double refHeight = _lastVisiblePixelsHeight > 10 ? _lastVisiblePixelsHeight : CanvasHeight;
-                fov = Math.Clamp((refHeight * _currentWcs!.PixelScaleArcsec) / 3600.0, 0.05, 130.0);
-                targetCoords = _currentWcs.CenterCoordinates;
+                fov = _activeEquirectangularProjection != null
+                    ? Math.Clamp(refHeight / Math.Max(0.1, _activeEquirectangularProjection.PixelsPerDegreeY), 0.05, 130.0)
+                    : Math.Clamp((refHeight * _currentWcs!.PixelScaleArcsec) / 3600.0, 0.05, 130.0);
+                targetCoords = _currentWcs!.CenterCoordinates;
             }
 
             _lastPolledStellariumCoords = targetCoords;

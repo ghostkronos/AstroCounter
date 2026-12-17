@@ -404,7 +404,9 @@ public sealed class DetectionOverlay : FrameworkElement
         }
 
         // Layer 1-4: Astrometric Grid, Constellations, Stars, DSO Markers
-        if (Wcs != null || eqProj != null)
+        // A mosaic with no solved photo only has a placeholder WCS: draw no sky layers for it.
+        bool hasSky = MosaicPanels is not { Count: > 1 } || MosaicPanels.Any(p => p.IsSolved);
+        if (hasSky && (Wcs != null || eqProj != null))
         {
             var placedSkyLabels = (ShowConstellations || ShowHipparcosStars || ShowDsoMarkers)
                 ? new List<Rect>(64)
@@ -435,11 +437,11 @@ public sealed class DetectionOverlay : FrameworkElement
         DrawRegions(dc, inv);
 
         // Layer 6: Object Detection Boxes & Labels & Anomalies
-        if (ShowBoxes)
+        if (ShowBoxes || ShowLabels)
         {
             DrawObjects(dc, inv, width, height);
-            DrawAnomalies(dc, inv, width, height);
         }
+        DrawAnomalies(dc, inv, width, height);
 
         // Layer 7: Target Marker
         DrawTargetMarker(dc, inv);
@@ -598,7 +600,7 @@ public sealed class DetectionOverlay : FrameworkElement
                 _tierRects[tierIdx].Add(rect);
                 drawnBoxCount++;
 
-                if (ShowLabels && tierIdx == 0 && (labelObjects?.Count ?? 0) < MaxLabels)
+                if (ShowLabels && tierIdx == 0 && (labelObjects?.Count ?? 0) <= MaxLabels)
                 {
                     labelObjects?.Add((obj, size, cx, cy));
                 }
@@ -616,7 +618,7 @@ public sealed class DetectionOverlay : FrameworkElement
         }
 
         // Batched geometry draw call for halos (1 draw call instead of thousands)
-        if (drawHalo && haloPen != null && _allVisibleRects.Count > 0)
+        if (ShowBoxes && drawHalo && haloPen != null && _allVisibleRects.Count > 0)
         {
             var haloGeom = new StreamGeometry();
             using (var sgc = haloGeom.Open())
@@ -631,7 +633,7 @@ public sealed class DetectionOverlay : FrameworkElement
         for (int i = 0; i < 4; i++)
         {
             var list = _tierRects[i];
-            if (list.Count == 0) continue;
+            if (!ShowBoxes || list.Count == 0) continue;
 
             var tierGeom = new StreamGeometry();
             using (var sgc = tierGeom.Open())
@@ -647,7 +649,7 @@ public sealed class DetectionOverlay : FrameworkElement
         for (int i = 0; i < 4; i++)
         {
             var dots = _tierDots[i];
-            if (dots.Count == 0) continue;
+            if (!ShowBoxes || dots.Count == 0) continue;
 
             var dotGeom = new StreamGeometry();
             using (var sgc = dotGeom.Open())
@@ -1435,6 +1437,12 @@ public sealed class DetectionOverlay : FrameworkElement
         }
     }
 
+    public static void ClearPanelCache()
+    {
+        _panelBitmapCache.Clear();
+        _featheredBitmapCache.Clear();
+    }
+
     public static void InvalidatePanelCache(string? path)
     {
         if (!string.IsNullOrEmpty(path))
@@ -1563,6 +1571,12 @@ public sealed class DetectionOverlay : FrameworkElement
 
         try
         {
+            // Windows would show only the small embedded preview of a DNG, at the wrong size.
+            if (path.EndsWith(".dng", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new NotSupportedException();
+            }
+
             string fullPath = System.IO.Path.GetFullPath(path);
             var uri = new Uri(fullPath, UriKind.Absolute);
             var bmp = new System.Windows.Media.Imaging.BitmapImage();
@@ -1952,7 +1966,9 @@ public sealed class DetectionOverlay : FrameworkElement
             bool isSingleMode = panels.Count == 1;
 
             var tr = MosaicProject.GetPanelCanvasTransform(p, wcs, pIndex);
-            Matrix matrix = new Matrix(tr.M11, tr.M12, tr.M21, tr.M22, tr.OffsetX, tr.OffsetY);
+            Matrix matrix = isSingleMode && !p.IsSolved
+                ? Matrix.Identity
+                : new Matrix(tr.M11, tr.M12, tr.M21, tr.M22, tr.OffsetX, tr.OffsetY);
 
             // Compute exact 4 corners from affine mapping so outline and image align 1:1
             var pt1 = matrix.Transform(new Point(0, 0));

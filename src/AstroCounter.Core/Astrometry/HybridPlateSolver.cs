@@ -41,11 +41,14 @@ public class HybridPlateSolver : IPlateSolver
             return await ApplyCatalogLockAsync(patternResult, imagePath, cancellationToken);
         }
 
-        // 3. Catalogue & Geometric Fallback
+        // 3. File name clue. It is only a guess, so it never becomes a solution: no coordinates, no anomalies.
         var catResult = await _catalogueSolver.SolveAsync(imagePath, imageWidth, imageHeight, detectedStars, cancellationToken, hintCoordinates);
-        if (catResult.IsSuccess)
+        if (catResult.EstimatedTarget is { } guess)
         {
-            return await ApplyCatalogLockAsync(catResult, imagePath, cancellationToken);
+            string reason = CataloguePlateSolver.UseTurkishLanguage
+                ? $"Tahmini: dosya adına göre bu {guess} olabilir, ancak yıldız deseni doğrulamadı. Koordinat ve anomali üretilmedi."
+                : $"Estimate: the file name suggests {guess}, but the star pattern did not confirm it. No coordinates or anomalies were produced.";
+            return PlateSolvingResult.Failed(reason, catResult.SolvedTime, diagnosticReason: reason) with { EstimatedTarget = guess };
         }
         return catResult;
     }

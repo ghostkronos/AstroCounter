@@ -625,8 +625,8 @@ public class CelestialSphereControl : Grid
         try
         {
             var updatedWcs = CurrentWcs.WithAdjustment(deltaRaDeg, deltaDecDeg, scaleMult, deltaRotDeg, toggleFlip);
-            CurrentWcs = updatedWcs;
-            if (MosaicPanels != null)
+            SetOwnWcs(updatedWcs);
+            if (MosaicPanels != null && MosaicPanels.Count(p => p.IsVisible) <= 1)
             {
                 foreach (var p in MosaicPanels)
                 {
@@ -653,7 +653,7 @@ public class CelestialSphereControl : Grid
             _suppressCameraAutoCenter = true;
             try
             {
-                CurrentWcs = _originalUnnudgedWcs;
+                SetOwnWcs(_originalUnnudgedWcs);
                 _cumulativeNudgeRa = 0;
                 _cumulativeNudgeDec = 0;
                 _cumulativeNudgeRot = 0;
@@ -682,23 +682,30 @@ public class CelestialSphereControl : Grid
 
         try
         {
-            var lum = BuildLuminanceFromBitmapSource(bmp);
-            if (lum == null) return;
-
             var wcsSnapshot = CurrentWcs;
+            string? pathSnapshot = ActiveFilePath;
+
+            // The on-screen bitmap is often a downscaled preview; refine against the full-size photo when possible.
+            bool fromFile = !string.IsNullOrEmpty(pathSnapshot) && System.IO.File.Exists(pathSnapshot);
+            var lum = fromFile ? null : BuildLuminanceFromBitmapSource(bmp);
+            if (!fromFile && (lum == null || bmp.PixelWidth != wcsSnapshot.ImageWidth)) return;
+
             var (refined, report) = await System.Threading.Tasks.Task.Run(() =>
             {
-                var refWcs = CatalogLockRefiner.Refine(lum, wcsSnapshot, out var rep);
-                return (refWcs, rep);
+                var refWcs = fromFile
+                    ? CatalogLockRefiner.Refine(pathSnapshot!, wcsSnapshot, out var fileReport)
+                    : CatalogLockRefiner.Refine(lum!, wcsSnapshot, out fileReport);
+                return (refWcs, fileReport);
             });
 
-            if (report != null && !ReferenceEquals(refined, CurrentWcs))
+            // Drop the result if the photo or its solution changed while refining.
+            if (report != null && ReferenceEquals(CurrentWcs, wcsSnapshot) && ActiveFilePath == pathSnapshot && !ReferenceEquals(refined, wcsSnapshot))
             {
                 _suppressCameraAutoCenter = true;
                 try
                 {
-                    CurrentWcs = refined;
-                    if (MosaicPanels != null)
+                    SetOwnWcs(refined);
+                    if (MosaicPanels != null && MosaicPanels.Count(p => p.IsVisible) <= 1)
                     {
                         foreach (var p in MosaicPanels)
                         {
@@ -749,10 +756,36 @@ public class CelestialSphereControl : Grid
         return new CatalogLockRefiner.LuminanceImage(lumData, w, h, 1.0);
     }
 
+    private bool _settingOwnWcs;
+
+    /// <summary>Changes the shown WCS without replacing the view model's binding with a local value.</summary>
+    private void SetOwnWcs(WcsMatrix? wcs)
+    {
+        _settingOwnWcs = true;
+        try
+        {
+            SetCurrentValue(CurrentWcsProperty, wcs);
+        }
+        finally
+        {
+            _settingOwnWcs = false;
+        }
+    }
+
     private static void OnWcsOrPanelsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is CelestialSphereControl csc)
         {
+            if (e.Property == CurrentWcsProperty && !csc._settingOwnWcs)
+            {
+                // A new solution or photo: earlier nudges and their reset point no longer apply.
+                csc._originalUnnudgedWcs = null;
+                csc._cumulativeNudgeRa = 0;
+                csc._cumulativeNudgeDec = 0;
+                csc._cumulativeNudgeRot = 0;
+                csc._cumulativeScaleMult = 1.0;
+            }
+
             csc.RebuildPhotoMeshes();
             // Preserve user camera state on panel selection or property updates (v1.3.2 / Target 4)
             if (!csc._suppressCameraAutoCenter && !csc._isUserCameraActive)
@@ -951,9 +984,7 @@ public class CelestialSphereControl : Grid
 
         foreach (var target in CataloguePlateSolver.KnownCatalogues)
         {
-            double dRa = (CameraRa - target.Coordinates.RaDegrees) * Math.Cos(CameraDec * Math.PI / 180.0);
-            double dDec = CameraDec - target.Coordinates.DecDegrees;
-            double angDist = Math.Sqrt((dRa * dRa) + (dDec * dDec));
+            double angDist = new CelestialCoordinates(CameraRa, CameraDec).AngularDistanceTo(target.Coordinates);
             if (angDist <= maxSpan)
             {
                 inFrame.Add(target.CommonName);
@@ -1785,6 +1816,15 @@ public class CelestialSphereControl : Grid
             var wcs = _owner.CurrentWcs;
             if (regions == null || regions.Count == 0 || wcs == null) return;
 
+            // Same projection the 2D view draws on: when present, region points are canvas coordinates.
+            var projection = EquirectangularProjection.CreateForPanels(_owner.MosaicPanels, wcs, targetMaxDim: 3200);
+            CelestialCoordinates ToSky(double x, double y)
+            {
+                if (projection == null) return wcs.PixelToEquatorial(x, y);
+                projection.CanvasToEquatorial(x, y, out double ra, out double dec);
+                return new CelestialCoordinates(ra, dec);
+            }
+
             foreach (var region in regions)
             {
                 if (region.Points.Count < 3) continue;
@@ -1799,7 +1839,7 @@ public class CelestialSphereControl : Grid
                 bool anyVisible = false;
                 using (var ctx = streamGeom.Open())
                 {
-                    var firstEq = wcs.PixelToEquatorial(region.Points[0].X, region.Points[0].Y);
+                    var firstEq = ToSky(region.Points[0].X, region.Points[0].Y);
                     if (_owner.CelestialToScreen(firstEq.RaDegrees, firstEq.DecDegrees, w, h, out double sx0, out double sy0))
                     {
                         anyVisible = true;
@@ -1808,7 +1848,7 @@ public class CelestialSphereControl : Grid
 
                     for (int i = 1; i < region.Points.Count; i++)
                     {
-                        var eq = wcs.PixelToEquatorial(region.Points[i].X, region.Points[i].Y);
+                        var eq = ToSky(region.Points[i].X, region.Points[i].Y);
                         if (_owner.CelestialToScreen(eq.RaDegrees, eq.DecDegrees, w, h, out double sx, out double sy))
                         {
                             anyVisible = true;

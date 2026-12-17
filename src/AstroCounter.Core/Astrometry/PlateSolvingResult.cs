@@ -15,6 +15,11 @@ public record PlateSolvingResult(
     double RadialDistortion = 0.0
 )
 {
+    /// <summary>
+    /// Set when the only clue was the file name: nothing in the pixels confirmed the target or its position.
+    /// </summary>
+    public string? EstimatedTarget { get; init; }
+
     public bool HasWarning => !string.IsNullOrEmpty(WarningMessage);
     public bool HasDiagnostic => !string.IsNullOrEmpty(DiagnosticReason);
 

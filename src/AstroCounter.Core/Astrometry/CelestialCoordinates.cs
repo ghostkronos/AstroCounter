@@ -45,11 +45,11 @@ public readonly record struct CelestialCoordinates
     /// </summary>
     public string FormatRa()
     {
-        double totalHours = RaHours;
-        int hours = (int)totalHours;
-        double remMinutes = (totalHours - hours) * 60.0;
-        int minutes = (int)remMinutes;
-        double seconds = (remMinutes - minutes) * 60.0;
+        // Round to the printed precision first so the seconds field can never read 60.0.
+        long tenths = (long)Math.Round(RaHours * 36000.0) % (24 * 36000);
+        int hours = (int)(tenths / 36000);
+        int minutes = (int)(tenths / 600 % 60);
+        double seconds = (tenths % 600) / 10.0;
 
         return string.Format(CultureInfo.InvariantCulture, "{0:D2}h {1:D2}m {2:00.0}s", hours, minutes, seconds);
     }
@@ -60,11 +60,10 @@ public readonly record struct CelestialCoordinates
     public string FormatDec()
     {
         char sign = DecDegrees >= 0 ? '+' : '-';
-        double absDec = Math.Abs(DecDegrees);
-        int degrees = (int)absDec;
-        double remMinutes = (absDec - degrees) * 60.0;
-        int minutes = (int)remMinutes;
-        double seconds = (remMinutes - minutes) * 60.0;
+        long tenths = (long)Math.Round(Math.Abs(DecDegrees) * 36000.0);
+        int degrees = (int)(tenths / 36000);
+        int minutes = (int)(tenths / 600 % 60);
+        double seconds = (tenths % 600) / 10.0;
 
         return string.Format(CultureInfo.InvariantCulture, "{0}{1:D2}° {2:D2}′ {3:00.0}″", sign, degrees, minutes, seconds);
     }

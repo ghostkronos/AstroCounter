@@ -87,27 +87,27 @@ public class DenseCatalogLockTests
     }
 
     [Fact]
-    public async Task HybridPlateSolver_AppliesCatalogLockAndTPSOnSampleImage()
+    public async Task CatalogLockRefiner_AppliesTPSOnSampleImage()
     {
         string baseDir = AppContext.BaseDirectory;
         string imgPath = Path.GetFullPath(Path.Combine(baseDir, "../../../../../assets/sample_images/deep_sky_stack.png"));
         if (!File.Exists(imgPath)) return;
 
         using var bmp = SKBitmap.Decode(imgPath);
-        var solver = new HybridPlateSolver();
-        var res = await solver.SolveAsync(imgPath, bmp.Width, bmp.Height);
+        // Start from the rough file-name estimate; the synthetic sample has no real star pattern to solve.
+        var estimate = await new CataloguePlateSolver().SolveAsync(imgPath, bmp.Width, bmp.Height);
+        var refined = CatalogLockRefiner.Refine(imgPath, estimate.Wcs!, out var report);
 
-        Assert.True(res.IsSuccess, $"Solve failed: {res.Message}");
-        Assert.NotNull(res.Wcs);
-        Assert.True(res.MatchedStarCount >= 8, $"Matched stars should be >= 8, was {res.MatchedStarCount}");
+        Assert.NotNull(report);
+        Assert.True(report!.MatchedStars >= 8, $"Matched stars should be >= 8, was {report.MatchedStars}");
 
         // Verify TPS Spline Warp is generated for lens distortion correction
-        Assert.NotNull(res.Wcs.SplineWarp);
-        Assert.True(res.Wcs.SplineWarp.PointCount >= 4, $"TPS spline point count should be >= 4, was {res.Wcs.SplineWarp.PointCount}");
-        Assert.True(res.Wcs.SplineWarp.RmsResidualPixels > 0.0, "TPS RMS displacement should be > 0");
+        Assert.NotNull(refined.SplineWarp);
+        Assert.True(refined.SplineWarp.PointCount >= 4, $"TPS spline point count should be >= 4, was {refined.SplineWarp.PointCount}");
+        Assert.True(refined.SplineWarp.RmsResidualPixels > 0.0, "TPS RMS displacement should be > 0");
 
         // Verify that the spline warp accurately maps points (sub-pixel precision)
-        var (wx, wy) = res.Wcs.SplineWarp.Warp(bmp.Width / 2.0, bmp.Height / 2.0);
+        var (wx, wy) = refined.SplineWarp.Warp(bmp.Width / 2.0, bmp.Height / 2.0);
         Assert.InRange(Math.Abs(wx - bmp.Width / 2.0), 0.0, 100.0);
         Assert.InRange(Math.Abs(wy - bmp.Height / 2.0), 0.0, 100.0);
     }

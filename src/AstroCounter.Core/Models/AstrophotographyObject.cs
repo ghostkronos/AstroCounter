@@ -30,4 +30,22 @@ public record AstrophotographyObject(
 
     public AstrophotographyObject WithCelestialCoordinates(double ra, double dec, string? panelId = null)
         => this with { RaDegrees = ra, DecDegrees = dec, PanelId = panelId ?? PanelId };
+
+    /// <summary>
+    /// For a star merged from several mosaic photos: each photo and the confidence it saw the star with.
+    /// Null when only one photo saw it.
+    /// </summary>
+    public IReadOnlyList<PanelObservation>? Observations { get; init; }
+
+    /// <summary>
+    /// The box in the pixels of the star's own photo (of <see cref="PanelId"/>), when <see cref="Box"/> has been
+    /// moved onto a viewer canvas. Null when <see cref="Box"/> already is in photo pixels.
+    /// </summary>
+    public BoundingBox? PhotoBox { get; init; }
+
+    /// <summary>The box in the star's own photo pixels.</summary>
+    public BoundingBox PhotoFrameBox => PhotoBox ?? Box;
 }
+
+/// <summary>One mosaic photo's detection of a merged star.</summary>
+public readonly record struct PanelObservation(string PanelId, float Confidence);

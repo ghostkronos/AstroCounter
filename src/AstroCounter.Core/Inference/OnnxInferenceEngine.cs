@@ -93,6 +93,12 @@ public class OnnxInferenceEngine : IInferenceEngine
                 _session = new InferenceSession(modelPath, cpuOptions);
                 _onnxProviderName = "CPU Fallback";
                 _isGpuActive = false;
+
+                var firstInput = _session.InputMetadata.Keys.FirstOrDefault();
+                if (!string.IsNullOrEmpty(firstInput))
+                {
+                    _inputName = firstInput;
+                }
             }
         }
         else
@@ -251,7 +257,8 @@ public class OnnxInferenceEngine : IInferenceEngine
                         float localX = cx - (w / 2f);
                         float localY = cy - (h / 2f);
 
-                        if (localX < 0 || localY < 0 || localX > slice.Width || localY > slice.Height)
+                        // A box belongs to the tile holding its centre; at the image's left/top edge it may start outside.
+                        if (cx < 0 || cy < 0 || cx > slice.Width || cy > slice.Height)
                             continue;
 
                         float globalX = localX + slice.X;

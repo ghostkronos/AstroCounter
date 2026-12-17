@@ -120,8 +120,15 @@ public sealed class StellariumClient : IStellariumClient
 
     public async Task<CelestialCoordinates> GetViewCoordinatesAsync(CancellationToken cancellationToken = default)
     {
-        var (coords, _) = await GetViewDetailsAsync(40.0, false, cancellationToken);
-        return coords;
+        try
+        {
+            var (coords, _) = await GetViewDetailsAsync(40.0, false, cancellationToken);
+            return coords;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return default;
+        }
     }
 
     private async Task<(CelestialCoordinates Coords, double SkyRollAngleDegrees)> GetViewDetailsAsync(
@@ -132,7 +139,7 @@ public sealed class StellariumClient : IStellariumClient
         try
         {
             using var response = await _httpClient.GetAsync($"{_serverUrl}/api/main/view", cancellationToken);
-            if (!response.IsSuccessStatusCode) return (default, 0.0);
+            response.EnsureSuccessStatusCode();
 
             string json = await response.Content.ReadAsStringAsync(cancellationToken);
             using var doc = JsonDocument.Parse(json);
@@ -169,9 +176,9 @@ public sealed class StellariumClient : IStellariumClient
 
             return (coords, skyRollAngleDeg);
         }
-        catch
+        catch (JsonException ex)
         {
-            return (default, 0.0);
+            throw new InvalidDataException("Stellarium view response could not be parsed.", ex);
         }
     }
 

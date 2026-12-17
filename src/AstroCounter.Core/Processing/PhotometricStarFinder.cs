@@ -56,11 +56,7 @@ public static class PhotometricStarFinder
             var s = scaledStars[i];
             rescaledList.Add(s with
             {
-                Box = new BoundingBox(
-                    s.Box.X * invScale,
-                    s.Box.Y * invScale,
-                    s.Box.Width * invScale,
-                    s.Box.Height * invScale)
+                Box = RescaleBox(s.Box, invScale)
             });
         }
 
@@ -69,6 +65,19 @@ public static class PhotometricStarFinder
 
 
     private const int GridSize = 64;
+
+    /// <summary>
+    /// Maps a box found in a downscaled copy back to full size. Pixel centres scale as (c + 0.5) / s - 0.5;
+    /// plain c / s shifts every star up and left by about half a source pixel.
+    /// </summary>
+    private static BoundingBox RescaleBox(BoundingBox box, float invScale)
+    {
+        float cx = ((box.X + (box.Width / 2f) + 0.5f) * invScale) - 0.5f;
+        float cy = ((box.Y + (box.Height / 2f) + 0.5f) * invScale) - 0.5f;
+        float w = box.Width * invScale;
+        float h = box.Height * invScale;
+        return new BoundingBox(cx - (w / 2f), cy - (h / 2f), w, h);
+    }
 
     public static List<AstrophotographyObject> DetectStars(
         SKBitmap bitmap,
@@ -94,11 +103,7 @@ public static class PhotometricStarFinder
                 {
                     rescaledList.Add(s with
                     {
-                        Box = new BoundingBox(
-                            s.Box.X * invScale,
-                            s.Box.Y * invScale,
-                            s.Box.Width * invScale,
-                            s.Box.Height * invScale)
+                        Box = RescaleBox(s.Box, invScale)
                     });
                 }
                 return rescaledList;
@@ -344,8 +349,9 @@ public static class PhotometricStarFinder
                 float radius = MeasureFwhmRadius(rawLuminance, width, height, (int)Math.Round(starCenterX), (int)Math.Round(starCenterY), halfMax);
                 float boxSize = Math.Clamp(radius * 2.4f, 6.0f, 54.0f);
 
-                float boxX = Math.Max(0, starCenterX - (boxSize / 2.0f));
-                float boxY = Math.Max(0, starCenterY - (boxSize / 2.0f));
+                // Not clamped to the image: clamping moved the centre of stars near the left/top edge.
+                float boxX = starCenterX - (boxSize / 2.0f);
+                float boxY = starCenterY - (boxSize / 2.0f);
 
                 string classification;
                 if (boxSize > 36.0f && netPeak < 45.0f && sigRatio < 9.0f)
@@ -443,8 +449,8 @@ public static class PhotometricStarFinder
                 float halfMax = localBg + (netSoft / 2.0f);
                 float radius = MeasureFwhmRadius(softLuminance, width, height, x, y, halfMax);
                 float boxSize = Math.Clamp(radius * 2.4f, 8.0f, 54.0f);
-                float boxX = Math.Max(0, x - (boxSize / 2.0f));
-                float boxY = Math.Max(0, y - (boxSize / 2.0f));
+                float boxX = x - (boxSize / 2.0f);
+                float boxY = y - (boxSize / 2.0f);
 
                 string cls = confidence >= 0.80f ? "bright_star" : (confidence >= 0.50f ? "star" : "faint_star");
                 candidates.Add(new AstrophotographyObject(
@@ -490,6 +496,10 @@ public static class PhotometricStarFinder
             return b.Snr.CompareTo(a.Snr);
         });
 
+        // Halo radius is at most 54 * 0.55 + 2 px, so kept stars are bucketed in 32 px cells and only the
+        // surrounding cells are searched (a dense field used to take minutes here).
+        const float haloCell = 32f;
+        var keptGrid = new Dictionary<(int, int), List<int>>();
         var kept = new List<AstrophotographyObject>(ordered.Count);
         for (int i = 0; i < ordered.Count; i++)
         {
@@ -502,7 +512,19 @@ public static class PhotometricStarFinder
             int cyi = Math.Clamp((int)Math.Round(cy), 0, height - 1);
             float candPeak = smoothedLuminance[(cyi * width) + cxi];
 
-            for (int j = 0; j < kept.Count; j++)
+            int gcx = (int)MathF.Floor(cx / haloCell);
+            int gcy = (int)MathF.Floor(cy / haloCell);
+            var nearby = new List<int>();
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                for (int oy = -1; oy <= 1; oy++)
+                {
+                    if (keptGrid.TryGetValue((gcx + ox, gcy + oy), out var cell)) nearby.AddRange(cell);
+                }
+            }
+
+            nearby.Sort();
+            foreach (int j in nearby)
             {
                 var parent = kept[j];
                 float dx = cx - parent.CenterX;
@@ -538,6 +560,8 @@ public static class PhotometricStarFinder
 
             if (!insideParentHalo)
             {
+                if (!keptGrid.TryGetValue((gcx, gcy), out var own)) keptGrid[(gcx, gcy)] = own = new List<int>();
+                own.Add(kept.Count);
                 kept.Add(cand);
             }
         }

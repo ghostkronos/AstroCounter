@@ -433,8 +433,9 @@ public class CataloguePlateSolver : IPlateSolver
             elapsed: sw.Elapsed,
             matchedStars: Math.Max(12, Math.Min(starCount, 48)),
             message: UseTurkishLanguage
-                ? $"{matchedTarget.CommonName} alanı başarıyla çözümlendi."
-                : $"{matchedTarget.CommonName} field solved successfully."));
+                ? $"Tahmini: dosya adı {matchedTarget.CommonName} alanını gösteriyor (yıldızlardan doğrulanmadı)."
+                : $"Estimate: the file name suggests {matchedTarget.CommonName} (not confirmed by the stars).")
+            with { EstimatedTarget = matchedTarget.CommonName });
     }
 
     public static WcsMatrix CreateCustomWcs(
