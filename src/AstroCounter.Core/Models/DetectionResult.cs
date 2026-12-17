@@ -48,6 +48,21 @@ public class DetectionResult
         var filtered = AllObjects
             .Where(o =>
             {
+                if (!useMask || mask!.IsAllowed(o.CenterX, o.CenterY))
+                {
+                    // Otherwise the result would depend on which photo happens to be first in the layer stack.
+                    if (usePanelThresholds && o.Observations is { Count: > 1 } observations)
+                    {
+                        foreach (var obs in observations)
+                        {
+                            float own = panelConfidenceThresholds!.TryGetValue(obs.PanelId, out float t) ? t : minConfidence;
+                            if (obs.Confidence >= own) return true;
+                        }
+
+                        return false;
+                    }
+                }
+
                 float threshold = minConfidence;
                 if (usePanelThresholds && !string.IsNullOrEmpty(o.PanelId) &&
                     panelConfidenceThresholds!.TryGetValue(o.PanelId, out float pThresh))

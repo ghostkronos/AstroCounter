@@ -66,7 +66,7 @@ public class PhotometricCountingTests
         var config = new TilingConfig(DefaultConfidenceThreshold: 0.25f, MinConfidence: 0.02f);
         var countRes = await engine.ProcessImageAsync(deepSkyPath, config);
 
-        var solver = new HybridPlateSolver();
+        var solver = new CataloguePlateSolver();
         using var bmp = SKBitmap.Decode(deepSkyPath);
         var solveRes = await solver.SolveAsync(deepSkyPath, bmp.Width, bmp.Height);
         Assert.True(solveRes.IsSuccess);

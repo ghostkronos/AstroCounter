@@ -389,6 +389,18 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
     /// </summary>
     public IReadOnlyList<AstrophotographyObject>? DetectedStars { get; set; }
 
+    /// <summary>
+    /// Full-resolution detections used for star counting. <see cref="DetectedStars"/> may come from the
+    /// downscaled quick pass used during import and is only suitable for registration.
+    /// </summary>
+    public IReadOnlyList<AstrophotographyObject>? CountedStars { get; set; }
+
+    /// <summary>Unconfirmed file-name guess for an unsolved photo. Shown to the user, never used as a position.</summary>
+    public string? EstimatedTarget { get; set; }
+
+    /// <summary>Engine settings and source file that produced <see cref="CountedStars"/>.</summary>
+    public string? CountedStarsKey { get; set; }
+
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     protected virtual void OnPropertyChanged(string propertyName)
     {
@@ -969,6 +981,24 @@ public class MosaicProject
     /// Uses median angular resolution and automatically adapts pixel scale so ultra-wide or multi-target
     /// mosaics never overflow the 2D canvas or blow up wide-field panels relative to narrow-field panels.
     /// </summary>
+    /// <summary>Extent of the 2D layout, including the cards of unsolved photos.</summary>
+    public (double Width, double Height) ComputeCanvasExtent(WcsMatrix? masterWcs)
+    {
+        double width = masterWcs?.ImageWidth ?? 1.0;
+        double height = masterWcs?.ImageHeight ?? 1.0;
+        for (int i = 0; i < _panels.Count; i++)
+        {
+            var p = _panels[i];
+            if (!p.IsVisible || (masterWcs != null && p.IsSolved)) continue;
+
+            var tr = GetPanelCanvasTransform(p, masterWcs, i);
+            width = Math.Max(width, tr.OffsetX + (p.Width * tr.M11) + 36.0);
+            height = Math.Max(height, tr.OffsetY + (p.Height * tr.M22) + 36.0);
+        }
+
+        return (width, height);
+    }
+
     public WcsMatrix? ComputeMasterWcs(double? targetPixelScaleArcsec = null, int marginPx = 80)
     {
         var bounds = ComputeBounds();
@@ -1022,7 +1052,7 @@ public class MosaicProject
 
         foreach (var p in activePanels)
         {
-            if (p.Wcs != null)
+            if (p.Wcs != null && p.IsSolved)
             {
                 var (tl, tr, br, bl) = p.GetFootprintCorners();
                 CelestialCoordinates[] corners = [tl, tr, br, bl, p.Wcs.CenterCoordinates];
@@ -1059,7 +1089,7 @@ public class MosaicProject
             minY = double.MaxValue; maxY = double.MinValue;
             foreach (var p in activePanels)
             {
-                if (p.Wcs != null)
+                if (p.Wcs != null && p.IsSolved)
                 {
                     var (tl, tr, br, bl) = p.GetFootprintCorners();
                     CelestialCoordinates[] corners = [tl, tr, br, bl, p.Wcs.CenterCoordinates];
@@ -1197,10 +1227,23 @@ public class MosaicProject
             }
         }
 
+        // Nothing is solved, so there is no sky canvas: lay the photos out as a two-column grid from the origin.
+        if (masterWcs == null)
+        {
+            const double gridCardWidth = 900.0;
+            const double gridGap = 36.0;
+            double gridScale = gridCardWidth / Math.Max(1.0, panel.Width);
+            // Rows are sized for the tallest common case (portrait 2:3) only when the panel needs it.
+            double rowHeight = Math.Max(gridCardWidth * 0.75, panel.Height * gridScale);
+            return (gridScale, 0.0, 0.0, gridScale,
+                gridGap + ((panelIndex % 2) * (gridCardWidth + gridGap)),
+                gridGap + ((panelIndex / 2) * (rowHeight + gridGap)));
+        }
+
         // Fallback for genuinely unsolved panels: scale to a neat compact card next to the master canvas
         // so unsolved panels never stretch the canvas 30,000 pixels to the right.
-        double canvasW = masterWcs != null ? masterWcs.ImageWidth : Math.Max(1000.0, panel.Width);
-        double canvasH = masterWcs != null ? masterWcs.ImageHeight : Math.Max(800.0, panel.Height);
+        double canvasW = masterWcs.ImageWidth;
+        double canvasH = masterWcs.ImageHeight;
         double targetCardWidth = Math.Clamp(canvasW * 0.22, 320.0, 900.0);
         double cardScale = targetCardWidth / Math.Max(1.0, panel.Width);
         double cardH = panel.Height * cardScale;

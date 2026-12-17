@@ -140,15 +140,14 @@ public class AstrometryTests
     }
 
     [Fact]
-    public async Task HybridPlateSolver_SolvesKnownCatalogues()
+    public async Task HybridPlateSolver_ReportsFileNameMatchAsEstimateWithoutCoordinates()
     {
         var hybrid = new HybridPlateSolver();
         var result = await hybrid.SolveAsync("m42_orion_nebula.png", 1920, 1080);
 
-        Assert.True(result.IsSuccess);
-        Assert.NotNull(result.Wcs);
-        Assert.Contains("Orion", result.TargetName);
-        Assert.Equal(83.8221, result.Wcs!.CenterCoordinates.RaDegrees, precision: 2);
+        Assert.False(result.IsSuccess);
+        Assert.Null(result.Wcs);
+        Assert.Contains("Orion", result.EstimatedTarget);
     }
 
     [Fact]

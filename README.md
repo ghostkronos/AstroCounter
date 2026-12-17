@@ -40,7 +40,7 @@ High-resolution astrophotography frames and multi-panel sky mosaics frequently e
 
 ```mermaid
 flowchart TD
-    A["Input Astrophotographs (FITS / TIFF / PNG / JPG / BMP)"] --> B["Radiometric Analysis & Format-Aware Noise Knee-Point"]
+    A["Input Astrophotographs (FITS / DNG / TIFF / PNG / JPG / BMP)"] --> B["Radiometric Analysis & Format-Aware Noise Knee-Point"]
     B --> C{"Exposure & Format State"}
     C -->|Underexposed| D["Astronomical MTF Stretch"]
     C -->|Overexposed| E["Bilinear Sky-Glow Subtraction"]

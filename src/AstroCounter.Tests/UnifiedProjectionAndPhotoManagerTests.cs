@@ -104,10 +104,10 @@ public class UnifiedProjectionAndPhotoManagerTests
             new AstrophotographyObject(1, new BoundingBox(100, 100, 10, 10), 0.90f, "star", Snr: 12.0f)
         };
 
-        // Faint borderline source barely above noise (confidence 0.05 from YOLO)
+        // Faint borderline source (confidence 0.18 from YOLO)
         var yoloDetections = new List<AstrophotographyObject>
         {
-            new AstrophotographyObject(2, new BoundingBox(450, 450, 6, 6), 0.05f, "faint_candidate")
+            new AstrophotographyObject(2, new BoundingBox(450, 450, 6, 6), 0.18f, "faint_candidate")
         };
 
         var fused = FusionDetectionEngine.FuseDetections(photoStars, yoloDetections, matchDistancePx: 10f);

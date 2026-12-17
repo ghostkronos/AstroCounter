@@ -88,16 +88,16 @@ public static class ResultExporter
                 CultureInfo.InvariantCulture,
                 "{0},{1},{2:F4},{3},{4:F2},{5:F2},{6:F2},{7:F2},{8:F2},{9:F2},{10:F2},{11},{12},{13}",
                 obj.Id,
-                obj.ClassName,
+                CsvField(obj.ClassName),
                 obj.Confidence,
                 obj.Tier.GetShortName(),
                 snr,
-                obj.Box.X,
-                obj.Box.Y,
-                obj.Box.Width,
-                obj.Box.Height,
-                obj.CenterX,
-                obj.CenterY,
+                obj.PhotoFrameBox.X,
+                obj.PhotoFrameBox.Y,
+                obj.PhotoFrameBox.Width,
+                obj.PhotoFrameBox.Height,
+                obj.PhotoFrameBox.X + (obj.PhotoFrameBox.Width / 2f),
+                obj.PhotoFrameBox.Y + (obj.PhotoFrameBox.Height / 2f),
                 obj.RaDegrees.HasValue ? obj.RaDegrees.Value.ToString("F6", CultureInfo.InvariantCulture) : "",
                 obj.DecDegrees.HasValue ? obj.DecDegrees.Value.ToString("F6", CultureInfo.InvariantCulture) : "",
                 obj.PanelId ?? ""
@@ -180,11 +180,16 @@ public static class ResultExporter
         var objList = objects as IReadOnlyCollection<AstrophotographyObject> ?? objects.ToList();
         var records = objList.Select(o =>
         {
+            // Pixel columns are in the star's own photo (panelId), not in whatever viewer canvas was active.
+            var frame = o.PhotoFrameBox;
+            double frameX = frame.X + (frame.Width / 2.0);
+            double frameY = frame.Y + (frame.Height / 2.0);
             double? ra = o.RaDegrees;
             double? dec = o.DecDegrees;
-            if (!ra.HasValue && wcs != null)
+            // Panel detections without coordinates come from unsolved photos: do not invent a position.
+            if (!ra.HasValue && wcs != null && o.PanelId == null)
             {
-                var eq = wcs.PixelToEquatorial(o.CenterX, o.CenterY);
+                var eq = wcs.PixelToEquatorial(frameX, frameY);
                 ra = eq.RaDegrees;
                 dec = eq.DecDegrees;
             }
@@ -196,12 +201,12 @@ public static class ResultExporter
                 confidence = Math.Round(o.Confidence, 4),
                 tier = o.Tier.ToString(),
                 snrSigma = Math.Round(ConfidenceClassifier.EstimateEquivalentSnrSigma(o.Confidence), 2),
-                pixelX = Math.Round(o.CenterX, 2),
-                pixelY = Math.Round(o.CenterY, 2),
+                pixelX = Math.Round(frameX, 2),
+                pixelY = Math.Round(frameY, 2),
                 raDegrees = ra.HasValue ? Math.Round(ra.Value, 6) : (double?)null,
                 decDegrees = dec.HasValue ? Math.Round(dec.Value, 6) : (double?)null,
                 panelId = o.PanelId,
-                box = new { x = o.Box.X, y = o.Box.Y, width = o.Box.Width, height = o.Box.Height }
+                box = new { x = frame.X, y = frame.Y, width = frame.Width, height = frame.Height }
             };
         });
 
@@ -219,6 +224,22 @@ public static class ResultExporter
         File.WriteAllText(filePath, json, Encoding.UTF8);
     }
 
+    /// <summary>Quotes a CSV field that contains a separator, quote or line break (RFC 4180).</summary>
+    private static string CsvField(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+        return value.IndexOfAny([',', '"', '\r', '\n']) >= 0
+            ? "\"" + value.Replace("\"", "\"\"") + "\""
+            : value;
+    }
+
+    /// <summary>A multi-photo mosaic with nothing solved has no sky canvas and uses the plain grid layout.</summary>
+    private static WcsMatrix? ResolveLayoutWcs(MosaicProject project, WcsMatrix? masterWcs)
+    {
+        if (project.Count > 1 && !project.Panels.Any(p => p.IsSolved)) return null;
+        return masterWcs ?? project.ComputeMasterWcs();
+    }
+
     /// <summary>
     /// Computes the exact unified bounding rectangle and native 1:1 stitched pixel area of all visible mosaic panels
     /// (or the active single image dimensions when no mosaic project is present).
@@ -231,7 +252,7 @@ public static class ResultExporter
     {
         if (mosaicProject != null && mosaicProject.Count > 0)
         {
-            WcsMatrix? effectiveMaster = masterWcs ?? mosaicProject.ComputeMasterWcs();
+            WcsMatrix? effectiveMaster = ResolveLayoutWcs(mosaicProject, masterWcs);
             double minX = double.PositiveInfinity;
             double minY = double.PositiveInfinity;
             double maxX = double.NegativeInfinity;
@@ -399,9 +420,11 @@ public static class ResultExporter
                 int sf = Math.Clamp(config.ScaleFactor, 1, 2);
                 if (mosaicProject != null && mosaicProject.Count > 1)
                 {
+                    // One scale for both axes: separate minimums stretched long, thin mosaics.
                     double maxScale = Math.Min(sf, 8192.0 / Math.Max(srcW, srcH));
-                    targetW = Math.Max(800, (int)Math.Round(srcW * maxScale));
-                    targetH = Math.Max(600, (int)Math.Round(srcH * maxScale));
+                    double scale = Math.Min(Math.Max(maxScale, Math.Max(800.0 / srcW, 600.0 / srcH)), 8192.0 / Math.Max(srcW, srcH));
+                    targetW = Math.Max(1, (int)Math.Round(srcW * scale));
+                    targetH = Math.Max(1, (int)Math.Round(srcH * scale));
                 }
                 else
                 {
@@ -545,7 +568,10 @@ public static class ResultExporter
 
         if (string.IsNullOrEmpty(validPath) || !File.Exists(validPath))
         {
-            return;
+            // Returning quietly made the caller report a file that was never written.
+            throw new FileNotFoundException(config.UseTurkishLanguage
+                ? "Kaynak fotoğraf bulunamadı; taşınmış ya da silinmiş olabilir."
+                : "The source photo was not found; it may have been moved or deleted.", sourceImagePath);
         }
 
         ReportProgress(progress, 12, "load", config.UseTurkishLanguage ? "Görsel hazırlanıyor..." : "Preparing image...");
@@ -571,7 +597,8 @@ public static class ResultExporter
 
         using var canvas = new SKCanvas(bitmap);
         var markerPoints = new List<(float X, float Y)>(objList.Count);
-        DrawOverlaysAndDetectionsOnCanvas(canvas, targetW, targetH, scaleX, scaleY, 0f, 0f, objList, config, wcs, mask, markerPoints);
+        var imageObjects = MapObjectsToImage(objList, wcs);
+        DrawOverlaysAndDetectionsOnCanvas(canvas, targetW, targetH, scaleX, scaleY, 0f, 0f, imageObjects, config, wcs, mask, markerPoints);
 
         if (config.IncludeWatermark)
         {
@@ -596,7 +623,7 @@ public static class ResultExporter
         IProgress<ExportProgress>? progress,
         CancellationToken cancellationToken)
     {
-        masterWcs ??= mosaicProject.ComputeMasterWcs();
+        masterWcs = ResolveLayoutWcs(mosaicProject, masterWcs);
         mosaicProject.UpdatePanelEdgeOverlaps(masterWcs);
 
         var bounds = ComputeMosaicExportBounds(mosaicProject, masterWcs);
@@ -606,7 +633,11 @@ public static class ResultExporter
         float uniformScale = (scaleX + scaleY) * 0.5f;
 
         ReportProgress(progress, 8, "load", config.UseTurkishLanguage ? "Mozaik panelleri hazırlanıyor..." : "Loading mosaic panels...");
-        var preparedPanels = LoadPreparedMosaicPanels(mosaicProject, config, allowUnsolved: true, cancellationToken);
+        var preparedPanels = LoadPreparedMosaicPanels(mosaicProject, config, allowUnsolved: true, cancellationToken, (panel, index) =>
+        {
+            var tr = MosaicProject.GetPanelCanvasTransform(panel, masterWcs, index);
+            return Math.Sqrt(Math.Abs((tr.M11 * tr.M22) - (tr.M12 * tr.M21))) * uniformScale;
+        });
         try
         {
             if (config.HarmonizeMosaicExposure && preparedPanels.Count >= 2)
@@ -631,7 +662,7 @@ public static class ResultExporter
                 scaleY,
                 (float)-bounds.MinX,
                 (float)-bounds.MinY,
-                objects,
+                MapObjectsToMosaicCanvas(objects, mosaicProject, masterWcs),
                 config,
                 masterWcs,
                 mask,
@@ -657,6 +688,71 @@ public static class ResultExporter
             }
         }
     }
+
+    /// <summary>
+    /// Detection boxes may be expressed in the live viewer's equirectangular canvas; objects with sky
+    /// coordinates are therefore re-projected into the exported photo.
+    /// </summary>
+    private static IReadOnlyList<AstrophotographyObject> MapObjectsToImage(
+        IReadOnlyList<AstrophotographyObject> objects,
+        WcsMatrix? wcs)
+    {
+        if (wcs == null) return objects;
+
+        var mapped = new List<AstrophotographyObject>(objects.Count);
+        foreach (var o in objects)
+        {
+            if (o.RaDegrees is double ra && o.DecDegrees is double dec && wcs.EquatorialToPixel(ra, dec, out double x, out double y))
+            {
+                mapped.Add(o with { Box = CenterBoxAt(o.Box, x, y) });
+            }
+            else
+            {
+                mapped.Add(o);
+            }
+        }
+
+        return mapped;
+    }
+
+    private static IReadOnlyList<AstrophotographyObject> MapObjectsToMosaicCanvas(
+        IReadOnlyList<AstrophotographyObject> objects,
+        MosaicProject mosaicProject,
+        WcsMatrix? masterWcs)
+    {
+        var panels = new Dictionary<string, (WcsMatrix Wcs, (double M11, double M12, double M21, double M22, double OffsetX, double OffsetY) Tr)>(StringComparer.Ordinal);
+        for (int i = 0; i < mosaicProject.Panels.Count; i++)
+        {
+            var p = mosaicProject.Panels[i];
+            if (p.Wcs != null && p.IsSolved)
+            {
+                panels[p.Id] = (p.Wcs, MosaicProject.GetPanelCanvasTransform(p, masterWcs, i));
+            }
+        }
+
+        var mapped = new List<AstrophotographyObject>(objects.Count);
+        foreach (var o in objects)
+        {
+            if (o.PanelId != null && panels.TryGetValue(o.PanelId, out var info) &&
+                o.RaDegrees is double ra && o.DecDegrees is double dec &&
+                info.Wcs.EquatorialToPixel(ra, dec, out double lx, out double ly))
+            {
+                var tr = info.Tr;
+                double x = (lx * tr.M11) + (ly * tr.M21) + tr.OffsetX;
+                double y = (lx * tr.M12) + (ly * tr.M22) + tr.OffsetY;
+                mapped.Add(o with { Box = CenterBoxAt(o.Box, x, y) });
+            }
+            else
+            {
+                mapped.Add(o);
+            }
+        }
+
+        return mapped;
+    }
+
+    private static BoundingBox CenterBoxAt(BoundingBox box, double x, double y)
+        => new((float)(x - (box.Width / 2.0)), (float)(y - (box.Height / 2.0)), box.Width, box.Height);
 
     private static unsafe void RenderFeatheredMosaic2D(
         SKBitmap targetBitmap,
@@ -691,10 +787,13 @@ public static class ResultExporter
             var pp = panels[i];
             var tr = MosaicProject.GetPanelCanvasTransform(pp.Panel!, masterWcs, pp.OriginalIndex);
 
-            double a = tr.M11 * scaleX;
-            double b = tr.M21 * scaleX;
-            double c = tr.M12 * scaleY;
-            double d = tr.M22 * scaleY;
+            // The bitmap may be a reduced copy: map its pixels back to the panel's own pixel grid first.
+            double kx = pp.Panel!.Width > 0 ? pp.Panel.Width / (double)pp.BgraBmp.Width : 1.0;
+            double ky = pp.Panel.Height > 0 ? pp.Panel.Height / (double)pp.BgraBmp.Height : 1.0;
+            double a = tr.M11 * scaleX * kx;
+            double b = tr.M21 * scaleX * ky;
+            double c = tr.M12 * scaleY * kx;
+            double d = tr.M22 * scaleY * ky;
             double tx = (tr.OffsetX - bounds.MinX) * scaleX;
             double ty = (tr.OffsetY - bounds.MinY) * scaleY;
             double det = (a * d) - (b * c);
@@ -845,7 +944,8 @@ public static class ResultExporter
         if (mosaicProject != null && mosaicProject.Count > 0)
         {
             mosaicProject.UpdatePanelEdgeOverlaps(wcs ?? mosaicProject.ComputeMasterWcs());
-            activePanels = LoadPreparedMosaicPanels(mosaicProject, config, allowUnsolved: false, cancellationToken);
+            activePanels = LoadPreparedMosaicPanels(mosaicProject, config, allowUnsolved: false, cancellationToken, (panel, _) =>
+                panel.Wcs != null ? panoW * panel.Wcs.PixelScaleArcsec / (360.0 * 3600.0) : 1.0);
         }
         else
         {
@@ -1551,6 +1651,10 @@ public static class ResultExporter
         {
             double? ra = obj.RaDegrees;
             double? dec = obj.DecDegrees;
+            if (!ra.HasValue && panelWcsById.Count > 0 && !string.IsNullOrEmpty(obj.PanelId) && !panelWcsById.ContainsKey(obj.PanelId))
+            {
+                continue;
+            }
             if (!ra.HasValue)
             {
                 WcsMatrix? resolveWcs = (!string.IsNullOrEmpty(obj.PanelId) && panelWcsById.TryGetValue(obj.PanelId, out var pw))
@@ -2149,7 +2253,8 @@ public static class ResultExporter
         MosaicProject mosaicProject,
         ExportConfig config,
         bool allowUnsolved,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<MosaicPanel, int, double>? outputPixelsPerPanelPixel = null)
     {
         var result = new List<PreparedPanel>(mosaicProject.Count);
         var panels = mosaicProject.Panels;
@@ -2177,6 +2282,23 @@ public static class ResultExporter
 
             if (src == null || src.Width <= 0 || src.Height <= 0) continue;
 
+            // A panel drawn at a quarter of its size needs no full-resolution copies: 20 large photos used to
+            // need gigabytes. Twice the drawn size keeps the resampling sharp.
+            double drawnScale = outputPixelsPerPanelPixel?.Invoke(p, i) ?? 1.0;
+            double keep = Math.Min(1.0, 2.0 * drawnScale);
+            if (double.IsFinite(keep) && keep > 0.0 && keep < 0.9)
+            {
+                int nw = Math.Max(16, (int)Math.Ceiling(src.Width * keep));
+                int nh = Math.Max(16, (int)Math.Ceiling(src.Height * keep));
+                var reduced = src.Resize(new SKImageInfo(nw, nh, SKColorType.Bgra8888, SKAlphaType.Premul), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+                if (reduced != null)
+                {
+                    if (loadedFromDisk) src.Dispose();
+                    src = reduced;
+                    loadedFromDisk = true;
+                }
+            }
+
             try
             {
                 SKBitmap toned = PrepareToneAdjustedBitmap(p, src, config);
@@ -2194,9 +2316,12 @@ public static class ResultExporter
 
     private static SKBitmap PrepareToneAdjustedBitmap(MosaicPanel? panel, SKBitmap rawBitmap, ExportConfig config)
     {
-        SKBitmap? current = rawBitmap.ColorType == SKColorType.Bgra8888
+        SKBitmap current = (rawBitmap.ColorType == SKColorType.Bgra8888
             ? rawBitmap.Copy()
-            : rawBitmap.Copy(SKColorType.Bgra8888);
+            : rawBitmap.Copy(SKColorType.Bgra8888))
+            ?? throw new InvalidOperationException(config.UseTurkishLanguage
+                ? "Dışa aktarma için yeterli bellek yok; daha düşük bir çözünürlük seçin."
+                : "Not enough memory for the export; choose a lower resolution.");
 
         if (!config.ApplyDisplayAdjustments)
         {

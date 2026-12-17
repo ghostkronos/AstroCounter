@@ -98,6 +98,36 @@ public static class FusionDetectionEngine
             }
         }
 
+        // Grid of every photometric star (kept or not), to recognise a second AI box on the same star.
+        var photoGrid = new Dictionary<(int, int), List<int>>();
+        for (int p = 0; p < photometricStars.Count; p++)
+        {
+            var key = ((int)MathF.Floor(photometricStars[p].CenterX / matchDistancePx), (int)MathF.Floor(photometricStars[p].CenterY / matchDistancePx));
+            if (!photoGrid.TryGetValue(key, out var cell)) photoGrid[key] = cell = new List<int>();
+            cell.Add(p);
+        }
+
+        bool NearPhotometricStar(AstrophotographyObject box)
+        {
+            int gx = (int)MathF.Floor(box.CenterX / matchDistancePx);
+            int gy = (int)MathF.Floor(box.CenterY / matchDistancePx);
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                for (int oy = -1; oy <= 1; oy++)
+                {
+                    if (!photoGrid.TryGetValue((gx + ox, gy + oy), out var cell)) continue;
+                    foreach (int p in cell)
+                    {
+                        float dx = photometricStars[p].CenterX - box.CenterX;
+                        float dy = photometricStars[p].CenterY - box.CenterY;
+                        if ((dx * dx) + (dy * dy) <= matchDistSq) return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         // Step 2: Add AI-detected subtle / faint objects that Photometry missed
         // AI specializes in subtle, borderline faint sources that resemble noise
         for (int i = 0; i < yoloDetections.Count; i++)
@@ -105,6 +135,9 @@ public static class FusionDetectionEngine
             if (matchedYoloIndices.Contains(i)) continue;
 
             var yolo = yoloDetections[i];
+
+            // A halo box or a tile-seam duplicate sitting on a star photometry already has.
+            if (NearPhotometricStar(yolo)) continue;
             if (isCompressedFormat)
             {
                 // On lossy compressed formats (JPG/WebP), uncorroborated AI boxes on DCT ringing/blocking
@@ -127,8 +160,10 @@ public static class FusionDetectionEngine
                     continue;
                 }
 
-                // Include subtle AI detections on lossless frames; lift faint candidates to baseline visible tier (>= 0.25)
-                float effectiveConf = Math.Max(yolo.Confidence, 0.25f);
+                // Lift plausible faint AI detections to the visible tier; YOLO runs down to 0.02, and those
+                // near-zero scores are noise that must stay below any threshold the user picks.
+                bool plausible = yolo.Confidence >= 0.15f && (yolo.Snr <= 0f || yolo.Snr >= 2.5f);
+                float effectiveConf = plausible ? Math.Max(yolo.Confidence, 0.25f) : yolo.Confidence;
                 fusedResults.Add(yolo with
                 {
                     Id = id++,

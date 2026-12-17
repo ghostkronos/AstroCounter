@@ -86,18 +86,16 @@ public static class TransientAnomalyDetector
                 var nearbyStars = GaiaTychoCatalog.QueryRegion(
                     eq.RaDegrees,
                     eq.DecDegrees,
-                    radiusDeg: matchRadiusDeg * 1.5,
+                    radiusDeg: matchRadiusDeg,
                     maxMag: 14.5,
-                    maxResults: 12);
+                    maxResults: 500);
 
                 bool hasCatalogStar = false;
                 if (nearbyStars.Count > 0)
                 {
                     foreach (var s in nearbyStars)
                     {
-                        double dRa = (eq.RaDegrees - s.RaDeg) * Math.Cos(eq.DecDegrees * Math.PI / 180.0);
-                        double dDec = eq.DecDegrees - s.DecDeg;
-                        double distDeg = Math.Sqrt((dRa * dRa) + (dDec * dDec));
+                        double distDeg = eq.AngularDistanceTo(new CelestialCoordinates(s.RaDeg, s.DecDeg));
                         if (distDeg <= matchRadiusDeg)
                         {
                             hasCatalogStar = true;
@@ -112,15 +110,13 @@ public static class TransientAnomalyDetector
                     var hipStars = HipparcosCatalog.QueryRegion(
                         eq.RaDegrees,
                         eq.DecDegrees,
-                        radiusDeg: matchRadiusDeg * 1.5,
+                        radiusDeg: matchRadiusDeg,
                         maxMag: 12.5,
-                        maxResults: 8);
+                        maxResults: 500);
 
                     foreach (var s in hipStars)
                     {
-                        double dRa = (eq.RaDegrees - s.RaDeg) * Math.Cos(eq.DecDegrees * Math.PI / 180.0);
-                        double dDec = eq.DecDegrees - s.DecDeg;
-                        double distDeg = Math.Sqrt((dRa * dRa) + (dDec * dDec));
+                        double distDeg = eq.AngularDistanceTo(new CelestialCoordinates(s.RaDeg, s.DecDeg));
                         if (distDeg <= matchRadiusDeg)
                         {
                             hasCatalogStar = true;
@@ -139,9 +135,7 @@ public static class TransientAnomalyDetector
                     {
                         if (target.Id.StartsWith("M") || target.Id.StartsWith("NGC"))
                         {
-                            double dRa = (eq.RaDegrees - target.Coordinates.RaDegrees) * Math.Cos(eq.DecDegrees * Math.PI / 180.0);
-                            double dDec = eq.DecDegrees - target.Coordinates.DecDegrees;
-                            double distDeg = Math.Sqrt((dRa * dRa) + (dDec * dDec));
+                            double distDeg = eq.AngularDistanceTo(new CelestialCoordinates(target.Coordinates.RaDegrees, target.Coordinates.DecDegrees));
                             if (distDeg <= (target.TypicalFovDegrees * 1.5))
                             {
                                 anomalyType = CataloguePlateSolver.UseTurkishLanguage
