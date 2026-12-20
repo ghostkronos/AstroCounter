@@ -22,9 +22,12 @@
     <Resource Include="..\..\assets\logo.svg" Link="Assets\logo.svg" />
   </ItemGroup>
 
-  <!-- 250 MB, not in git: made with tools/download_gaia.py and tools/build_deep_catalog.py. Only the finished program
-       carries a copy; during development it is read from the source folder. -->
-  <ItemGroup Condition="Exists('..\AstroCounter.Core\catalogs\gaia_deep.bin')">
+  <!-- 254 MB; the Core project puts it together from its parts. Only the finished program carries a copy; during
+       development it is read from the source folder. -->
+  <ItemGroup>
+    <None Include="..\AstroCounter.Core\catalogs\README.md" Link="catalogs\README.md">
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
     <None Include="..\AstroCounter.Core\catalogs\gaia_deep.bin" Link="catalogs\gaia_deep.bin">
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>

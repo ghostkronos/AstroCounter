@@ -35,7 +35,9 @@ dataset/
 *.tif
 *.tiff
 *.fits
+# Put together from catalogs/deep when building
 src/AstroCounter.Core/catalogs/gaia_deep.bin
+src/AstroCounter.Core/catalogs/gaia_deep.bin.new
 *.fit
 
 ## OS artifacts

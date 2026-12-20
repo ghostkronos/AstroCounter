@@ -41,5 +41,21 @@
     </None>
   </ItemGroup>
 
+  <!-- GitHub takes no file over 100 MB, so the deep catalogue is kept in parts and put together before building. -->
+  <ItemGroup>
+    <DeepCatalogPart Include="catalogs\deep\gaia_deep.bin.*" />
+  </ItemGroup>
+
+  <Target Name="JoinDeepCatalog" BeforeTargets="BeforeBuild" Inputs="@(DeepCatalogPart)" Outputs="catalogs\gaia_deep.bin" Condition="'@(DeepCatalogPart)' != ''">
+    <PropertyGroup>
+      <DeepCatalogNew>catalogs\gaia_deep.bin.new</DeepCatalogNew>
+    </PropertyGroup>
+    <Exec Condition="'$(OS)' == 'Windows_NT'" Command="copy /b /y @(DeepCatalogPart->'&quot;%(Identity)&quot;', '+') &quot;$(DeepCatalogNew)&quot; &gt;nul" />
+    <Exec Condition="'$(OS)' != 'Windows_NT'" Command="cat @(DeepCatalogPart->'&quot;%(Identity)&quot;', ' ') &gt; &quot;$(DeepCatalogNew)&quot;" />
+    <Copy SourceFiles="$(DeepCatalogNew)" DestinationFiles="catalogs\gaia_deep.bin" />
+    <Touch Files="catalogs\gaia_deep.bin" />
+    <Delete Files="$(DeepCatalogNew)" />
+  </Target>
+
 </Project>
 
