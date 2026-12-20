@@ -6,6 +6,10 @@
 # *.fits filter=lfs diff=lfs merge=lfs -text
 # *.fit filter=lfs diff=lfs merge=lfs -text
 
+# Data, never text
+*.bin binary
+*.bin.* binary
+
 # Line endings
 *.cs text eol=crlf
 *.xaml text eol=crlf

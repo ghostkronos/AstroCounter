@@ -68,7 +68,7 @@ flowchart TD
 
 ### 1. Ultra-Dense Astrometric Catalogs (Gaia DR3, Tycho-2, OpenNGC & IAU 88)
 * **587,083 Gaia DR3 / Tycho-2 Stars:** High-performance binary catalog format (`catalogs/gaia_tycho_dense.bin`, 11.2 MB) with 180 1-degree declination zones and 1 MB batch streaming. Solves wide-angle to narrow-field frames down to visual magnitude 10.5.
-* **Optional deep catalogue:** every star of Gaia DR3 down to magnitude 15 (36.3 million). The file (`catalogs/gaia_deep.bin`, 254 MB) is over GitHub's size limit and not in the repository; `python tools/download_gaia.py <folder>` fetches the stars from ESA's archive and `python tools/build_deep_catalog.py <folder> src/AstroCounter.Core/catalogs` packs them. Without it the application uses the catalogue down to magnitude 10.5.
+* **Deep catalogue (36.3 million stars):** the fainter stars of Gaia DR3 down to magnitude 15. Kept in parts in `catalogs/deep` because of GitHub's file limit and joined automatically when building (254 MB).
 * **13,963 OpenNGC Deep-Sky Objects:** Embedded and compressed in core assembly (`Resources/open_ngc.catalog.gz`). Covers all 110 Messier objects, 7,840 NGC nebulae/clusters/galaxies, and 5,386 IC targets. Dynamically filters and identifies targets located inside any photographed field.
 * **All 88 Official IAU Constellations:** Full 695 stick-figure segment constellation network (`Resources/constellations_88.catalog.gz`) with bilingual English and Turkish nomenclature.
 
@@ -208,3 +208,5 @@ AstroCounter/
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+The star catalogues are not covered by it: they are **ESA/Gaia/DPAC** data, distributed under [CC BY-NC 3.0 IGO](https://creativecommons.org/licenses/by-nc/3.0/igo/) and not for commercial use. Source and acknowledgement: [catalogs/README.md](src/AstroCounter.Core/catalogs/README.md).

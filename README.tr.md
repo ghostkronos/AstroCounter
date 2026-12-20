@@ -68,7 +68,7 @@ flowchart TD
 
 ### 1. Yoğun Astrometrik Katalog Paketi (Gaia DR3, Tycho-2, OpenNGC ve IAU 88)
 * **587.083 Gaia DR3 / Tycho-2 Yıldızı:** Yüksek performanslı ikili katalog biçimi (`catalogs/gaia_tycho_dense.bin`, 11.2 MB), 180 deklinasyon şeridi ve 1 MB toplu bellek akışı ile 10.5 kadire kadar yıldızları çözer.
-* **İsteğe bağlı derin katalog:** Gaia DR3'ün 15. kadire kadar bütün yıldızları (36,3 milyon yıldız). Dosya (`catalogs/gaia_deep.bin`, 254 MB) GitHub sınırını aştığı için depoda yer almaz; `python tools/download_gaia.py <klasör>` ile ESA arşivinden indirilir, `python tools/build_deep_catalog.py <klasör> src/AstroCounter.Core/catalogs` ile hazırlanır. Dosya yoksa uygulama 10,5 kadire kadar olan katalogla çalışır.
+* **Derin katalog (36,3 milyon yıldız):** Gaia DR3'ün 15. kadire kadar olan sönük yıldızları. GitHub'ın dosya sınırı nedeniyle `catalogs/deep` içinde parçalar halinde durur, derleme sırasında kendiliğinden birleşir (254 MB).
 * **13.963 OpenNGC Derin Uzay Cismi:** Çekirdeğe gömülü sıkıştırılmış veri akışı (`Resources/open_ngc.catalog.gz`) ile 110 Messier nesnesi, 7.840 NGC bulutsu/galaksi/küme ve 5.386 IC hedefini kapsar; kadraj içine düşen nesneleri anında filtreler.
 * **88 Resmi IAU Takımyıldızının Tamamı:** 695 çizgi segmentinden oluşan tam takımyıldız ağı (`Resources/constellations_88.catalog.gz`) ve Türkçe/İngilizce isim desteği.
 
@@ -208,3 +208,5 @@ AstroCounter/
 ## Lisans
 
 Bu proje MIT Lisansı altında lisanslanmıştır. Ayrıntılar için [LICENSE](LICENSE) dosyasına bakabilirsiniz.
+
+Yıldız katalogları bu lisansın dışındadır: **ESA/Gaia/DPAC** verisidir, [CC BY-NC 3.0 IGO](https://creativecommons.org/licenses/by-nc/3.0/igo/) ile dağıtılır ve ticari amaçla kullanılamaz. Kaynak ve atıf metni: [catalogs/README.md](src/AstroCounter.Core/catalogs/README.md).

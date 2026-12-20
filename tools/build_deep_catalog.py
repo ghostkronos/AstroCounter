@@ -1,5 +1,8 @@
 """Packs the slices fetched by download_gaia.py into catalogs/gaia_deep.bin, the faint part of the star catalogue.
 
+The file is also written in parts to catalogs/deep, small enough for GitHub; those are what belongs into git. The
+build puts them together again.
+
 Stars that gaia_tycho_dense.bin already holds are left out, so the program can use both files side by side.
 
     python tools/build_deep_catalog.py <folder> src/AstroCounter.Core/catalogs
@@ -21,6 +24,7 @@ import numpy as np
 BASE = np.dtype([("id", "<i8"), ("ra", "<f4"), ("dec", "<f4"), ("mag", "<i2"), ("bv", "<i2")])
 STAR = np.dtype([("x", "<u2"), ("y", "<u2"), ("mag", "<u2"), ("colour", "u1")])
 SAME_ARCSEC, SAME_MAG = 8.0, 1.0
+PART = 45_000_000
 
 
 def main(folder, catalogs):
@@ -72,6 +76,14 @@ def main(folder, catalogs):
         f.write(struct.pack("<4sIII", b"GDEP", 1, len(out), round(edges[-1][1] * 1000)))
         f.write(start.astype("<u4").tobytes())
         f.write(out[order].tobytes())
+    parts = os.path.join(catalogs, "deep")
+    os.makedirs(parts, exist_ok=True)
+    for old in glob.glob(os.path.join(parts, "gaia_deep.bin.*")):
+        os.remove(old)
+    with open(path, "rb") as f:
+        for number, piece in enumerate(iter(lambda: f.read(PART), b""), 1):
+            with open(os.path.join(parts, f"gaia_deep.bin.{number:02d}"), "wb") as part:
+                part.write(piece)
     print(f"{total:,} stars read, {len(out):,} written ({len(same):,} known by Hipparcos number), "
           f"magnitude {edges[0][0]} to {edges[-1][1]}, {os.path.getsize(path) / 1e6:.0f} MB")
 
