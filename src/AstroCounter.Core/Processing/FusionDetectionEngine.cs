@@ -41,23 +41,35 @@ public static class FusionDetectionEngine
         int id = 1;
         float matchDistSq = matchDistancePx * matchDistancePx;
 
+        // Only boxes in the neighbouring cells can be close enough; comparing all with all took a second.
+        var yoloGrid = new Dictionary<(int, int), List<int>>();
+        for (int i = 0; i < yoloDetections.Count; i++)
+        {
+            var key = ((int)MathF.Floor(yoloDetections[i].CenterX / matchDistancePx), (int)MathF.Floor(yoloDetections[i].CenterY / matchDistancePx));
+            if (!yoloGrid.TryGetValue(key, out var cell)) yoloGrid[key] = cell = new List<int>();
+            cell.Add(i);
+        }
+
         // Step 1: Photometry anchors prominent stars, corroborated by AI
         foreach (var photo in photometricStars)
         {
             int bestYoloIdx = -1;
             float bestDistSq = float.MaxValue;
 
-            for (int i = 0; i < yoloDetections.Count; i++)
+            int cellX = (int)MathF.Floor(photo.CenterX / matchDistancePx), cellY = (int)MathF.Floor(photo.CenterY / matchDistancePx);
+            for (int k = 0; k < 9; k++)
             {
-                var yolo = yoloDetections[i];
-                float dx = photo.CenterX - yolo.CenterX;
-                float dy = photo.CenterY - yolo.CenterY;
-                float distSq = (dx * dx) + (dy * dy);
-
-                if (distSq <= matchDistSq && distSq < bestDistSq)
+                if (!yoloGrid.TryGetValue((cellX + (k % 3) - 1, cellY + (k / 3) - 1), out var cell)) continue;
+                foreach (int i in cell)
                 {
-                    bestDistSq = distSq;
-                    bestYoloIdx = i;
+                    float dx = photo.CenterX - yoloDetections[i].CenterX;
+                    float dy = photo.CenterY - yoloDetections[i].CenterY;
+                    float distSq = (dx * dx) + (dy * dy);
+                    if (distSq <= matchDistSq && (distSq < bestDistSq || (distSq == bestDistSq && i < bestYoloIdx)))
+                    {
+                        bestDistSq = distSq;
+                        bestYoloIdx = i;
+                    }
                 }
             }
 
@@ -67,10 +79,11 @@ public static class FusionDetectionEngine
                 matchedYoloIndices.Add(bestYoloIdx);
                 var matchedYolo = yoloDetections[bestYoloIdx];
 
-                // Fused confidence formula: synergy boost (promoted to Tier 1)
-                float fusedConf = Math.Clamp(
-                    Math.Max(photo.Confidence, matchedYolo.Confidence) + 0.12f,
-                    0.10f, 1.0f);
+                // The measured signal decides the confidence. Agreement of the model is no extra light, and a
+                // bonus for it used to move noise peaks up into the "medium" tier.
+                float fusedConf = photo.Snr > 0f
+                    ? photo.Confidence
+                    : Math.Max(photo.Confidence, matchedYolo.Confidence);
 
                 string finalClass = (matchedYolo.ClassName == "galaxy" || matchedYolo.ClassName == "nebula")
                     ? matchedYolo.ClassName
@@ -81,7 +94,7 @@ public static class FusionDetectionEngine
                     Id = id++,
                     Confidence = fusedConf,
                     ClassName = finalClass,
-                    Snr = Math.Max(photo.Snr, matchedYolo.Snr)
+                    Snr = photo.Snr > 0f ? photo.Snr : matchedYolo.Snr
                 });
             }
             else
@@ -138,6 +151,18 @@ public static class FusionDetectionEngine
 
             // A halo box or a tile-seam duplicate sitting on a star photometry already has.
             if (NearPhotometricStar(yolo)) continue;
+
+            // Measured, but too weak for photometry to call it a source: a "star" here is a guess, so it stays a
+            // candidate. Galaxies and nebulae are wide and faint, which is what the model is for.
+            if (yolo.Snr > 0f)
+            {
+                bool extended = yolo.ClassName is "galaxy" or "nebula";
+                if (yolo.Snr < 2.8f || (isCompressedFormat && yolo.Confidence < 0.35f)) continue;
+                float limit = extended ? ConfidenceClassifier.ConfidenceFromSnr(yolo.Snr) : 0.24f;
+                fusedResults.Add(yolo with { Id = id++, Confidence = Math.Min(yolo.Confidence, limit) });
+                continue;
+            }
+
             if (isCompressedFormat)
             {
                 // On lossy compressed formats (JPG/WebP), uncorroborated AI boxes on DCT ringing/blocking

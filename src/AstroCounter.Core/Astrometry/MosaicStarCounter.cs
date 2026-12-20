@@ -151,14 +151,13 @@ public static class MosaicStarCounter
 
                     if (stars == null)
                     {
-                        stars = await DetectPanelStarsAsync(panel, config, engine, cancellationToken);
+                        (stars, float recommended) = await DetectPanelStarsAsync(panel, config, engine, cancellationToken);
                         if (stars != null)
                         {
                             panel.CountedStars = stars;
                             panel.CountedStarsKey = countKey;
                             panel.DetectedStars ??= stars;
-                            recommendedThresholds[panel.Id] =
-                                AutoConfidenceCalculator.ComputeOptimalThreshold(stars, panel.IsLossyFormat);
+                            recommendedThresholds[panel.Id] = recommended;
                         }
                         else
                         {
@@ -243,7 +242,7 @@ public static class MosaicStarCounter
             masterWcs);
     }
 
-    private static async Task<IReadOnlyList<AstrophotographyObject>?> DetectPanelStarsAsync(
+    private static async Task<(IReadOnlyList<AstrophotographyObject>? Stars, float Recommended)> DetectPanelStarsAsync(
         MosaicPanel panel,
         TilingConfig config,
         AstroCounter.Core.Inference.IInferenceEngine? engine,
@@ -253,19 +252,26 @@ public static class MosaicStarCounter
         if (engine != null && hasFile)
         {
             var result = await engine.ProcessImageAsync(panel.FilePath!, config, null, cancellationToken);
-            return result.AllObjects;
+            return (result.AllObjects, result.RecommendedConfidence);
         }
 
         var cached = panel.CachedSkiaBitmap as SKBitmap ?? panel.CachedBitmap as SKBitmap;
         if (cached != null)
         {
-            return PhotometricStarFinder.DetectStars(cached, config, cancellationToken: cancellationToken);
+            return Measure(cached);
         }
 
-        if (!hasFile) return null;
+        if (!hasFile) return (null, 0f);
 
         using var bmp = ImagePreprocessor.LoadImage(panel.FilePath!);
-        return PhotometricStarFinder.DetectStars(bmp, config, cancellationToken: cancellationToken);
+        return Measure(bmp);
+
+        (IReadOnlyList<AstrophotographyObject>, float) Measure(SKBitmap bitmap)
+        {
+            var found = PhotometricStarFinder.Detect(bitmap, config, null, cancellationToken, panel.IsLossyFormat);
+            return (found.Stars, AutoConfidenceCalculator.ComputeOptimalThreshold(
+                found.Stars, panel.IsLossyFormat, found.NoiseIsReliable ? found.NoisePeakSnrs : null));
+        }
     }
 
     /// <summary>

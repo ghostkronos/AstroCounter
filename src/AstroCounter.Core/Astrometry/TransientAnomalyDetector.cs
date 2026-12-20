@@ -26,6 +26,60 @@ public readonly record struct TransientCandidate(
 /// </summary>
 public static class TransientAnomalyDetector
 {
+    /// <summary>The brightness estimate is rough, so stay this far above the catalogue's limit.</summary>
+    private const double CompletenessMargin = 1.0;
+
+    private const int MinCalibrationStars = 12;
+
+    /// <summary>
+    /// Magnitude of a source of signal-to-noise 1, from the catalogue stars in the frame. Null with too few.
+    /// </summary>
+    private static double? EstimateZeroPoint(IReadOnlyList<AstrophotographyObject> detections, WcsMatrix wcs, double pixelScaleDeg)
+    {
+        double radius = Math.Max(pixelScaleDeg * 2.0, 0.003);
+        var points = new List<double>();
+        foreach (var obj in detections.Where(o => o.Snr >= 6f).OrderByDescending(o => o.Snr).Take(400))
+        {
+            var sky = wcs.PixelToEquatorial(obj.CenterX, obj.CenterY);
+            var stars = GaiaTychoCatalog.QueryRegion(sky.RaDegrees, sky.DecDegrees, radius, GaiaTychoCatalog.CompletenessMagnitude, 1);
+            if (stars.Count > 0)
+            {
+                points.Add(stars[0].Mag + (2.5 * Math.Log10(obj.Snr)));
+            }
+        }
+
+        if (points.Count < MinCalibrationStars) return null;
+        points.Sort();
+        return points[points.Count / 2];
+    }
+
+    private const double PlanetBeltDegrees = 4.0;
+
+    /// <summary>The core of a galaxy or a bright cluster is itself a bright source without a star catalogue entry.</summary>
+    private static bool IsKnownDeepSkyObject(CelestialCoordinates at, double matchRadiusDeg)
+    {
+        foreach (var o in OpenNgcCatalog.QueryRegion(at.RaDegrees, at.DecDegrees, Math.Max(0.2, matchRadiusDeg), 12.0, 200))
+        {
+            double core = Math.Max(matchRadiusDeg, o.MajorAxisArcmin * 0.04 / 60.0);
+            if (at.AngularDistanceTo(o.Coordinates) <= core) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// A star of the same brightness a little further off is the better explanation: the lens, not the sky, moved it.
+    /// </summary>
+    private static bool IsDisplacedStar(CelestialCoordinates at, double? magnitude, double matchRadiusDeg)
+        => magnitude is { } m && GaiaTychoCatalog.QueryRegion(at.RaDegrees, at.DecDegrees, matchRadiusDeg * 3.0, m + 1.5, 50).Any(s => s.Mag > m - 1.5);
+
+    private static double EclipticLatitude(CelestialCoordinates at)
+    {
+        const double rad = Math.PI / 180.0, tilt = 23.4393 * rad;
+        double ra = at.RaDegrees * rad, dec = at.DecDegrees * rad;
+        return Math.Asin((Math.Sin(dec) * Math.Cos(tilt)) - (Math.Cos(dec) * Math.Sin(tilt) * Math.Sin(ra))) / rad;
+    }
+
     public static List<AstrophotographyObject> DetectAnomalies(
         IReadOnlyList<AstrophotographyObject> detections,
         WcsMatrix wcs,
@@ -33,7 +87,8 @@ public static class TransientAnomalyDetector
         int imageHeight,
         float minSnr = 7.5f,
         float minConfidence = 0.65f,
-        int maxAnomalies = 2)
+        int maxAnomalies = 2,
+        bool requireCalibration = false)
     {
         if (detections == null || detections.Count == 0 || wcs == null)
         {
@@ -46,8 +101,16 @@ public static class TransientAnomalyDetector
         double cx = imageWidth / 2.0;
         double cy = imageHeight / 2.0;
 
+        // Without knowing how bright a source is, "not in the catalogue" means nothing: every frame that reaches
+        // fainter than the catalogue is full of such stars.
+        double? zeroPoint = EstimateZeroPoint(detections, wcs, pixelScaleDeg);
+        if (zeroPoint == null && requireCalibration)
+        {
+            return new List<AstrophotographyObject>(detections);
+        }
+
         // Store candidate indices and their anomaly metadata
-        var candidateList = new List<(int Index, float Score, string AnomalyType)>();
+        var candidateList = new List<(int Index, float Score, string AnomalyType, bool MaybePlanet)>();
 
         for (int i = 0; i < detections.Count; i++)
         {
@@ -69,6 +132,16 @@ public static class TransientAnomalyDetector
                 {
                     continue;
                 }
+
+                double? magnitude = zeroPoint - (2.5 * Math.Log10(obj.Snr));
+                if (magnitude > GaiaTychoCatalog.CompletenessMagnitude - CompletenessMargin)
+                {
+                    continue;
+                }
+
+                // A star far fainter than the source is a chance neighbour, not its explanation.
+                double faintestMatch = (magnitude ?? 12.0) + 2.5;
+
                 // Radial distance from optical center for adaptive distortion tolerance
                 double dx = obj.CenterX - cx;
                 double dy = obj.CenterY - cy;
@@ -87,7 +160,7 @@ public static class TransientAnomalyDetector
                     eq.RaDegrees,
                     eq.DecDegrees,
                     radiusDeg: matchRadiusDeg,
-                    maxMag: 14.5,
+                    maxMag: faintestMatch,
                     maxResults: 500);
 
                 bool hasCatalogStar = false;
@@ -111,7 +184,7 @@ public static class TransientAnomalyDetector
                         eq.RaDegrees,
                         eq.DecDegrees,
                         radiusDeg: matchRadiusDeg,
-                        maxMag: 12.5,
+                        maxMag: faintestMatch,
                         maxResults: 500);
 
                     foreach (var s in hipStars)
@@ -125,10 +198,23 @@ public static class TransientAnomalyDetector
                     }
                 }
 
-                if (!hasCatalogStar)
+                if (!hasCatalogStar && !IsKnownDeepSkyObject(eq, matchRadiusDeg) && !IsDisplacedStar(eq, magnitude, matchRadiusDeg))
                 {
                     // No known catalog star exists at this location: ANOMALY CANDIDATE!
                     string anomalyType = CataloguePlateSolver.UseTurkishLanguage ? "Optik Transient / Bilinmeyen Cisim" : "Optical Transient / Uncataloged Source";
+
+                    // Right on a star that should be much fainter: that star has most likely brightened.
+                    if (GaiaTychoCatalog.QueryRegion(eq.RaDegrees, eq.DecDegrees, Math.Max(pixelScaleDeg * 1.5, 0.002), 12.0, 1).Count > 0)
+                    {
+                        anomalyType = CataloguePlateSolver.UseTurkishLanguage ? "Parlaklığı değişen yıldız olabilir" : "Possibly a variable star";
+                    }
+
+                    // Planets and bright asteroids are in no star catalogue and keep to the ecliptic.
+                    bool nearEcliptic = Math.Abs(EclipticLatitude(eq)) <= PlanetBeltDegrees;
+                    if (nearEcliptic)
+                    {
+                        anomalyType = CataloguePlateSolver.UseTurkishLanguage ? "Gezegen ya da asteroit olabilir" : "Possibly a planet or asteroid";
+                    }
 
                     // Check if located in proximity to a known galaxy
                     foreach (var target in CataloguePlateSolver.KnownCatalogues)
@@ -136,25 +222,27 @@ public static class TransientAnomalyDetector
                         if (target.Id.StartsWith("M") || target.Id.StartsWith("NGC"))
                         {
                             double distDeg = eq.AngularDistanceTo(new CelestialCoordinates(target.Coordinates.RaDegrees, target.Coordinates.DecDegrees));
-                            if (distDeg <= (target.TypicalFovDegrees * 1.5))
+                            if (distDeg <= (target.TypicalFovDegrees * 0.5))
                             {
                                 anomalyType = CataloguePlateSolver.UseTurkishLanguage
                                     ? $"Süpernova Adayı ({target.Id})"
                                     : $"Supernova Candidate ({target.Id})";
+                                nearEcliptic = false;
                                 break;
                             }
                         }
                     }
 
                     float score = obj.Snr * obj.Confidence;
-                    candidateList.Add((i, score, anomalyType));
+                    candidateList.Add((i, score, anomalyType, nearEcliptic));
                 }
             }
         }
 
         // Strictly take at most maxAnomalies (1 or 2 max) highest-significance candidates
         var topCandidates = candidateList
-            .OrderByDescending(c => c.Score)
+            .OrderBy(c => c.MaybePlanet)
+            .ThenByDescending(c => c.Score)
             .Take(maxAnomalies)
             .ToDictionary(c => c.Index, c => c.AnomalyType);
 

@@ -814,7 +814,8 @@ public class StarPatternPlateSolver : IPlateSolver
                 // Two-Tier: Use GaiaTycho for narrow/telescopic regions (FOV <= 8 deg) down to mag 11.5, or standard Hipparcos for wide fields
                 double queryMag = region.MaxRadiusDeg <= 8.0 ? 11.5 : 8.5;
                 int maxReq = region.MaxRadiusDeg <= 8.0 ? 140 : 35;
-                var denseStars = GaiaTychoCatalog.QueryRegion(region.RaDeg, region.DecDeg, region.MaxRadiusDeg, maxMag: queryMag, maxResults: maxReq);
+                // Patterns are looked for among bright stars only; with faint ones there are so many that some fit by chance.
+                var denseStars = GaiaTychoCatalog.QueryRegion(region.RaDeg, region.DecDeg, region.MaxRadiusDeg, maxMag: queryMag, maxResults: maxReq, brightOnly: true);
                 foreach (var hs in denseStars)
                 {
                     var sc = new CelestialCoordinates(hs.RaDeg, hs.DecDeg);

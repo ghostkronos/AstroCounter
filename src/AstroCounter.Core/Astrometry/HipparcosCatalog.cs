@@ -90,7 +90,10 @@ public static class HipparcosCatalog
             int maxResults)
         {
             double rRad = radiusDeg * (Math.PI / 180.0);
-            float cosRadius = (float)Math.Cos(rRad);
+            // Squared chord length. The usual dot-product test compares values next to 1, where floats are too coarse
+            // to tell a few arcseconds apart, so small cones missed stars at random.
+            double halfChord = Math.Sin(Math.Min(Math.PI, rRad) / 2.0);
+            float maxChordSq = (float)(4.0 * halfChord * halfChord);
 
             double raRad = centerRaDeg * (Math.PI / 180.0);
             double decRad = centerDecDeg * (Math.PI / 180.0);
@@ -117,8 +120,8 @@ public static class HipparcosCatalog
                     ref readonly var star = ref Stars[indices[i]];
                     if (star.Mag > maxMagF) continue;
 
-                    float dot = (star.X * cx) + (star.Y * cy) + (star.Z * cz);
-                    if (dot >= cosRadius)
+                    float ox = star.X - cx, oy = star.Y - cy, oz = star.Z - cz;
+                    if ((ox * ox) + (oy * oy) + (oz * oz) <= maxChordSq)
                     {
                         results.Add(star);
                     }

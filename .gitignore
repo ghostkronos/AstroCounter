@@ -35,6 +35,7 @@ dataset/
 *.tif
 *.tiff
 *.fits
+src/AstroCounter.Core/catalogs/gaia_deep.bin
 *.fit
 
 ## OS artifacts

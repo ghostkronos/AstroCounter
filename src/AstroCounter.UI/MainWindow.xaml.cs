@@ -42,7 +42,22 @@ public partial class MainWindow : Window
     private Point _photoCardDragStart;
     private AstroCounter.Core.Astrometry.MosaicPanel? _draggedPhotoPanel;
 
+    private StackingWindow? _stackingWindow;
+
     private MainViewModel? Vm => DataContext as MainViewModel;
+
+    private void StackButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        if (_stackingWindow == null)
+        {
+            _stackingWindow = new StackingWindow(this, vm.IsTurkish, path => vm.LoadImagesAsync([path], append: true));
+            _stackingWindow.Closed += (_, _) => _stackingWindow = null;
+            _stackingWindow.Show();
+        }
+
+        _stackingWindow.Activate();
+    }
 
     public MainWindow()
     {

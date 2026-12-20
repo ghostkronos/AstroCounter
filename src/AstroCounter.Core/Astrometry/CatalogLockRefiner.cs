@@ -57,6 +57,7 @@ public static class CatalogLockRefiner
 
     private const int MaxLuminanceSide = 6144;
     private const int MaxControlPoints = 520;
+    private const int EnoughStars = 60;
 
     /// <summary>
     /// Loads the image from disk and refines the WCS. Returns the original WCS when refinement fails.
@@ -170,7 +171,7 @@ public static class CatalogLockRefiner
         // 1. Catalog stars covering the full field (brightest first)
         var center = wcs.PixelToEquatorial(w / 2.0, h / 2.0);
         double radiusDeg = Math.Min(89.0, (0.5 * diag * wcs.PixelScaleArcsec / 3600.0) * 1.08);
-        var catalog = QueryCatalog(center.RaDegrees, center.DecDegrees, radiusDeg);
+        var catalog = QueryCatalog(center.RaDegrees, center.DecDegrees, radiusDeg, out bool faint);
         if (catalog.Count < 4) return wcs;
 
         // Ideal model = linear TAN + radial polynomial, without the old (sparse) spline.
@@ -317,6 +318,9 @@ public static class CatalogLockRefiner
         }
 
         if (bestSpline == null || bestPairs == null) return wcs;
+
+        // There are so many faint stars that some lie near any spot; a spline bends itself to fit even those.
+        if (faint && !AreShiftedTogether(bestPairs, w, h, diag)) return wcs;
 
         // Accept only if it is genuinely better than the incoming solution
         if (!double.IsNaN(rmsBefore) && lastRms > rmsBefore)
@@ -502,12 +506,23 @@ public static class CatalogLockRefiner
         return dxs.Count;
     }
 
-    private static List<CatEntry> QueryCatalog(double ra, double dec, double radiusDeg)
+    private static List<CatEntry> QueryCatalog(double ra, double dec, double radiusDeg, out bool faint)
     {
+        faint = false;
         var list = new List<CatEntry>(3000);
         try
         {
-            foreach (var s in GaiaTychoCatalog.QueryRegion(ra, dec, radiusDeg, maxMag: 13.0, maxResults: 3000))
+            // Stars too faint to show in the photo only offer chance matches, so go deeper only where the frame is so
+            // small that the bright ones are too few.
+            var stars = GaiaTychoCatalog.QueryRegion(ra, dec, radiusDeg, GaiaTychoCatalog.BrightCompletenessMagnitude, maxResults: 3000);
+            if (stars.Count < EnoughStars)
+            {
+                int bright = stars.Count;
+                stars = GaiaTychoCatalog.QueryRegion(ra, dec, radiusDeg, maxMag: 13.0, maxResults: EnoughStars * 3);
+                faint = stars.Count > bright;
+            }
+
+            foreach (var s in stars)
             {
                 list.Add(new CatEntry(s.RaDeg, s.DecDeg, s.Mag));
             }
@@ -528,6 +543,17 @@ public static class CatalogLockRefiner
 
         list.Sort((a, b) => a.Mag.CompareTo(b.Mag));
         return list;
+    }
+
+    /// <summary>True when neighbouring stars are off in the same way, as a lens does it and chance does not.</summary>
+    private static bool AreShiftedTogether(List<Pair> pairs, int w, int h, double diag)
+    {
+        double[] Terms(Pair p) => WholeFrameLock.Powers((p.Tx - (w / 2.0)) / diag, (p.Ty - (h / 2.0)) / diag, 2);
+        if (pairs.Count < 12) return false;
+        var fit = WholeFrameLock.Fit(pairs.Select(p => (Terms(p), p.Sx - p.Tx, p.Sy - p.Ty)).ToList());
+        if (fit is not { } f) return false;
+        double sum = pairs.Sum(p => Math.Pow(p.Sx - p.Tx - WholeFrameLock.Dot(f.X, Terms(p)), 2) + Math.Pow(p.Sy - p.Ty - WholeFrameLock.Dot(f.Y, Terms(p)), 2));
+        return Math.Sqrt(sum / (pairs.Count - 6)) < Math.Max(2.0, diag * 0.002);
     }
 
     private static List<Pair> MatchStars(

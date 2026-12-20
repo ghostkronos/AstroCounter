@@ -17,7 +17,10 @@ public static class FitsDecoder
     private const int BlockSize = 2880;
     private const int CardSize = 80;
 
-    public static SKBitmap Decode(string filePath)
+    /// <summary>Pixels as stored (bottom row first unless <see cref="TopDown"/>), one plane per channel.</summary>
+    internal sealed record RawImage(float[] Values, int Width, int Height, int Channels, int BitPix, bool TopDown);
+
+    internal static RawImage ReadRaw(string filePath)
     {
         using var stream = File.OpenRead(filePath);
         var header = ReadHeader(stream);
@@ -77,12 +80,19 @@ public static class FitsDecoder
             }
         }
 
+        // FITS stores the bottom row first unless the capture software says otherwise.
+        bool isTopDown = header.TryGetValue("ROWORDER", out var order) &&
+                         order.Equals("TOP-DOWN", StringComparison.OrdinalIgnoreCase);
+        return new RawImage(values, width, height, channels, bitpix, isTopDown);
+    }
+
+    public static SKBitmap Decode(string filePath)
+    {
+        var (values, width, height, channels, bitpix, topDown) = ReadRaw(filePath);
+        long planePixels = (long)width * height;
+
         var (black, white) = ComputeStretch(values, bitpix);
         float gain = 255f / (white - black);
-
-        // FITS stores the bottom row first unless the capture software says otherwise.
-        bool topDown = header.TryGetValue("ROWORDER", out var order) &&
-                       order.Equals("TOP-DOWN", StringComparison.OrdinalIgnoreCase);
 
         var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
         unsafe

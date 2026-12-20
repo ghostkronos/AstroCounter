@@ -2,13 +2,19 @@ namespace AstroCounter.Core.Processing;
 
 using System;
 using System.Buffers;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using AstroCounter.Core.Models;
 using SkiaSharp;
+
+/// <summary>
+/// Stars of one picture. <see cref="NoisePeakSnrs"/> holds the strength of the peaks noise alone produced
+/// (ascending); it is only meaningful when <see cref="NoiseIsReliable"/>.
+/// </summary>
+public sealed record StarDetection(List<AstrophotographyObject> Stars, float[] NoisePeakSnrs, bool NoiseIsReliable);
 
 /// <summary>
 /// High-precision Astronomical Photometry and Star Extractor (DAOStarFinder / SEP standard).
@@ -41,7 +47,7 @@ public static class PhotometricStarFinder
         int newW = Math.Max(64, (int)Math.Round(bitmap.Width * scale));
         int newH = Math.Max(64, (int)Math.Round(bitmap.Height * scale));
 
-        using var scaledBmp = bitmap.Resize(new SKImageInfo(newW, newH, bitmap.ColorType, bitmap.AlphaType), SKSamplingOptions.Default);
+        using var scaledBmp = bitmap.Resize(new SKImageInfo(newW, newH, bitmap.ColorType, bitmap.AlphaType), AveragingSampling);
         if (scaledBmp == null)
         {
             return DetectStars(bitmap, config, cancellationToken: cancellationToken);
@@ -79,407 +85,376 @@ public static class PhotometricStarFinder
         return new BoundingBox(cx - (w / 2f), cy - (h / 2f), w, h);
     }
 
+    /// <summary>Detects stars without estimating how many of them are noise.</summary>
     public static List<AstrophotographyObject> DetectStars(
         SKBitmap bitmap,
         TilingConfig config,
         IProgress<float>? progress = null,
         CancellationToken cancellationToken = default,
         bool isCompressedFormat = false)
+        => Detect(bitmap, config, progress, cancellationToken, isCompressedFormat, measureNoise: false).Stars;
+
+    /// <summary>
+    /// Detects stars and, with <paramref name="measureNoise"/>, repeats the same search on the negative of the
+    /// picture. Stars are only ever brighter than the sky, so whatever the negative yields is noise, and noise
+    /// produces about as many bright peaks as dark ones. That makes the false detections countable.
+    /// </summary>
+    public static StarDetection Detect(
+        SKBitmap bitmap,
+        TilingConfig config,
+        IProgress<float>? progress = null,
+        CancellationToken cancellationToken = default,
+        bool isCompressedFormat = false,
+        bool measureNoise = true)
     {
-        // Smart downscaling for ultra-high-resolution images (> 4096 px, e.g. 108 Megapixels).
-        // Simulates sensor pixel binning to avoid allocating gigabytes of RAM while preserving SNR.
+        // Phone and camera frames beyond 4096 px are binned: less memory, and less noise per pixel.
         if (bitmap.Width > 4096 || bitmap.Height > 4096)
         {
             float scale = 4096f / Math.Max(bitmap.Width, bitmap.Height);
             int newW = (int)Math.Round(bitmap.Width * scale);
             int newH = (int)Math.Round(bitmap.Height * scale);
-            using var scaledBmp = bitmap.Resize(new SKImageInfo(newW, newH, bitmap.ColorType, bitmap.AlphaType), SKSamplingOptions.Default);
+            using var scaledBmp = bitmap.Resize(new SKImageInfo(newW, newH, bitmap.ColorType, bitmap.AlphaType), AveragingSampling);
             if (scaledBmp != null)
             {
-                var scaledStars = DetectStars(scaledBmp, config, progress, cancellationToken, isCompressedFormat);
+                var scaled = Detect(scaledBmp, config, progress, cancellationToken, isCompressedFormat, measureNoise);
                 float invScale = 1.0f / scale;
-                var rescaledList = new List<AstrophotographyObject>(scaledStars.Count);
-                foreach (var s in scaledStars)
-                {
-                    rescaledList.Add(s with
-                    {
-                        Box = RescaleBox(s.Box, invScale)
-                    });
-                }
-                return rescaledList;
+                return scaled with { Stars = scaled.Stars.ConvertAll(s => s with { Box = RescaleBox(s.Box, invScale) }) };
             }
         }
 
-        int width = bitmap.Width;
-        int height = bitmap.Height;
+        return DetectOnLuminance(
+            ExtractLuminance(bitmap), bitmap.Width, bitmap.Height,
+            config?.MinConfidence ?? 0.02f, progress, cancellationToken, isCompressedFormat, measureNoise);
+    }
 
-        // 1. Extract raw luminance matrix from image and create smoothed version for noise-immune background modeling
-        float[] rawLuminance = ExtractLuminance(bitmap);
-        float[] smoothedLuminance = Smooth3x3(rawLuminance, width, height);
+    /// <summary>Same search on a luminance plane scaled to 0..255 (it may hold fractions, as stacked frames do).</summary>
+    internal static StarDetection DetectOnLuminance(
+        float[] raw,
+        int width,
+        int height,
+        float minConfidence,
+        IProgress<float>? progress = null,
+        CancellationToken cancellationToken = default,
+        bool isCompressedFormat = false,
+        bool measureNoise = false)
+    {
+        float[] fine = Smooth3x3(raw, width, height);
+        float[] soft = Smooth3x3(fine, width, height);
         progress?.Report(0.15f);
+
+        // The noise is measured on the very planes that are searched. Deriving it from the raw pixels assumes
+        // neighbouring pixels are independent, which no demosaiced, denoised or JPEG picture satisfies.
+        var fineSky = new SkyModel(fine, width, height, isCompressedFormat ? 0.60f : 0.30f);
+        var softSky = new SkyModel(soft, width, height, isCompressedFormat ? 0.45f : 0.22f);
         cancellationToken.ThrowIfCancellationRequested();
-
-        // 2. 2D Background and Noise (sigma) modeling using local mesh grid (Parallel SIMD accelerated)
-        int gridCols = (width + GridSize - 1) / GridSize;
-        int gridRows = (height + GridSize - 1) / GridSize;
-
-        float[] bgGrid = new float[gridCols * gridRows];
-        float[] stdGrid = new float[gridCols * gridRows];
-
-        float minStdFloor = isCompressedFormat ? 2.2f : 1.0f;
-
-        Parallel.For(0, gridRows,
-            () => ArrayPool<float>.Shared.Rent(GridSize * GridSize),
-            (gy, loopState, sampleBuffer) =>
-            {
-                int y0 = gy * GridSize;
-                int y1 = Math.Min(height, y0 + GridSize);
-
-                for (int gx = 0; gx < gridCols; gx++)
-                {
-                    int x0 = gx * GridSize;
-                    int x1 = Math.Min(width, x0 + GridSize);
-
-                    int sampleCount = 0;
-                    for (int y = y0; y < y1; y++)
-                    {
-                        int rowOffset = y * width;
-                        for (int x = x0; x < x1; x++)
-                        {
-                            sampleBuffer[sampleCount++] = rawLuminance[rowOffset + x];
-                        }
-                    }
-
-                    // Compute median and std with sigma clipping
-                    (float median, float std) = ComputeSigmaClippedStats(sampleBuffer, sampleCount);
-                    int gridIdx = (gy * gridCols) + gx;
-                    bgGrid[gridIdx] = median;
-                    stdGrid[gridIdx] = Math.Max(minStdFloor, std);
-                }
-                return sampleBuffer;
-            },
-            sampleBuffer => ArrayPool<float>.Shared.Return(sampleBuffer));
-
-        // Clamp any outlier local noise to avoid distortion from dense clusters or nebulosity
-        var allStds = (float[])stdGrid.Clone();
-        Array.Sort(allStds);
-        float globalMedianStd = allStds[allStds.Length / 2];
-        float maxAllowedStd = Math.Max(4.0f, globalMedianStd * 1.8f);
-        for (int i = 0; i < stdGrid.Length; i++)
-        {
-            stdGrid[i] = Math.Clamp(stdGrid[i], minStdFloor, maxAllowedStd);
-        }
-
         progress?.Report(0.35f);
 
-        // Smooth bilinear interpolation helper for local background and noise
-        (float localBg, float localStd) GetLocalBackgroundAndNoise(int px, int py)
+        float minSnr = Math.Max(MinScanSnr, ConfidenceClassifier.EstimateEquivalentSnrSigma(minConfidence));
+        var stars = FindPeaks(raw, fine, soft, fineSky, softSky, width, height, minSnr, isCompressedFormat, cancellationToken);
+        progress?.Report(measureNoise ? 0.70f : 1.0f);
+
+        float[] noise = Array.Empty<float>();
+        bool reliable = false;
+        if (measureNoise)
         {
-            float fy = ((py + 0.5f) / GridSize) - 0.5f;
-            int gy0 = Math.Clamp((int)MathF.Floor(fy), 0, gridRows - 1);
-            int gy1 = Math.Clamp(gy0 + 1, 0, gridRows - 1);
-            float wy = Math.Clamp(fy - gy0, 0f, 1f);
+            float blackShare = raw.Count(v => v < 0.5f) / (float)raw.Length;
+            Negate(raw);
+            Negate(fine);
+            Negate(soft);
+            fineSky.Negate();
+            softSky.Negate();
+            noise = FindPeaks(raw, fine, soft, fineSky, softSky, width, height, minSnr, isCompressedFormat, cancellationToken)
+                .ConvertAll(s => s.Snr).ToArray();
+            Array.Sort(noise);
 
-            float fx = ((px + 0.5f) / GridSize) - 0.5f;
-            int gx0 = Math.Clamp((int)MathF.Floor(fx), 0, gridCols - 1);
-            int gx1 = Math.Clamp(gx0 + 1, 0, gridCols - 1);
-            float wx = Math.Clamp(fx - gx0, 0f, 1f);
-
-            int i00 = (gy0 * gridCols) + gx0;
-            int i10 = (gy0 * gridCols) + gx1;
-            int i01 = (gy1 * gridCols) + gx0;
-            int i11 = (gy1 * gridCols) + gx1;
-
-            float w00 = (1f - wx) * (1f - wy);
-            float w10 = wx * (1f - wy);
-            float w01 = (1f - wx) * wy;
-            float w11 = wx * wy;
-
-            float bg = (w00 * bgGrid[i00]) + (w10 * bgGrid[i10]) + (w01 * bgGrid[i01]) + (w11 * bgGrid[i11]);
-            float std = (w00 * stdGrid[i00]) + (w10 * stdGrid[i10]) + (w01 * stdGrid[i01]) + (w11 * stdGrid[i11]);
-            return (bg, Math.Max(1.0f, std));
+            // A sky crushed to black has no room for dark peaks, so its negative says nothing about the noise.
+            reliable = blackShare < 0.002f;
+            progress?.Report(1.0f);
         }
 
-        // 3. Peak Detection with 3x3 DAOStarFinder-style PSF local maximum filter
-        var candidates = new List<AstrophotographyObject>();
-        int id = 1;
-        int border = 4;
-        float minConfidence = config?.MinConfidence ?? 0.02f;
-        float scanSigma = minConfidence < 0.25f ? (isCompressedFormat ? 3.0f : 1.8f) : 3.5f;
-        float minNetDelta = isCompressedFormat ? 6.5f : 2.5f;
+        return new StarDetection(stars, noise, reliable);
+    }
 
-        for (int y = border; y < height - border; y++)
+    /// <summary>Peaks below this are not even candidates; they outnumber the stars by far.</summary>
+    private const float MinScanSnr = 2.5f;
+
+    private static readonly SKSamplingOptions AveragingSampling = new(SKFilterMode.Linear, SKMipmapMode.Linear);
+
+    private static void Negate(float[] values)
+    {
+        for (int i = 0; i < values.Length; i++) values[i] = -values[i];
+    }
+
+    /// <summary>Background level and noise on a coarse mesh, interpolated between the mesh centres.</summary>
+    private sealed class SkyModel
+    {
+        private readonly int _cols;
+        private readonly int _rows;
+        private readonly float[] _level;
+        private readonly float[] _sigma;
+
+        public float MedianLevel { get; private set; }
+        public float MedianSigma { get; }
+
+        public SkyModel(float[] plane, int width, int height, float sigmaFloor)
         {
-            if (y % 100 == 0)
+            _cols = (width + GridSize - 1) / GridSize;
+            _rows = (height + GridSize - 1) / GridSize;
+            _level = new float[_cols * _rows];
+            _sigma = new float[_cols * _rows];
+
+            Parallel.For(0, _rows,
+                () => ArrayPool<float>.Shared.Rent(GridSize * GridSize),
+                (gy, _, sample) =>
+                {
+                    int y1 = Math.Min(height, (gy + 1) * GridSize);
+                    for (int gx = 0; gx < _cols; gx++)
+                    {
+                        int x0 = gx * GridSize;
+                        int n = Math.Min(width, x0 + GridSize) - x0;
+                        int count = 0;
+                        for (int y = gy * GridSize; y < y1; y++)
+                        {
+                            Array.Copy(plane, (y * width) + x0, sample, count, n);
+                            count += n;
+                        }
+
+                        (_level[(gy * _cols) + gx], _sigma[(gy * _cols) + gx]) = ComputeSkyStats(sample, count);
+                    }
+
+                    return sample;
+                },
+                sample => ArrayPool<float>.Shared.Return(sample));
+
+            MedianLevel = Median(_level);
+            MedianSigma = Math.Max(sigmaFloor, Median(_sigma));
+
+            // Nebulosity and dense clusters inflate the local figure; do not let them hide the stars inside.
+            float ceiling = Math.Max(sigmaFloor, MedianSigma * 2.5f);
+            for (int i = 0; i < _sigma.Length; i++) _sigma[i] = Math.Clamp(_sigma[i], sigmaFloor, ceiling);
+        }
+
+        public void Negate()
+        {
+            PhotometricStarFinder.Negate(_level);
+            MedianLevel = -MedianLevel;
+        }
+
+        /// <summary>Within a stretch of this many pixels the same mesh points are used, and so the next ones at most.</summary>
+        public const int HalfCell = GridSize / 2;
+
+        /// <summary>A brightness no source between x and the following two half cells can stay below.</summary>
+        public float Least(int x, int y, float minSnr, float minNet)
+        {
+            int gx = Math.Clamp((int)MathF.Floor(((x + 0.5f) / GridSize) - 0.5f), 0, _cols - 1);
+            int gy = Math.Clamp((int)MathF.Floor(((y + 0.5f) / GridSize) - 0.5f), 0, _rows - 1);
+            float bySnr = float.MaxValue, byNet = float.MaxValue;
+            for (int r = gy; r <= Math.Min(gy + 1, _rows - 1); r++)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                progress?.Report(0.35f + (0.50f * ((float)y / height)));
+                for (int c = gx; c <= Math.Min(gx + 2, _cols - 1); c++)
+                {
+                    int i = (r * _cols) + c;
+                    bySnr = Math.Min(bySnr, _level[i] + (minSnr * _sigma[i]));
+                    byNet = Math.Min(byNet, _level[i] + minNet);
+                }
             }
 
-            int rowOffset = y * width;
+            // Interpolation rounds; stay on the safe side.
+            float least = Math.Max(bySnr, byNet);
+            return least - (1e-4f * (1f + Math.Abs(least)));
+        }
 
+        public (float Level, float Sigma) At(int x, int y)
+        {
+            float fy = ((y + 0.5f) / GridSize) - 0.5f;
+            float fx = ((x + 0.5f) / GridSize) - 0.5f;
+            int gy0 = Math.Clamp((int)MathF.Floor(fy), 0, _rows - 1);
+            int gx0 = Math.Clamp((int)MathF.Floor(fx), 0, _cols - 1);
+            int gy1 = Math.Min(gy0 + 1, _rows - 1);
+            int gx1 = Math.Min(gx0 + 1, _cols - 1);
+            float wy = Math.Clamp(fy - gy0, 0f, 1f);
+            float wx = Math.Clamp(fx - gx0, 0f, 1f);
+            return (Mix(_level), Mix(_sigma));
+
+            float Mix(float[] g) =>
+                ((1f - wy) * (((1f - wx) * g[(gy0 * _cols) + gx0]) + (wx * g[(gy0 * _cols) + gx1]))) +
+                (wy * (((1f - wx) * g[(gy1 * _cols) + gx0]) + (wx * g[(gy1 * _cols) + gx1])));
+        }
+
+        private static float Median(float[] values)
+        {
+            var copy = (float[])values.Clone();
+            Array.Sort(copy);
+            return copy[copy.Length / 2];
+        }
+    }
+
+    private static List<AstrophotographyObject> FindPeaks(
+        float[] raw,
+        float[] fine,
+        float[] soft,
+        SkyModel fineSky,
+        SkyModel softSky,
+        int width,
+        int height,
+        float minSnr,
+        bool isCompressedFormat,
+        CancellationToken cancellationToken)
+    {
+        // The fine plane suits sharp stars, the soft one wide or defocused stars.
+        var candidates = ScanPlane(raw, fine, fineSky, width, height, minSnr, isCompressedFormat, isFine: true, cancellationToken);
+        candidates.AddRange(ScanPlane(raw, soft, softSky, width, height, minSnr, isCompressedFormat, isFine: false, cancellationToken));
+
+        var merged = NmsFilter.ApplyNms(candidates, iouThreshold: 0.35f);
+        return SuppressHaloSubPeaks(merged, fine, fineSky, width, height);
+    }
+
+    private static List<AstrophotographyObject> ScanPlane(
+        float[] raw,
+        float[] plane,
+        SkyModel sky,
+        int width,
+        int height,
+        float minSnr,
+        bool isCompressedFormat,
+        bool isFine,
+        CancellationToken cancellationToken)
+    {
+        int border = isFine ? 4 : 6;
+        float minNet = isCompressedFormat ? 2.0f : 0.75f;
+        var rows = new List<AstrophotographyObject>?[Math.Max(0, height)];
+
+        Parallel.For(border, Math.Max(border, height - border), new ParallelOptions { CancellationToken = cancellationToken }, y =>
+        {
+            List<AstrophotographyObject>? found = null;
+            int row = y * width;
             for (int x = border; x < width - border; x++)
             {
-                var (localBg, localStd) = GetLocalBackgroundAndNoise(x, y);
-                // Effective standard deviation of Gaussian noise in 3x3 smoothed domain
-                float smStd = Math.Max(isCompressedFormat ? 1.2f : 0.37f, localStd / 2.67f);
-                float threshold = localBg + Math.Max(minNetDelta, scanSigma * smStd);
+                x = NextPeak(plane, sky, width, x, width - border, y, minSnr, minNet);
+                if (x >= width - border) break;
+                float centre = plane[row + x];
+                if (!IsLocalMaximum(plane, width, x, y, centre)) continue;
 
-                float smoothCenter = smoothedLuminance[rowOffset + x];
-                if (smoothCenter <= threshold) continue;
+                var (level, sigma) = sky.At(x, y);
+                float net = centre - level;
+                float snr = net / sigma;
+                if (snr < minSnr || net < minNet) continue;
 
-                // 3x3 DAOStarFinder strict local maximum on smoothed luminance
-                bool isPeak = true;
-                for (int dy = -1; dy <= 1 && isPeak; dy++)
+                float rawNet = raw[row + x] - level;
+                float peak = Math.Max(rawNet, net);
+                if (isFine)
                 {
-                    int nRow = (y + dy) * width;
-                    for (int dx = -1; dx <= 1; dx++)
+                    // Optics spread a star over its neighbours; a hot pixel keeps at most a quarter after smoothing.
+                    if (net < 0.32f * rawNet && rawNet > 8.0f) continue;
+
+                    // JPEG block edges and ringing are one-dimensional: a star has support on most sides.
+                    if (isCompressedFormat && peak < 16.0f)
                     {
-                        if (dx == 0 && dy == 0) continue;
-                        float neighborVal = smoothedLuminance[nRow + (x + dx)];
-                        if (neighborVal > smoothCenter || (neighborVal == smoothCenter && (dy < 0 || (dy == 0 && dx < 0))))
-                        {
-                            isPeak = false;
-                            break;
-                        }
+                        float support = level + (0.15f * peak);
+                        int sides = (raw[row + x - 1] > support ? 1 : 0) + (raw[row + x + 1] > support ? 1 : 0) +
+                                    (raw[row + x - width] > support ? 1 : 0) + (raw[row + x + width] > support ? 1 : 0);
+                        if (sides < 3) continue;
                     }
                 }
 
-                if (!isPeak) continue;
+                var (cx, cy) = Centroid(raw, width, height, x, y, level, (isFine ? 2 : 3) + (raw[row + x] >= 235f ? 2 : 0));
+                float reference = isFine ? peak : net;
+                float radius = MeasureFwhmRadius(isFine ? raw : plane, width, height, (int)MathF.Round(cx), (int)MathF.Round(cy), level + (reference / 2f));
+                float size = Math.Clamp(radius * 2.4f, isFine ? 6.0f : 8.0f, 54.0f);
+                float confidence = ConfidenceClassifier.ConfidenceFromSnr(snr);
 
-                float rawCenter = rawLuminance[rowOffset + x];
-                float netRaw = rawCenter - localBg;
-                float netSmooth = smoothCenter - localBg;
-                float netPeak = Math.Max(netRaw, netSmooth);
-
-                // Optical PSF sharpness / Hot pixel rejection:
-                // An optical star has an Airy disc PSF spreading signal to adjacent pixels (netSmooth >= 0.32 * netRaw).
-                // A single isolated hot pixel or noise spike has netSmooth <= 0.25 * netRaw.
-                if (netSmooth < 0.32f * netRaw && netRaw > 8.0f)
-                {
-                    continue; // Single pixel noise artifact / cosmic ray
-                }
-
-                // Astronomical Confidence & Tier classification
-                float sigRatio = netSmooth / smStd;
-                if (isCompressedFormat)
-                {
-                    if (netPeak < 14.0f && sigRatio < 3.0f)
-                    {
-                        continue; // Suppress lossy JPEG/WebP 8x8 DCT quantization ripples
-                    }
-
-                    // Require isotropic 2D PSF support on cardinal neighbors (rejects 1D block edges / ringing)
-                    float nThreshold = localBg + (0.15f * netPeak);
-                    int supported = 0;
-                    if (rawLuminance[rowOffset + x - 1] > nThreshold) supported++;
-                    if (rawLuminance[rowOffset + x + 1] > nThreshold) supported++;
-                    if (rawLuminance[rowOffset - width + x] > nThreshold) supported++;
-                    if (rawLuminance[rowOffset + width + x] > nThreshold) supported++;
-                    if (supported < 3 && netPeak < 16.0f)
-                    {
-                        continue;
-                    }
-                }
-
-                float confidence;
-
-                if ((netPeak >= 50.0f && sigRatio >= 10.0f) || netPeak >= 100.0f)
-                {
-                    // Tier 1 High (Green, 0.80 - 1.00): Prominent / Bright stars
-                    float snrScore = Math.Clamp((sigRatio - 10.0f) / 35.0f, 0f, 1f);
-                    float peakScore = Math.Clamp((netPeak - 50.0f) / 150.0f, 0f, 1f);
-                    confidence = Math.Clamp(0.80f + (0.10f * snrScore) + (0.10f * peakScore), 0.80f, 1.0f);
-                }
-                else if (netPeak >= 16.0f && sigRatio >= 4.5f)
-                {
-                    // Tier 2 Medium (Yellow, 0.50 - 0.79): Medium stars
-                    float snrScore = Math.Clamp((sigRatio - 4.5f) / 5.5f, 0f, 1f);
-                    float peakScore = Math.Clamp((netPeak - 16.0f) / 34.0f, 0f, 1f);
-                    confidence = 0.50f + (0.15f * snrScore) + (0.14f * peakScore);
-                }
-                else if (sigRatio >= 2.5f)
-                {
-                    // Tier 3 Low (Orange, 0.25 - 0.49): Standard astronomical faint star detection (2.5 - 4.5 sigma)
-                    float snrScore = Math.Clamp((sigRatio - 2.5f) / 2.0f, 0f, 1f);
-                    confidence = 0.25f + (0.24f * snrScore);
-                }
-                else
-                {
-                    // Filtered Noise (Red, 0.05 - 0.24): Noise floor (< 2.5 sigma)
-                    float snrScore = Math.Clamp(sigRatio / 2.5f, 0f, 1f);
-                    confidence = 0.05f + (0.19f * snrScore);
-                }
-
-                if (confidence < minConfidence) continue;
-
-                // Universal sub-pixel centroid refinement for ALL stars
-                float starCenterX = x;
-                float starCenterY = y;
-                float sumW = 0f, sumX = 0f, sumY = 0f;
-                int rCentroid = rawCenter >= 235f ? 4 : 2;
-                for (int cdy = -rCentroid; cdy <= rCentroid; cdy++)
-                {
-                    int cy = y + cdy;
-                    if (cy < 0 || cy >= height) continue;
-                    int crow = cy * width;
-                    for (int cdx = -rCentroid; cdx <= rCentroid; cdx++)
-                    {
-                        int cx = x + cdx;
-                        if (cx < 0 || cx >= width) continue;
-                        float wgt = Math.Max(0f, rawLuminance[crow + cx] - localBg);
-                        sumW += wgt;
-                        sumX += cx * wgt;
-                        sumY += cy * wgt;
-                    }
-                }
-                if (sumW > 0f)
-                {
-                    float refinedX = sumX / sumW;
-                    float refinedY = sumY / sumW;
-                    if (Math.Abs(refinedX - x) <= 1.8f && Math.Abs(refinedY - y) <= 1.8f)
-                    {
-                        starCenterX = refinedX;
-                        starCenterY = refinedY;
-                    }
-                }
-
-                // Estimate Point Spread Function (PSF) size / star diameter
-                float halfMax = localBg + (netPeak / 2.0f);
-                float radius = MeasureFwhmRadius(rawLuminance, width, height, (int)Math.Round(starCenterX), (int)Math.Round(starCenterY), halfMax);
-                float boxSize = Math.Clamp(radius * 2.4f, 6.0f, 54.0f);
-
-                // Not clamped to the image: clamping moved the centre of stars near the left/top edge.
-                float boxX = starCenterX - (boxSize / 2.0f);
-                float boxY = starCenterY - (boxSize / 2.0f);
-
-                string classification;
-                if (boxSize > 36.0f && netPeak < 45.0f && sigRatio < 9.0f)
-                {
-                    classification = "galaxy";
-                }
-                else if (confidence >= 0.80f)
-                {
-                    classification = "bright_star";
-                }
-                else if (confidence >= 0.50f)
-                {
-                    classification = "star";
-                }
-                else
-                {
-                    classification = "faint_star";
-                }
-
-                candidates.Add(new AstrophotographyObject(
-                    Id: id++,
-                    Box: new BoundingBox(boxX, boxY, boxSize, boxSize),
+                (found ??= new List<AstrophotographyObject>()).Add(new AstrophotographyObject(
+                    Id: 0,
+                    Box: new BoundingBox(cx - (size / 2f), cy - (size / 2f), size, size),
                     Confidence: confidence,
-                    ClassName: classification,
-                    TileOffsetX: 0,
-                    TileOffsetY: 0,
-                    Snr: sigRatio
-                ));
+                    ClassName: size > 36.0f && peak < 45.0f && snr < 9.0f ? "galaxy"
+                        : confidence >= 0.80f ? "bright_star"
+                        : confidence >= 0.50f ? "star" : "faint_star",
+                    Snr: snr));
             }
-        }
 
-        progress?.Report(0.82f);
+            rows[y] = found;
+        });
 
-        // 3b. Multi-scale soft-PSF pass (5x5 matched filter) for defocused / wide-field visible stars
-        float[] softLuminance = Smooth3x3(smoothedLuminance, width, height);
-        float softScanSigma = minConfidence < 0.25f ? (isCompressedFormat ? 3.2f : 2.0f) : 3.2f;
-        float softMinNetDelta = isCompressedFormat ? 8.5f : 4.0f;
-        int softBorder = 6;
-
-        for (int y = softBorder; y < height - softBorder; y++)
+        var all = new List<AstrophotographyObject>();
+        foreach (var r in rows)
         {
-            if (y % 200 == 0) cancellationToken.ThrowIfCancellationRequested();
-            int rowOffset = y * width;
+            if (r != null) all.AddRange(r);
+        }
 
-            for (int x = softBorder; x < width - softBorder; x++)
+        return all;
+    }
+
+    /// <summary>
+    /// Skips pixels that cannot be a star, many at a time: too dark for this part of the sky, or with a brighter
+    /// neighbour. Never skips one that the exact tests would accept.
+    /// </summary>
+    private static int NextPeak(float[] plane, SkyModel sky, int width, int x, int end, int y, float minSnr, float minNet)
+    {
+        int row = y * width;
+        while (x + Vector<float>.Count <= end)
+        {
+            int stop = Math.Min(end, ((x / SkyModel.HalfCell) + 1) * SkyModel.HalfCell);
+            var floor = new Vector<float>(sky.Least(x, y, minSnr, minNet));
+            for (; x < stop && x + Vector<float>.Count <= end; x += Vector<float>.Count)
             {
-                var (localBg, localStd) = GetLocalBackgroundAndNoise(x, y);
-                float softSmStd = Math.Max(isCompressedFormat ? 0.85f : 0.28f, localStd / 4.2f);
-                float softThresh = localBg + Math.Max(softMinNetDelta, softScanSigma * softSmStd);
-
-                float softCenter = softLuminance[rowOffset + x];
-                if (softCenter <= softThresh) continue;
-
-                bool isPeak = true;
-                for (int dy = -1; dy <= 1 && isPeak; dy++)
+                var c = new Vector<float>(plane, row + x);
+                if (!Vector.GreaterThanAny(c, floor)) continue;
+                var good = Vector.GreaterThanOrEqual(c, floor)
+                    & Vector.GreaterThanOrEqual(c, new Vector<float>(plane, row + x - 1))
+                    & Vector.GreaterThanOrEqual(c, new Vector<float>(plane, row + x + 1))
+                    & Vector.GreaterThanOrEqual(c, new Vector<float>(plane, row + x - width))
+                    & Vector.GreaterThanOrEqual(c, new Vector<float>(plane, row + x + width));
+                if (!Vector.EqualsAny(good, Vector<int>.AllBitsSet)) continue;
+                for (int i = 0; i < Vector<float>.Count; i++)
                 {
-                    int nRow = (y + dy) * width;
-                    for (int dx = -1; dx <= 1; dx++)
-                    {
-                        if (dx == 0 && dy == 0) continue;
-                        float nv = softLuminance[nRow + (x + dx)];
-                        if (nv > softCenter || (nv == softCenter && (dy < 0 || (dy == 0 && dx < 0))))
-                        {
-                            isPeak = false;
-                            break;
-                        }
-                    }
+                    if (good[i] != 0) return x + i;
                 }
-                if (!isPeak) continue;
-
-                float netSoft = softCenter - localBg;
-                float sigRatio = netSoft / softSmStd;
-                if (isCompressedFormat && netSoft < 10.0f && sigRatio < 3.0f) continue;
-
-                float confidence;
-                if (netSoft >= 35.0f && sigRatio >= 8.5f)
-                {
-                    confidence = Math.Clamp(0.80f + (0.10f * Math.Clamp((sigRatio - 8.5f) / 25f, 0f, 1f)), 0.80f, 0.96f);
-                }
-                else if (netSoft >= 11.0f && sigRatio >= 4.2f)
-                {
-                    confidence = 0.50f + (0.28f * Math.Clamp((sigRatio - 4.2f) / 5.0f, 0f, 1f));
-                }
-                else if (sigRatio >= 2.5f)
-                {
-                    confidence = 0.25f + (0.24f * Math.Clamp((sigRatio - 2.5f) / 2.0f, 0f, 1f));
-                }
-                else
-                {
-                    confidence = 0.08f + (0.16f * Math.Clamp(sigRatio / 2.5f, 0f, 1f));
-                }
-
-                if (confidence < minConfidence) continue;
-
-                float halfMax = localBg + (netSoft / 2.0f);
-                float radius = MeasureFwhmRadius(softLuminance, width, height, x, y, halfMax);
-                float boxSize = Math.Clamp(radius * 2.4f, 8.0f, 54.0f);
-                float boxX = x - (boxSize / 2.0f);
-                float boxY = y - (boxSize / 2.0f);
-
-                string cls = confidence >= 0.80f ? "bright_star" : (confidence >= 0.50f ? "star" : "faint_star");
-                candidates.Add(new AstrophotographyObject(
-                    Id: id++,
-                    Box: new BoundingBox(boxX, boxY, boxSize, boxSize),
-                    Confidence: confidence,
-                    ClassName: cls,
-                    TileOffsetX: 0,
-                    TileOffsetY: 0,
-                    Snr: sigRatio
-                ));
             }
         }
 
-        progress?.Report(0.90f);
+        return x;
+    }
 
-        // 4. Apply Non-Maximum Suppression to merge any close peak artifacts
-        var finalStars = NmsFilter.ApplyNms(candidates, iouThreshold: 0.35f);
+    private static bool IsLocalMaximum(float[] plane, int width, int x, int y, float centre)
+    {
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            int row = (y + dy) * width;
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if (dx == 0 && dy == 0) continue;
+                float v = plane[row + x + dx];
+                if (v > centre || (v == centre && (dy < 0 || (dy == 0 && dx < 0)))) return false;
+            }
+        }
 
-        // 5. Suppress secondary sub-peaks inside a brighter star's PSF halo (preserving distinct valley-separated companions)
-        finalStars = SuppressHaloSubPeaks(finalStars, smoothedLuminance, width, height);
+        return true;
+    }
 
-        progress?.Report(1.0f);
-        return finalStars;
+    private static (float X, float Y) Centroid(float[] raw, int width, int height, int x, int y, float level, int radius)
+    {
+        float sum = 0f, sx = 0f, sy = 0f;
+        for (int yy = Math.Max(0, y - radius); yy <= Math.Min(height - 1, y + radius); yy++)
+        {
+            for (int xx = Math.Max(0, x - radius); xx <= Math.Min(width - 1, x + radius); xx++)
+            {
+                float w = Math.Max(0f, raw[(yy * width) + xx] - level);
+                sum += w;
+                sx += w * (xx - x);
+                sy += w * (yy - y);
+            }
+        }
+
+        if (sum <= 0f) return (x, y);
+        float dx = sx / sum, dy = sy / sum;
+        return Math.Abs(dx) <= 1.8f && Math.Abs(dy) <= 1.8f ? (x + dx, y + dy) : (x, y);
     }
 
     private static List<AstrophotographyObject> SuppressHaloSubPeaks(
         List<AstrophotographyObject> stars,
         float[] smoothedLuminance,
+        SkyModel sky,
         int width,
         int height)
     {
@@ -511,6 +486,7 @@ public static class PhotometricStarFinder
             int cxi = Math.Clamp((int)Math.Round(cx), 0, width - 1);
             int cyi = Math.Clamp((int)Math.Round(cy), 0, height - 1);
             float candPeak = smoothedLuminance[(cyi * width) + cxi];
+            float level = sky.At(cxi, cyi).Level;
 
             int gcx = (int)MathF.Floor(cx / haloCell);
             int gcy = (int)MathF.Floor(cy / haloCell);
@@ -550,7 +526,7 @@ public static class PhotometricStarFinder
                         if (v < minAlong) minAlong = v;
                     }
 
-                    if (minAlong >= candPeak * 0.78f)
+                    if (minAlong - level >= (candPeak - level) * 0.78f)
                     {
                         insideParentHalo = true;
                         break;
@@ -642,60 +618,59 @@ public static class PhotometricStarFinder
 
         Parallel.For(0, h, y =>
         {
-            int o = y * w;
-            for (int x = 0; x < w; x++)
+            var row = src.AsSpan(y * w, w);
+            var to = tmp.AsSpan(y * w, w);
+            to[0] = (row[0] + (2f * row[0]) + row[Math.Min(1, w - 1)]) * 0.25f;
+            int x = 1;
+            for (; x + Vector<float>.Count < w; x += Vector<float>.Count)
             {
-                int l = x > 0 ? x - 1 : x;
-                int r = x < w - 1 ? x + 1 : x;
-                tmp[o + x] = (src[o + l] + (2f * src[o + x]) + src[o + r]) * 0.25f;
+                var sum = new Vector<float>(row[(x - 1)..]) + (2f * new Vector<float>(row[x..])) + new Vector<float>(row[(x + 1)..]);
+                (sum * 0.25f).CopyTo(to[x..]);
             }
+
+            for (; x < w; x++) to[x] = (row[x - 1] + (2f * row[x]) + row[Math.Min(x + 1, w - 1)]) * 0.25f;
         });
 
         Parallel.For(0, h, y =>
         {
-            int up = Math.Max(0, y - 1) * w;
-            int mid = y * w;
-            int dn = Math.Min(h - 1, y + 1) * w;
-            for (int x = 0; x < w; x++)
+            var up = tmp.AsSpan(Math.Max(0, y - 1) * w, w);
+            var mid = tmp.AsSpan(y * w, w);
+            var down = tmp.AsSpan(Math.Min(h - 1, y + 1) * w, w);
+            var to = dst.AsSpan(y * w, w);
+            int x = 0;
+            for (; x + Vector<float>.Count <= w; x += Vector<float>.Count)
             {
-                dst[mid + x] = (tmp[up + x] + (2f * tmp[mid + x]) + tmp[dn + x]) * 0.25f;
+                var sum = new Vector<float>(up[x..]) + (2f * new Vector<float>(mid[x..])) + new Vector<float>(down[x..]);
+                (sum * 0.25f).CopyTo(to[x..]);
             }
+
+            for (; x < w; x++) to[x] = (up[x] + (2f * mid[x]) + down[x]) * 0.25f;
         });
 
         return dst;
     }
 
-    private static (float median, float std) ComputeSigmaClippedStats(float[] buffer, int count)
+    /// <summary>
+    /// Stars only add light, so the pixels below the median are clean sky: their spread is the noise.
+    /// </summary>
+    private static (float Median, float Sigma) ComputeSkyStats(float[] buffer, int count)
     {
-        if (count == 0) return (0f, 1f);
+        if (count == 0) return (0f, 0f);
 
-        Array.Sort(buffer, 0, count);
-        float median = buffer[count / 2];
-
-        // In astronomical images, stars only contribute POSITIVE flux above the sky background.
-        // Therefore, pixels below the median (buffer[0..count/2]) are pure, uncontaminated sky noise.
-        // For a Gaussian distribution, the variance of the lower half around the median is identically sigma^2.
-        int halfCount = count / 2;
-        if (halfCount > 0)
+        int half = count / 2;
+        float median = Selection.Nth(buffer.AsSpan(0, count), half);
+        double sum = 0;
+        for (int i = 0; i < half; i++)
         {
-            double lowerHalfSumSq = 0;
-            for (int i = 0; i < halfCount; i++)
-            {
-                float diff = buffer[i] - median;
-                lowerHalfSumSq += diff * diff;
-            }
-            float lowerHalfStd = (float)Math.Sqrt(lowerHalfSumSq / halfCount);
-
-            // Also compute lower quartile IQR: P50 - P25 = 0.6745 * sigma -> sigma = IQR * 1.4826
-            int q1Idx = count / 4;
-            float iqrStd = (median - buffer[q1Idx]) * 1.4826f;
-
-            // Use the robust lower-half estimator; this will NEVER be inflated by bright star flux
-            float robustStd = Math.Max(0.5f, Math.Min(lowerHalfStd, iqrStd > 0.05f ? iqrStd : lowerHalfStd));
-            return (median, robustStd);
+            double d = buffer[i] - median;
+            sum += d * d;
         }
 
-        return (median, 1.0f);
+        float rms = half > 0 ? (float)Math.Sqrt(sum / half) : 0f;
+        float quartile = (median - Selection.Nth(buffer.AsSpan(0, half + 1), count / 4)) * 1.4826f;
+
+        // The quartile resists dark dust lanes; it reads zero when most of the sky is one flat level.
+        return (median, quartile > 0.02f ? Math.Min(rms, quartile) : rms);
     }
 
     private static float MeasureFwhmRadius(float[] lum, int width, int height, int cx, int cy, float halfMax)

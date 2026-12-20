@@ -23,8 +23,8 @@ Yüksek çözünürlüklü astrofotoğraflar ve çok parçalı gökyüzü mozaik
 
 **AstroCounter v1.4.1**, beş temel astronomik görüntü işleme katmanını pencere içinde serbestçe sürüklenebilen modern, animasyonlu **Observatory Glass** masaüstü arayüzünde birleştirir:
 
-1. **Yoğun Gökyüzü Katalog Paketi (2.5M Yıldız + 14K DSO + 88 Takımyıldız):**
-   - **2.500.000 Gaia DR3 / Tycho-2 Referans Yıldızı:** 14.0 kadir parlaklığına kadar inen ikili katalog (`catalogs/gaia_tycho_dense.bin`), 180 deklinasyon şeridi ve hızlı 1 MB akış okuyucusuyla geniş açıdan dar açıya tüm fotoğrafları çözer.
+1. **Yoğun Gökyüzü Katalog Paketi (587 Bin Yıldız + 14K DSO + 88 Takımyıldız):**
+   - **587.083 Gaia DR3 / Tycho-2 Referans Yıldızı:** 10.5 kadire kadar gerçek yıldızlardan oluşan ikili katalog (`catalogs/gaia_tycho_dense.bin`), 180 deklinasyon şeridi ve hızlı 1 MB akış okuyucusuyla geniş açıdan dar açıya tüm fotoğrafları çözer.
    - **13.963 OpenNGC Derin Uzay Cismi:** Çekirdeğe gömülü sıkıştırılmış veri akışı (`Resources/open_ngc.catalog.gz`) ile tüm 110 Messier nesnesi, 7.840 NGC ve 5.386 IC nesnesini kapsar; kadraj içine düşen gök cisimlerini otomatik tespit eder.
    - **88 Resmi IAU Takımyıldızı:** 695 çizgi segmentinden oluşan tam takımyıldız ağı (`Resources/constellations_88.catalog.gz`) ve çift dilli (Türkçe/İngilizce) isim desteği.
 2. **Çoklu Tespit Motoru (`Hibrit Füzyon`, `Fotometri`, `DirectML`):** Çok ölçekli yumuşak-PSF fotometrisini (DAOStarFinder standardı ve yakın ikili yıldız ayrıştırması), Windows DirectML donanım hızlandırmalı 640×640 örtüşmeli dilimleme (SAHI) ve `YOLO11n ONNX` derin öğrenme çıkarımı ile bir arada sunar.
@@ -63,8 +63,12 @@ flowchart TD
 
 ## v1.4.1 Sürümündeki Temel Özellikler
 
+### 0. Fotoğraf Birleştirme (Stackleme)
+* **Tek düğmeyle:** Aynı yerin art arda çekilmiş fotoğraflarını (DNG, FITS, TIFF, PNG, JPG) yıldızlara göre hizalar, uydu izlerini ayıklar, kumlanmayı azaltır. Listeye karışmış dark kareleri kendisi tanır; kenar kararmasını ve şehir ışığını giderir. Parlatılmamış sonuç ayrıca 32 bit TIFF olarak saklanır. Uygun bir ekran kartı varsa (DirectX 12, en az 2 GB kendi belleği) ağır işler kartta, yoksa işlemcinin bütün çekirdeklerinde yapılır; sonuç aynıdır.
+
 ### 1. Yoğun Astrometrik Katalog Paketi (Gaia DR3, Tycho-2, OpenNGC ve IAU 88)
-* **2.500.000 Gaia DR3 / Tycho-2 Yıldızı:** Yüksek performanslı ikili katalog biçimi (`catalogs/gaia_tycho_dense.bin`, 47.7 MB), 180 deklinasyon şeridi ve 1 MB toplu bellek akışı ile 14.0 kadire kadar yıldızları çözer.
+* **587.083 Gaia DR3 / Tycho-2 Yıldızı:** Yüksek performanslı ikili katalog biçimi (`catalogs/gaia_tycho_dense.bin`, 11.2 MB), 180 deklinasyon şeridi ve 1 MB toplu bellek akışı ile 10.5 kadire kadar yıldızları çözer.
+* **İsteğe bağlı derin katalog:** Gaia DR3'ün 15. kadire kadar bütün yıldızları (36,3 milyon yıldız). Dosya (`catalogs/gaia_deep.bin`, 254 MB) GitHub sınırını aştığı için depoda yer almaz; `python tools/download_gaia.py <klasör>` ile ESA arşivinden indirilir, `python tools/build_deep_catalog.py <klasör> src/AstroCounter.Core/catalogs` ile hazırlanır. Dosya yoksa uygulama 10,5 kadire kadar olan katalogla çalışır.
 * **13.963 OpenNGC Derin Uzay Cismi:** Çekirdeğe gömülü sıkıştırılmış veri akışı (`Resources/open_ngc.catalog.gz`) ile 110 Messier nesnesi, 7.840 NGC bulutsu/galaksi/küme ve 5.386 IC hedefini kapsar; kadraj içine düşen nesneleri anında filtreler.
 * **88 Resmi IAU Takımyıldızının Tamamı:** 695 çizgi segmentinden oluşan tam takımyıldız ağı (`Resources/constellations_88.catalog.gz`) ve Türkçe/İngilizce isim desteği.
 
@@ -186,7 +190,7 @@ AstroCounter/
 ├── src/
 │   ├── AstroCounter.slnx                # Visual Studio / .NET çözüm dosyası
 │   ├── AstroCounter.Core/               # Çekirdek kütüphane (Fotometri, SAHI, WCS, Mozaik, Gökyüzü Tonu Eşitleyici, Stellarium API)
-│   │   ├── Astrometry/                  # RANSAC çözücü, EquirectangularProjection, Gaia/Tycho 2.5M, OpenNGC, 88 Takımyıldız
+│   │   ├── Astrometry/                  # RANSAC çözücü, EquirectangularProjection, Gaia/Tycho 587K, OpenNGC, 88 Takımyıldız
 │   │   ├── Export/                      # Doğal/Özel/4K/8K Mozaik, 360° Panoramik Harita, Filigran, CSV ve JSON dışa aktarıcılar
 │   │   ├── Inference/                   # DirectML ONNX ve fotometrik tespit motorları
 │   │   ├── Models/                      # Veri modelleri ve bölge geometrisi

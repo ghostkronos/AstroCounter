@@ -1,51 +1,37 @@
 namespace AstroCounter.Tests;
 
 using System.Collections.Generic;
+using System.Linq;
 using AstroCounter.Core.Models;
 using AstroCounter.Core.Processing;
 using Xunit;
 
 public class AutoConfidenceTests
 {
-    [Fact]
-    public void ComputeOptimalThreshold_EmptyList_ReturnsDefaultSafeThreshold()
-    {
-        var emptyList = new List<AstrophotographyObject>();
-        float thresholdTiff = AutoConfidenceCalculator.ComputeOptimalThreshold(emptyList, isCompressedFormat: false);
-        float thresholdJpg = AutoConfidenceCalculator.ComputeOptimalThreshold(emptyList, isCompressedFormat: true);
+    private static List<AstrophotographyObject> WithSnr(params (int Count, float Snr)[] groups)
+        => groups.SelectMany(g => Enumerable.Range(0, g.Count).Select(i =>
+            new AstrophotographyObject(i + 1, new BoundingBox(i * 10, 10, 6, 6), ConfidenceClassifier.ConfidenceFromSnr(g.Snr), Snr: g.Snr))).ToList();
 
-        Assert.Equal(0.25f, thresholdTiff);
-        Assert.Equal(0.35f, thresholdJpg);
+    [Fact]
+    public void ComputeOptimalThreshold_NoiseUnknown_AsksForAClearSignal()
+    {
+        Assert.Equal(0.56f, AutoConfidenceCalculator.ComputeOptimalThreshold(new List<AstrophotographyObject>(), isCompressedFormat: false), 2);
+        Assert.Equal(0.56f, AutoConfidenceCalculator.ComputeOptimalThreshold(WithSnr((50, 8f)), isCompressedFormat: true), 2);
     }
 
     [Fact]
-    public void ComputeOptimalThreshold_CleanDeepSkyStack_SelectsSensitiveThreshold()
+    public void ComputeOptimalThreshold_CleanPicture_GoesDownToTheFaintestStars()
     {
-        // Simulate clean deep sky stack: many real stars with SNR 3.5 to 12.0 sigma, few noise spikes
-        var objects = new List<AstrophotographyObject>();
-        int id = 1;
+        float threshold = AutoConfidenceCalculator.ComputeOptimalThreshold(WithSnr((40, 3.5f), (20, 8f)), false, new float[] { 2.6f, 2.7f });
+        Assert.InRange(threshold, 0.25f, 0.31f);
+    }
 
-        // A few noise floor items
-        for (int i = 0; i < 5; i++)
-        {
-            objects.Add(new AstrophotographyObject(id++, new BoundingBox(i * 10, 10, 4, 4), 0.18f, Snr: 2.1f));
-        }
-
-        // Many genuine faint stars (SNR 2.8 - 5.0)
-        for (int i = 0; i < 40; i++)
-        {
-            objects.Add(new AstrophotographyObject(id++, new BoundingBox(i * 10, 50, 6, 6), 0.35f, Snr: 3.5f + (i * 0.1f)));
-        }
-
-        // Several prominent stars (SNR 6 - 12)
-        for (int i = 0; i < 20; i++)
-        {
-            objects.Add(new AstrophotographyObject(id++, new BoundingBox(i * 15, 100, 10, 10), 0.75f, Snr: 6.0f + (i * 0.3f)));
-        }
-
-        float optimalThreshold = AutoConfidenceCalculator.ComputeOptimalThreshold(objects, isCompressedFormat: false);
-
-        Assert.InRange(optimalThreshold, 0.15f, 0.30f);
+    [Fact]
+    public void ComputeOptimalThreshold_StopsWhereNoiseBegins()
+    {
+        var noise = Enumerable.Range(0, 60).Select(i => 3f + (i * 0.02f)).ToArray(); // up to 4.2
+        float threshold = AutoConfidenceCalculator.ComputeOptimalThreshold(WithSnr((60, 3.5f), (100, 8f)), false, noise);
+        Assert.InRange(ConfidenceClassifier.EstimateEquivalentSnrSigma(threshold), 4.1f, 4.4f);
     }
 
     [Fact]

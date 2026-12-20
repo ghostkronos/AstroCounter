@@ -146,6 +146,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_ActivePhotoLabel => IsTurkish ? "Hedef Fotoğraflar:" : "Target Photos:";
     public string L_DragReorderHint => IsTurkish ? "💡 Katman sırasını değiştirmek için kartları sürükleyin · Çoklu seçim için tıklayın" : "💡 Drag cards to reorder layers · Click cards to multi-select";
     public string L_AnomaliesBadgeLabel => IsTurkish ? "Sıradışı / Anomali:" : "Anomalies:";
+    public string L_StackButton => IsTurkish ? "✨ Stackle" : "✨ Stack";
+    public string L_StackToolTip => IsTurkish
+        ? "Aynı yerin birden çok fotoğrafını tek, daha temiz bir fotoğrafta birleştir"
+        : "Combine several photos of the same sky into one cleaner photo";
     public string L_SelectAllPhotosButton => IsTurkish ? "☑ Tümü" : "☑ All";
     public string L_ClearSelectionButton => IsTurkish ? "☐ Seçimi Temizle" : "☐ Clear Selection";
     public string L_AiModelBadge => IsTurkish ? "🧠 YOLO11n Yapay Zekâ" : "🧠 YOLO11n AI";
@@ -236,12 +240,12 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
     // Localized UI Strings (v1.4.1 — Beginner-Friendly TR & EN)
     public string L_WindowTitle => IsTurkish
-        ? "AstroCounter v1.4.1 — Astrofotoğraf Yıldız Sayacı ve 3D Gök Kubbe"
-        : "AstroCounter v1.4.1 — Astrophotography Star Counter & 3D Sky Dome";
+        ? "AstroCounter v2 (önizleme) — Astrofotoğraf Yıldız Sayacı ve 3D Gök Kubbe"
+        : "AstroCounter v2 (preview) — Astrophotography Star Counter & 3D Sky Dome";
     public string L_HeaderSubtitle => IsTurkish
-        ? "v1.4.1 • Akıllı Yıldız Sayımı, Mozaik Atlası ve 3D Planetaryum"
-        : "v1.4.1 • Smart Star Counting, Mosaic Atlas & 3D Planetarium";
-    public string L_VersionBadge => "v1.4.1";
+        ? "v2 önizleme • Akıllı Yıldız Sayımı, Mozaik Atlası ve 3D Planetaryum"
+        : "v2 preview • Smart Star Counting, Mosaic Atlas & 3D Planetarium";
+    public string L_VersionBadge => IsTurkish ? "v2 önizleme" : "v2 preview";
     public string L_SplashTitle => "AstroCounter";
     public string L_SplashSubtitle => IsTurkish
         ? "Yıldızları Keşfet • Akıllı Sayım & 3D Gök Kubbe"
@@ -2902,7 +2906,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             _lastDetectionResult.TileCount,
             _lastDetectionResult.ElapsedTime,
             _lastDetectionResult.ExecutionProvider,
-            _lastDetectionResult.RecommendedConfidence);
+            _lastDetectionResult.RecommendedConfidence)
+        {
+            NoisePeakSnrs = _lastDetectionResult.NoisePeakSnrs
+        };
         ApplyLiveFilter();
     }
 
@@ -3220,7 +3227,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                     allObjects,
                     _currentWcs,
                     (int)ImageWidth,
-                    (int)ImageHeight);
+                    (int)ImageHeight,
+                    requireCalibration: true);
 
                 string? pId = MosaicProject.Panels.FirstOrDefault()?.Id;
                 var withSky = new List<AstrophotographyObject>(anomalyChecked.Count);
@@ -3239,14 +3247,15 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 result.TileCount,
                 result.ElapsedTime,
                 result.ExecutionProvider,
-                result.RecommendedConfidence);
+                result.RecommendedConfidence)
+            {
+                NoisePeakSnrs = result.NoisePeakSnrs
+            };
 
             _lastDetectionResult = result;
             _hasMosaicCount = false;
             var singlePanel = GetActiveMosaicPanel();
-            float formatAwareAuto = AutoConfidenceCalculator.ComputeOptimalThreshold(
-                allObjects,
-                singlePanel?.IsLossyFormat ?? false);
+            float formatAwareAuto = result.RecommendedConfidence;
             OptimalConfidenceThreshold = formatAwareAuto;
             if (singlePanel != null)
             {
@@ -3326,9 +3335,51 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         SpeculativeCount = filtered.NoiseCount;
         VisibleObjects = filtered.FilteredObjects;
         AnomalyCount = filtered.FilteredObjects.Count(o => o.IsAnomaly);
+        UpdateCountReliability(filtered);
         RefreshExportPreviewProperties();
 
         CommandManager.InvalidateRequerySuggested();
+    }
+
+    private string _countReliabilityText = "";
+
+    /// <summary>How far the shown count can be trusted, in plain words. Empty when there is nothing to say.</summary>
+    public string CountReliabilityText
+    {
+        get => _countReliabilityText;
+        private set
+        {
+            if (SetProperty(ref _countReliabilityText, value)) OnPropertyChanged(nameof(HasCountReliability));
+        }
+    }
+
+    public bool HasCountReliability => _countReliabilityText.Length > 0;
+
+    public string L_CountReliabilityToolTip => IsTurkish
+        ? "Aynı arama fotoğrafın negatifinde de yapılır. Orada yıldız olamayacağı için bulunan her şey gürültüdür; yanlış sayım payı buradan tahmin edilir."
+        : "The same search is run on the negative of the photo. There can be no stars in it, so whatever turns up is noise, which tells how much of the count may be false.";
+
+    private void UpdateCountReliability(FilteredResult filtered)
+    {
+        // The noise was measured for one whole photo, so it says nothing about a mosaic or a masked area.
+        var noise = _lastDetectionResult?.NoisePeakSnrs;
+        if (_hasMosaicCount || filtered.TotalCount == 0 || _mask is { IsEmpty: false })
+        {
+            CountReliabilityText = "";
+            return;
+        }
+
+        if (noise == null)
+        {
+            CountReliabilityText = IsTurkish ? "Doğruluk ölçülemedi (gökyüzü tam siyah)" : "Accuracy unknown (sky is pure black)";
+            return;
+        }
+
+        float threshold = MosaicProject.Count > 0 ? GetActiveMosaicPanel()?.ConfidenceThreshold ?? _confidenceThreshold : _confidenceThreshold;
+        int falseCount = Math.Min(filtered.TotalCount, AutoConfidenceCalculator.EstimateFalseCount(noise, threshold));
+        CountReliabilityText = falseCount == 0
+            ? (IsTurkish ? "✓ Yanlış sayım beklenmiyor" : "✓ No false detections expected")
+            : (IsTurkish ? $"Tahminen {falseCount:N0} tanesi gürültü" : $"About {falseCount:N0} may be noise");
     }
 
     private bool _isBatchImporting;
@@ -5114,7 +5165,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                         imageObjects.Select(o => o with { IsAnomaly = false, AnomalyType = null }).ToList(),
                         result.Wcs,
                         (int)ImageWidth,
-                        (int)ImageHeight);
+                        (int)ImageHeight,
+                        requireCalibration: true);
 
                     string? pId = MosaicProject.Panels.FirstOrDefault(p =>
                         !string.IsNullOrEmpty(p.FilePath) &&
@@ -5135,7 +5187,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                         _lastDetectionResult.TileCount,
                         _lastDetectionResult.ElapsedTime,
                         _lastDetectionResult.ExecutionProvider,
-                        _lastDetectionResult.RecommendedConfidence);
+                        _lastDetectionResult.RecommendedConfidence)
+                    {
+                        NoisePeakSnrs = _lastDetectionResult.NoisePeakSnrs
+                    };
 
                     ReprojectDetectionResultForActiveProjection();
                     ApplyLiveFilter();

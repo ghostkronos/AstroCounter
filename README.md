@@ -23,8 +23,8 @@ High-resolution astrophotography frames and multi-panel sky mosaics frequently e
 
 **AstroCounter v1.4.1** integrates five core astrophotography processing layers into a modern, animated **Observatory Glass** Windows interface with movable in-app floating windows:
 
-1. **Ultra-Dense Catalog Suite (2.5M Stars + 14K DSOs + 88 Constellations):**
-   - **2,500,000 Gaia DR3 / Tycho-2 Stars** down to magnitude 14.0 for robust sub-pixel astrometric plate solving, thin-plate spline (TPS) lens distortion correction, and dense celestial background rendering.
+1. **Ultra-Dense Catalog Suite (587K Stars + 14K DSOs + 88 Constellations):**
+   - **587,083 Gaia DR3 / Tycho-2 Stars** down to magnitude 10.5 for robust sub-pixel astrometric plate solving, thin-plate spline (TPS) lens distortion correction, and dense celestial background rendering.
    - **13,963 OpenNGC Deep-Sky Objects** embedded directly in the core engine (all Messier M1–M110, NGC, IC, and Caldwell objects) with automatic dynamic FOV filtering (`CataloguePlateSolver.GetTargetsInField`).
    - **All 88 Official IAU Constellations** with 695 stick-figure line segments and bilingual English/Turkish nomenclature.
 2. **Multi-Engine Source Detection (`Hybrid Fusion`, `Photometry`, `DirectML`):** Combines multi-scale soft-PSF signal-to-noise photometry (DAOStarFinder standard with valley-aware companion star separation) with Slicing Aided Hyper Inference (SAHI) powered by a hardware-accelerated `YOLO11n ONNX` model via Windows DirectML.
@@ -63,8 +63,12 @@ flowchart TD
 
 ## Key Capabilities in v1.4.1
 
+### 0. Photo Stacking
+* **One button:** Aligns photos of the same sky (DNG, FITS, TIFF, PNG, JPG) on their stars, rejects satellite trails and reduces noise. Dark frames mixed into the list are recognised; dark corners and city light are evened out. The result before brightening is also kept as a 32-bit TIFF. The heavy work runs on the graphics card where there is a suitable one (DirectX 12, at least 2 GB of its own memory) and on all processor cores otherwise, with the same result.
+
 ### 1. Ultra-Dense Astrometric Catalogs (Gaia DR3, Tycho-2, OpenNGC & IAU 88)
-* **2,500,000 Gaia DR3 / Tycho-2 Stars:** High-performance binary catalog format (`catalogs/gaia_tycho_dense.bin`, 47.7 MB) with 180 1-degree declination zones and 1 MB batch streaming. Solves wide-angle to narrow-field frames down to visual magnitude 14.0.
+* **587,083 Gaia DR3 / Tycho-2 Stars:** High-performance binary catalog format (`catalogs/gaia_tycho_dense.bin`, 11.2 MB) with 180 1-degree declination zones and 1 MB batch streaming. Solves wide-angle to narrow-field frames down to visual magnitude 10.5.
+* **Optional deep catalogue:** every star of Gaia DR3 down to magnitude 15 (36.3 million). The file (`catalogs/gaia_deep.bin`, 254 MB) is over GitHub's size limit and not in the repository; `python tools/download_gaia.py <folder>` fetches the stars from ESA's archive and `python tools/build_deep_catalog.py <folder> src/AstroCounter.Core/catalogs` packs them. Without it the application uses the catalogue down to magnitude 10.5.
 * **13,963 OpenNGC Deep-Sky Objects:** Embedded and compressed in core assembly (`Resources/open_ngc.catalog.gz`). Covers all 110 Messier objects, 7,840 NGC nebulae/clusters/galaxies, and 5,386 IC targets. Dynamically filters and identifies targets located inside any photographed field.
 * **All 88 Official IAU Constellations:** Full 695 stick-figure segment constellation network (`Resources/constellations_88.catalog.gz`) with bilingual English and Turkish nomenclature.
 
@@ -186,7 +190,7 @@ AstroCounter/
 ├── src/
 │   ├── AstroCounter.slnx                # Visual Studio / .NET solution file
 │   ├── AstroCounter.Core/               # Core library (Photometry, SAHI, WCS, Mosaic, Sky Harmonizer, Stellarium API)
-│   │   ├── Astrometry/                  # RANSAC solver, EquirectangularProjection, Gaia/Tycho 2.5M, OpenNGC, 88 Constellations
+│   │   ├── Astrometry/                  # RANSAC solver, EquirectangularProjection, Gaia/Tycho 587K, OpenNGC, 88 Constellations
 │   │   ├── Export/                      # Native/Custom/4K/8K Mosaic, 360° Equirectangular Panorama, Watermark, CSV & JSON exporters
 │   │   ├── Inference/                   # DirectML ONNX and photometric detection engines
 │   │   ├── Models/                      # Data contracts and ROI geometry

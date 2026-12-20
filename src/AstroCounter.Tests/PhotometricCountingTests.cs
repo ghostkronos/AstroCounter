@@ -14,7 +14,7 @@ using Xunit;
 public class PhotometricCountingTests
 {
     [Fact]
-    public async Task PhotometricStarFinder_DetectsSubstantialStarsOnSampleImage()
+    public async Task PhotometricStarFinder_CountsTheStarsDrawnInTheSampleImage()
     {
         string baseDir = AppContext.BaseDirectory;
         string deepSkyPath = Path.GetFullPath(Path.Combine(baseDir, "../../../../../assets/sample_images/deep_sky_stack.png"));
@@ -25,14 +25,10 @@ public class PhotometricCountingTests
 
         var res = await engine.ProcessImageAsync(deepSkyPath, config);
         
-        // Previously limited to ~700-2,000 due to harsh netPeak clamp. Now detects realistic astronomical counts.
+        // scripts/generate_sample_assets.py draws 450 stars and some noise. The old limits of 5,000 and 4,000
+        // objects could only be met by counting that noise.
         Assert.NotNull(res);
-        Assert.True(res.AllObjects.Count >= 5000, 
-            $"Expected at least 5,000 raw objects detected in deep sky stack, but found {res.AllObjects.Count}");
-
-        var filteredDefault = res.Filter(0.25f);
-        Assert.True(filteredDefault.TotalCount >= 4000, 
-            $"Expected at least 4,000 filtered objects at 0.25 threshold, but found {filteredDefault.TotalCount}");
+        Assert.InRange(res.Filter(res.RecommendedConfidence).TotalCount, 380, 560);
     }
 
     [Fact]
@@ -47,12 +43,7 @@ public class PhotometricCountingTests
 
         var res = await engine.ProcessImageAsync(deepSkyPath, config);
         Assert.NotNull(res);
-        Assert.True(res.AllObjects.Count >= 5000, 
-            $"HybridFusion should yield substantial objects (>= 5,000), but found {res.AllObjects.Count}");
-
-        var filtered = res.Filter(res.RecommendedConfidence);
-        Assert.True(filtered.TotalCount >= 3000, 
-            $"Filtered count at recommended threshold should be >= 3,000, was {filtered.TotalCount}");
+        Assert.InRange(res.Filter(res.RecommendedConfidence).TotalCount, 380, 560);
     }
 
     [Fact]
