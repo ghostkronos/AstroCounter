@@ -8,7 +8,7 @@ using Xunit;
 public class FusionDetectionEngineTests
 {
     [Fact]
-    public void FuseDetections_PhotometryAndYoloMatch_BoostsConfidenceAndRefinesClass()
+    public void FuseDetections_PhotometryAndYoloMatch_KeepsMeasuredConfidenceAndRefinesClass()
     {
         var photoStars = new List<AstrophotographyObject>
         {
@@ -25,7 +25,7 @@ public class FusionDetectionEngineTests
         Assert.Single(fused);
         var result = fused[0];
         Assert.Equal("galaxy", result.ClassName); // Adopted galaxy morphology from YOLO
-        Assert.True(result.Confidence > 0.80f, "Confidence should be boosted by synergy");
+        Assert.Equal(0.75f, result.Confidence); // the measured signal decides, not the agreement
         Assert.Equal(9.5f, result.Snr);
     }
 

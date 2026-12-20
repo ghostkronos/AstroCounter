@@ -126,6 +126,7 @@ public class OnnxInferenceEngine : IInferenceEngine
 
             var candidates = new List<AstrophotographyObject>();
             int tileCount = 1;
+            IReadOnlyList<float>? noisePeaks = null;
 
             bool isCompressed = Path.GetExtension(imagePath).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
                                 Path.GetExtension(imagePath).Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
@@ -133,65 +134,46 @@ public class OnnxInferenceEngine : IInferenceEngine
 
             if (Mode == DetectionEngineMode.HybridFusion)
             {
-                // Unified Fusion: DAOStarFinder Photometry + Deep Learning / Morphology AI
-                var photoStars = PhotometricStarFinder.DetectStars(rawBitmap, config, progress, cancellationToken, isCompressedFormat: isCompressed);
-                List<AstrophotographyObject>? yoloCandidates = null;
-
-                if (_session != null)
+                // Unified Fusion: DAOStarFinder Photometry + Deep Learning / Morphology AI.
+                // The model keeps the graphics card busy while the processor measures the stars.
+                var model = _session == null ? null : Task.Run(() => RunModel(rawBitmap, config, isCompressed, null, cancellationToken), cancellationToken);
+                StarDetection measured;
+                try
                 {
-                    using var yoloBitmap = ImagePreprocessor.AutoBalanceBrightness(rawBitmap, out _);
-                    var slices = ImageTiler.ComputeSlices(imgW, imgH, config);
-                    tileCount = slices.Count;
-                    var tileList = new List<AstrophotographyObject>();
-
-                    for (int i = 0; i < slices.Count; i++)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        var slice = slices[i];
-                        var tileTensor = ImagePreprocessor.ExtractTileTensor(yoloBitmap, slice, config.TileWidth, config.TileHeight);
-                        var detectedOnTile = RunTileInference(tileTensor, slice, config.MinConfidence);
-                        tileList.AddRange(detectedOnTile);
-                    }
-
-                    tileList = NmsFilter.ApplyNms(tileList, config.NmsIouThreshold);
-                    yoloCandidates = VerifyAndCalibrateYoloDetections(rawBitmap, tileList, isCompressed);
+                    measured = PhotometricStarFinder.Detect(rawBitmap, config, progress, cancellationToken, isCompressedFormat: isCompressed);
                 }
+                catch
+                {
+                    // The bitmap must outlive its other reader.
+                    if (model != null) Task.WaitAny(model);
+                    throw;
+                }
+
+                var photoStars = measured.Stars;
+                noisePeaks = measured.NoiseIsReliable ? measured.NoisePeakSnrs : null;
+                List<AstrophotographyObject>? yoloCandidates = null;
+                if (model != null) (yoloCandidates, tileCount) = model.GetAwaiter().GetResult();
 
                 candidates = FusionDetectionEngine.FuseDetections(photoStars, yoloCandidates, isCompressedFormat: isCompressed);
             }
             else if (Mode == DetectionEngineMode.DeepLearningYolo && _session != null)
             {
                 // Run YOLO deep learning inference across SAHI tiles with normalized contrast
-                using var yoloBitmap = ImagePreprocessor.AutoBalanceBrightness(rawBitmap, out _);
-                var slices = ImageTiler.ComputeSlices(imgW, imgH, config);
-                tileCount = slices.Count;
-
-                for (int i = 0; i < slices.Count; i++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var slice = slices[i];
-
-                    var tileTensor = ImagePreprocessor.ExtractTileTensor(yoloBitmap, slice, config.TileWidth, config.TileHeight);
-                    var detectedOnTile = RunTileInference(tileTensor, slice, config.MinConfidence);
-                    candidates.AddRange(detectedOnTile);
-
-                    progress?.Report((float)(i + 1) / slices.Count);
-                }
-
-                candidates = NmsFilter.ApplyNms(candidates, config.NmsIouThreshold);
-                candidates = VerifyAndCalibrateYoloDetections(rawBitmap, candidates, isCompressed);
+                (candidates, tileCount) = RunModel(rawBitmap, config, isCompressed, progress, cancellationToken);
             }
             else
             {
                 // Built-in high-precision astronomical photometric detection (DAOStarFinder / SNR standard)
                 // Operates directly on raw linear astronomical data with internal background estimation
-                candidates = PhotometricStarFinder.DetectStars(rawBitmap, config, progress, cancellationToken, isCompressedFormat: isCompressed);
+                var measured = PhotometricStarFinder.Detect(rawBitmap, config, progress, cancellationToken, isCompressedFormat: isCompressed);
+                candidates = measured.Stars;
+                noisePeaks = measured.NoiseIsReliable ? measured.NoisePeakSnrs : null;
                 tileCount = 1;
             }
 
             stopwatch.Stop();
 
-            float recommendedConfidence = AutoConfidenceCalculator.ComputeOptimalThreshold(candidates, isCompressed);
+            float recommendedConfidence = AutoConfidenceCalculator.ComputeOptimalThreshold(candidates, isCompressed, noisePeaks);
 
             return new DetectionResult(
                 allObjects: candidates,
@@ -201,8 +183,34 @@ public class OnnxInferenceEngine : IInferenceEngine
                 elapsedTime: stopwatch.Elapsed,
                 executionProvider: ExecutionProviderName,
                 recommendedConfidence: recommendedConfidence
-            );
+            )
+            {
+                NoisePeakSnrs = noisePeaks
+            };
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs the model over the whole picture. Tiles are cut out and read back on all cores, so that the graphics card
+    /// does not wait for them.
+    /// </summary>
+    private (List<AstrophotographyObject> Found, int Tiles) RunModel(
+        SKBitmap bitmap, TilingConfig config, bool isCompressed, IProgress<float>? progress, CancellationToken cancellationToken)
+    {
+        using var balanced = ImagePreprocessor.AutoBalanceBrightness(bitmap, out _);
+        var slices = ImageTiler.ComputeSlices(bitmap.Width, bitmap.Height, config);
+        var perTile = new List<AstrophotographyObject>[slices.Count];
+        int done = 0;
+        var options = new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 8) };
+        Parallel.For(0, slices.Count, options, i =>
+        {
+            var tensor = ImagePreprocessor.ExtractTileTensor(balanced, slices[i], config.TileWidth, config.TileHeight);
+            perTile[i] = RunTileInference(tensor, slices[i], config.MinConfidence);
+            progress?.Report((float)Interlocked.Increment(ref done) / slices.Count);
+        });
+
+        var found = NmsFilter.ApplyNms(perTile.SelectMany(t => t), config.NmsIouThreshold);
+        return (VerifyAndCalibrateYoloDetections(bitmap, found, isCompressed), slices.Count);
     }
 
     private List<AstrophotographyObject> RunTileInference(float[] tensorData, TileSlice slice, float minConfidenceThreshold)
@@ -210,73 +218,46 @@ public class OnnxInferenceEngine : IInferenceEngine
         var resultsList = new List<AstrophotographyObject>();
         if (_session == null) return resultsList;
 
-        var dimensions = new[] { 1, 3, 640, 640 };
-        var inputTensor = new DenseTensor<float>(tensorData, dimensions);
-        var inputs = new List<NamedOnnxValue>
-        {
-            NamedOnnxValue.CreateFromTensor(_inputName, inputTensor)
-        };
-
+        var inputs = new[] { NamedOnnxValue.CreateFromTensor(_inputName, new DenseTensor<float>(tensorData, new[] { 1, 3, 640, 640 })) };
+        float[] values;
+        int[] shape;
         lock (_sessionLock)
         {
             using var outputSession = _session.Run(inputs);
-            var firstOutput = outputSession.FirstOrDefault();
-            if (firstOutput == null) return resultsList;
+            if (outputSession.FirstOrDefault()?.AsTensor<float>() is not { } output) return resultsList;
+            shape = output.Dimensions.ToArray();
+            values = output.ToArray();
+        }
 
-            var outTensor = firstOutput.AsTensor<float>();
-            var shape = outTensor.Dimensions;
-
-            if (shape.Length == 3 && shape[1] < shape[2])
+        if (shape.Length != 3 || shape[1] >= shape[2]) return resultsList;
+        int numClasses = shape[1] - 4;
+        int numAnchors = shape[2];
+        for (int a = 0; a < numAnchors; a++)
+        {
+            float maxScore = 0f;
+            int bestClassId = 0;
+            for (int c = 0; c < numClasses; c++)
             {
-                int numChannels = shape[1];
-                int numAnchors = shape[2];
-                int numClasses = numChannels - 4;
-
-                for (int a = 0; a < numAnchors; a++)
+                float score = values[((4 + c) * numAnchors) + a];
+                if (score > maxScore)
                 {
-                    float cx = outTensor[0, 0, a];
-                    float cy = outTensor[0, 1, a];
-                    float w = outTensor[0, 2, a];
-                    float h = outTensor[0, 3, a];
-
-                    float maxScore = 0f;
-                    int bestClassId = 0;
-
-                    for (int c = 0; c < numClasses; c++)
-                    {
-                        float score = outTensor[0, 4 + c, a];
-                        if (score > maxScore)
-                        {
-                            maxScore = score;
-                            bestClassId = c;
-                        }
-                    }
-
-                    if (maxScore >= minConfidenceThreshold && w > 1f && h > 1f)
-                    {
-                        float localX = cx - (w / 2f);
-                        float localY = cy - (h / 2f);
-
-                        // A box belongs to the tile holding its centre; at the image's left/top edge it may start outside.
-                        if (cx < 0 || cy < 0 || cx > slice.Width || cy > slice.Height)
-                            continue;
-
-                        float globalX = localX + slice.X;
-                        float globalY = localY + slice.Y;
-
-                        string className = bestClassId < _classNames.Count ? _classNames[bestClassId] : "star";
-
-                        resultsList.Add(new AstrophotographyObject(
-                            Id: 0,
-                            Box: new BoundingBox(globalX, globalY, w, h),
-                            Confidence: Math.Clamp(maxScore, 0f, 1f),
-                            ClassName: className,
-                            TileOffsetX: slice.X,
-                            TileOffsetY: slice.Y
-                        ));
-                    }
+                    maxScore = score;
+                    bestClassId = c;
                 }
             }
+
+            if (maxScore < minConfidenceThreshold) continue;
+            float cx = values[a], cy = values[numAnchors + a], w = values[(2 * numAnchors) + a], h = values[(3 * numAnchors) + a];
+
+            // A box belongs to the tile holding its centre; at the image's left/top edge it may start outside.
+            if (w <= 1f || h <= 1f || cx < 0 || cy < 0 || cx > slice.Width || cy > slice.Height) continue;
+            resultsList.Add(new AstrophotographyObject(
+                Id: 0,
+                Box: new BoundingBox(cx - (w / 2f) + slice.X, cy - (h / 2f) + slice.Y, w, h),
+                Confidence: Math.Clamp(maxScore, 0f, 1f),
+                ClassName: bestClassId < _classNames.Count ? _classNames[bestClassId] : "star",
+                TileOffsetX: slice.X,
+                TileOffsetY: slice.Y));
         }
 
         return resultsList;

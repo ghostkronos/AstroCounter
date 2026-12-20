@@ -11,15 +11,14 @@ using Xunit;
 public class DenseCatalogLockTests
 {
     [Fact]
-    public void DenseCatalog_LoadsCatalogWithOverTwoMillionStars()
+    public void DenseCatalog_LoadsTheRealStars()
     {
-        Assert.True(GaiaTychoCatalog.TotalStars >= 2000000, 
-            $"Expected dense catalog to have at least 2,000,000 stars, but got {GaiaTychoCatalog.TotalStars}");
+        Assert.InRange(GaiaTychoCatalog.BrightStars, 500_000, 700_000);
 
         // Query deep sky region (Orion / M42 area)
         var stars = GaiaTychoCatalog.QueryRegion(83.82, -5.39, 2.0, maxMag: 14.0, maxResults: 500);
         Assert.NotEmpty(stars);
-        Assert.True(stars.Count >= 100, $"Expected at least 100 stars in Orion patch, found {stars.Count}");
+        Assert.True(stars.Count >= 50, $"Expected at least 50 stars in Orion patch, found {stars.Count}");
     }
 
     [Fact]
@@ -87,28 +86,18 @@ public class DenseCatalogLockTests
     }
 
     [Fact]
-    public async Task CatalogLockRefiner_AppliesTPSOnSampleImage()
+    public async Task CatalogLockRefiner_DoesNotLockOntoAnInventedSky()
     {
         string baseDir = AppContext.BaseDirectory;
         string imgPath = Path.GetFullPath(Path.Combine(baseDir, "../../../../../assets/sample_images/deep_sky_stack.png"));
         if (!File.Exists(imgPath)) return;
 
+        // The stars of the sample are drawn at random, so any match with the real sky would be chance. It used to
+        // "match" because the catalogue was padded with random stars as well.
         using var bmp = SKBitmap.Decode(imgPath);
-        // Start from the rough file-name estimate; the synthetic sample has no real star pattern to solve.
         var estimate = await new CataloguePlateSolver().SolveAsync(imgPath, bmp.Width, bmp.Height);
-        var refined = CatalogLockRefiner.Refine(imgPath, estimate.Wcs!, out var report);
+        var refined = CatalogLockRefiner.Refine(imgPath, estimate.Wcs!, out _);
 
-        Assert.NotNull(report);
-        Assert.True(report!.MatchedStars >= 8, $"Matched stars should be >= 8, was {report.MatchedStars}");
-
-        // Verify TPS Spline Warp is generated for lens distortion correction
-        Assert.NotNull(refined.SplineWarp);
-        Assert.True(refined.SplineWarp.PointCount >= 4, $"TPS spline point count should be >= 4, was {refined.SplineWarp.PointCount}");
-        Assert.True(refined.SplineWarp.RmsResidualPixels > 0.0, "TPS RMS displacement should be > 0");
-
-        // Verify that the spline warp accurately maps points (sub-pixel precision)
-        var (wx, wy) = refined.SplineWarp.Warp(bmp.Width / 2.0, bmp.Height / 2.0);
-        Assert.InRange(Math.Abs(wx - bmp.Width / 2.0), 0.0, 100.0);
-        Assert.InRange(Math.Abs(wy - bmp.Height / 2.0), 0.0, 100.0);
+        Assert.Null(refined.SplineWarp);
     }
 }

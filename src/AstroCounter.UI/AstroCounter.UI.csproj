@@ -11,6 +11,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- Most of the time goes into long loops over pixels: compile those properly the first time. -->
+    <TieredCompilationQuickJitForLoops>false</TieredCompilationQuickJitForLoops>
     <ApplicationIcon>..\..\assets\app_icon.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -18,6 +20,14 @@
     <Resource Include="..\..\assets\logo.png" Link="Assets\logo.png" />
     <Resource Include="..\..\assets\app_icon.ico" Link="Assets\app_icon.ico" />
     <Resource Include="..\..\assets\logo.svg" Link="Assets\logo.svg" />
+  </ItemGroup>
+
+  <!-- 250 MB, not in git: made with tools/download_gaia.py and tools/build_deep_catalog.py. Only the finished program
+       carries a copy; during development it is read from the source folder. -->
+  <ItemGroup Condition="Exists('..\AstroCounter.Core\catalogs\gaia_deep.bin')">
+    <None Include="..\AstroCounter.Core\catalogs\gaia_deep.bin" Link="catalogs\gaia_deep.bin">
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>

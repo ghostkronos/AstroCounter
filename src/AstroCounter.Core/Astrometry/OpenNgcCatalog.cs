@@ -140,7 +140,10 @@ public static class OpenNgcCatalog
             int maxResults)
         {
             double rRad = radiusDeg * (Math.PI / 180.0);
-            float cosRadius = (float)Math.Cos(rRad);
+            // Squared chord length. The usual dot-product test compares values next to 1, where floats are too coarse
+            // to tell a few arcseconds apart, so small cones missed stars at random.
+            double halfChord = Math.Sin(Math.Min(Math.PI, rRad) / 2.0);
+            float maxChordSq = (float)(4.0 * halfChord * halfChord);
 
             double raRad = centerRaDeg * (Math.PI / 180.0);
             double decRad = centerDecDeg * (Math.PI / 180.0);
@@ -176,8 +179,8 @@ public static class OpenNgcCatalog
                     float oy = (float)(oCosDec * Math.Sin(oRaRad));
                     float oz = (float)Math.Sin(oDecRad);
 
-                    float dot = (ox * cx) + (oy * cy) + (oz * cz);
-                    if (dot >= cosRadius)
+                    float dx = ox - cx, dy = oy - cy, dz = oz - cz;
+                    if ((dx * dx) + (dy * dy) + (dz * dz) <= maxChordSq)
                     {
                         results.Add(obj);
                     }

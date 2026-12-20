@@ -83,7 +83,7 @@ public static class ResultExporter
 
         foreach (var obj in objects)
         {
-            float snr = ConfidenceClassifier.EstimateEquivalentSnrSigma(obj.Confidence);
+            float snr = obj.Snr > 0f ? obj.Snr : ConfidenceClassifier.EstimateEquivalentSnrSigma(obj.Confidence);
             sb.AppendLine(string.Format(
                 CultureInfo.InvariantCulture,
                 "{0},{1},{2:F4},{3},{4:F2},{5:F2},{6:F2},{7:F2},{8:F2},{9:F2},{10:F2},{11},{12},{13}",
@@ -200,7 +200,7 @@ public static class ResultExporter
                 className = o.ClassName,
                 confidence = Math.Round(o.Confidence, 4),
                 tier = o.Tier.ToString(),
-                snrSigma = Math.Round(ConfidenceClassifier.EstimateEquivalentSnrSigma(o.Confidence), 2),
+                snrSigma = Math.Round(o.Snr > 0f ? o.Snr : ConfidenceClassifier.EstimateEquivalentSnrSigma(o.Confidence), 2),
                 pixelX = Math.Round(frameX, 2),
                 pixelY = Math.Round(frameY, 2),
                 raDegrees = ra.HasValue ? Math.Round(ra.Value, 6) : (double?)null,

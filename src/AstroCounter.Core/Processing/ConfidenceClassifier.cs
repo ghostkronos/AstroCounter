@@ -61,26 +61,25 @@ public static class ConfidenceClassifier
     }
 
     /// <summary>
-    /// Approximates astronomical Signal-to-Noise Ratio (SNR) in sigmas from confidence score.
-    /// Based on the paper calibration: 0.80 -> 10 sigma, 0.50 -> 5 sigma, 0.25 -> 3 sigma.
+    /// The one scale behind every confidence shown: a measured signal-to-noise ratio of 3 gives 0.25, 5 gives
+    /// 0.50 and 10 gives 0.80, so the tier names (3-5, 5-10, above 10 sigma) state what was measured.
     /// </summary>
+    public static float ConfidenceFromSnr(float snr)
+    {
+        if (!(snr > 0f)) return 0f;
+        if (snr < 3f) return snr / 3f * 0.25f;
+        if (snr < 5f) return 0.25f + ((snr - 3f) / 2f * 0.25f);
+        if (snr < 10f) return 0.50f + ((snr - 5f) / 5f * 0.30f);
+        return 1f - (2f / snr); // keeps rising, so brighter stars still rank higher
+    }
+
+    /// <summary>Inverse of <see cref="ConfidenceFromSnr"/>.</summary>
     public static float EstimateEquivalentSnrSigma(float confidence)
     {
         if (confidence <= 0f) return 0f;
-        // Piecewise linear interpolation matching the paper calibration
-        if (confidence >= 0.80f)
-        {
-            return 10.0f + (confidence - 0.80f) * 25.0f; // 0.80 -> 10 sigma, 1.0 -> 15 sigma
-        }
-        if (confidence >= 0.50f)
-        {
-            return 5.0f + ((confidence - 0.50f) / 0.30f) * 5.0f; // 0.50 -> 5 sigma, 0.80 -> 10 sigma
-        }
-        if (confidence >= 0.25f)
-        {
-            return 3.0f + ((confidence - 0.25f) / 0.25f) * 2.0f; // 0.25 -> 3 sigma, 0.50 -> 5 sigma
-        }
-        return (confidence / 0.25f) * 3.0f; // 0.0 -> 0 sigma, 0.25 -> 3 sigma
+        if (confidence < 0.25f) return confidence / 0.25f * 3f;
+        if (confidence < 0.50f) return 3f + ((confidence - 0.25f) / 0.25f * 2f);
+        if (confidence < 0.80f) return 5f + ((confidence - 0.50f) / 0.30f * 5f);
+        return 2f / Math.Max(0.002f, 1f - confidence);
     }
 }
-

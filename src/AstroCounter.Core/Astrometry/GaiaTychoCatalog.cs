@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 
 /// <summary>
@@ -23,7 +24,8 @@ public readonly record struct GaiaTychoStar(
 }
 
 /// <summary>
-/// High-density Gaia DR3 / Tycho reference star catalog (2,500,000 stars down to magnitude 14.0).
+/// Gaia DR3 and Hipparcos reference stars: 587,083 real stars, complete to about magnitude 10.5, always at hand;
+/// and, when gaia_deep.bin is installed, all fainter stars of Gaia DR3 down to its limit (<see cref="DeepStarCatalog"/>).
 /// Optimized for narrow-field telephoto/telescope plate solving, high-precision astrometric distortion correction,
 /// and full-sky star identification.
 /// Features 180 1-degree declination spatial strip indexing with memory-efficient binary packing.
@@ -32,8 +34,25 @@ public static class GaiaTychoCatalog
 {
     private static readonly Lazy<DenseCatalogIndex> _catalog = new(InitializeCatalog, isThreadSafe: true);
 
-    /// <summary>Total number of stars in the dense Gaia/Tycho catalog.</summary>
-    public static int TotalStars => _catalog.Value.TotalStars;
+    /// <summary>
+    /// Down to here the catalogue holds practically every star. A fainter star that is missing from it is normal.
+    /// </summary>
+    public static double CompletenessMagnitude => _deep.Value?.FaintestMagnitude ?? BrightCompletenessMagnitude;
+
+    /// <summary>The same for the bright part alone.</summary>
+    public const double BrightCompletenessMagnitude = 10.5;
+
+    /// <summary>The two files overlap below this magnitude; no star is in both.</summary>
+    private const double DeepStart = 10.0;
+
+    private static readonly Lazy<DeepStarCatalog?> _deep = new(
+        () => Locations("gaia_deep.bin").Select(DeepStarCatalog.TryOpen).FirstOrDefault(c => c != null), isThreadSafe: true);
+
+    /// <summary>Number of stars in the catalogue.</summary>
+    public static int TotalStars => BrightStars + (_deep.Value?.Count ?? 0);
+
+    /// <summary>Number of stars in the part that is always loaded.</summary>
+    public static int BrightStars => _catalog.Value.TotalStars;
 
     /// <summary>
     /// Queries reference stars within a circular sky patch centered at (centerRaDeg, centerDecDeg).
@@ -44,9 +63,20 @@ public static class GaiaTychoCatalog
         double centerDecDeg,
         double radiusDeg,
         double maxMag = 14.0,
-        int maxResults = 500)
+        int maxResults = 500,
+        bool brightOnly = false)
     {
-        return _catalog.Value.QueryRegion(centerRaDeg, centerDecDeg, radiusDeg, maxMag, maxResults);
+        var stars = _catalog.Value.QueryRegion(centerRaDeg, centerDecDeg, radiusDeg, maxMag, maxResults);
+        if (brightOnly || maxMag <= DeepStart || _deep.Value is not { } deep) return stars;
+
+        // Enough bright ones already: no fainter star would make it into the answer.
+        if (stars.Count >= maxResults && stars[^1].Mag <= DeepStart) return stars;
+        int bright = stars.Count;
+        deep.Query(centerRaDeg, centerDecDeg, radiusDeg, maxMag, maxResults, stars);
+        if (stars.Count == bright) return stars;
+        stars.Sort(static (a, b) => a.Mag.CompareTo(b.Mag));
+        if (stars.Count > maxResults) stars.RemoveRange(maxResults, stars.Count - maxResults);
+        return stars;
     }
 
     private sealed class DenseCatalogIndex
@@ -74,7 +104,10 @@ public static class GaiaTychoCatalog
             int maxResults)
         {
             double rRad = radiusDeg * (Math.PI / 180.0);
-            float cosRadius = (float)Math.Cos(rRad);
+            // Squared chord length. The usual dot-product test compares values next to 1, where floats are too coarse
+            // to tell a few arcseconds apart, so small cones missed stars at random.
+            double halfChord = Math.Sin(Math.Min(Math.PI, rRad) / 2.0);
+            float maxChordSq = (float)(4.0 * halfChord * halfChord);
 
             double raRad = centerRaDeg * (Math.PI / 180.0);
             double decRad = centerDecDeg * (Math.PI / 180.0);
@@ -95,8 +128,8 @@ public static class GaiaTychoCatalog
                 ref readonly var star = ref _stars[candidateIndices[i]];
                 if (star.Mag > maxMagF) continue;
 
-                float dot = (star.X * cx) + (star.Y * cy) + (star.Z * cz);
-                if (dot >= cosRadius)
+                float ox = star.X - cx, oy = star.Y - cy, oz = star.Z - cz;
+                if ((ox * ox) + (oy * oy) + (oz * oz) <= maxChordSq)
                 {
                     results.Add(star);
                 }
@@ -112,22 +145,25 @@ public static class GaiaTychoCatalog
         }
     }
 
+    /// <summary>Next to the program, or in the source folder while developing.</summary>
+    private static string[] Locations(string name)
+    {
+        string folder = AppDomain.CurrentDomain.BaseDirectory;
+        return
+        [
+            Path.Combine(folder, "catalogs", name),
+            Path.Combine(folder, name),
+            Path.GetFullPath(Path.Combine(folder, "..", "..", "..", "..", "src", "AstroCounter.Core", "catalogs", name)),
+            Path.GetFullPath(Path.Combine(folder, "..", "..", "..", "..", "AstroCounter.Core", "catalogs", name)),
+            Path.GetFullPath(Path.Combine(folder, "..", "..", "..", "catalogs", name)),
+        ];
+    }
+
     private static DenseCatalogIndex InitializeCatalog()
     {
-        // Check potential locations for gaia_tycho_dense.bin:
-        // 1. Output directory catalogs/
-        // 2. Base directory
-        // 3. Source repository catalogs/
-        string[] candidatePaths = [
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "catalogs", "gaia_tycho_dense.bin"),
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gaia_tycho_dense.bin"),
-            Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "src", "AstroCounter.Core", "catalogs", "gaia_tycho_dense.bin")),
-            Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "catalogs", "gaia_tycho_dense.bin"))
-        ];
-
         Span<byte> magic = stackalloc byte[4];
 
-        foreach (var path in candidatePaths)
+        foreach (var path in Locations("gaia_tycho_dense.bin"))
         {
             if (File.Exists(path))
             {

@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.660" />
+    <PackageReference Include="ComputeSharp" Version="3.2.0" />
     <PackageReference Include="Magick.NET-Q16-x64" Version="15.1.2" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
     <PackageReference Include="SkiaSharp" Version="4.153.1" />
@@ -28,6 +29,10 @@
       <WithCulture>false</WithCulture>
       <LogicalName>constellations_88.catalog.gz</LogicalName>
     </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AstroCounter.Tests" />
   </ItemGroup>
 
   <ItemGroup>

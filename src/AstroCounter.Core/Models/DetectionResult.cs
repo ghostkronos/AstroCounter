@@ -16,6 +16,12 @@ public class DetectionResult
     public string ExecutionProvider { get; }
     public float RecommendedConfidence { get; }
 
+    /// <summary>
+    /// Strength of the peaks noise alone produced in this picture, for estimating how much of a count is false.
+    /// Null when it could not be measured.
+    /// </summary>
+    public IReadOnlyList<float>? NoisePeakSnrs { get; init; }
+
     public DetectionResult(
         IEnumerable<AstrophotographyObject> allObjects,
         int imageWidth,

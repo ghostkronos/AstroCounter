@@ -704,6 +704,12 @@
                             </StackPanel>
                         </ToggleButton>
 
+                        <Button Content="{Binding L_StackButton}"
+                                Click="StackButton_Click"
+                                ToolTip="{Binding L_StackToolTip}"
+                                Style="{StaticResource ModernButtonStyle}"
+                                Padding="11,5.5" Margin="0,0,7,0"/>
+
                         <Button Content="{Binding L_SelectImage}"
                                 Command="{Binding SelectImageCommand}"
                                 ToolTip="{Binding L_SelectImageToolTip}"
@@ -919,6 +925,12 @@
                                 <TextBlock Text="{Binding L_TotalObjects}" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,7,0"/>
                                 <TextBlock Text="{Binding TotalCount}" FontSize="13.5" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center"/>
                             </StackPanel>
+                        </Border>
+
+                        <!-- How far the count can be trusted -->
+                        <Border Style="{StaticResource MetricCardStyle}" ToolTip="{Binding L_CountReliabilityToolTip}"
+                                Visibility="{Binding HasCountReliability, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding CountReliabilityText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center"/>
                         </Border>
 
                         <!-- Tier 1: Bright (>10σ) -->
