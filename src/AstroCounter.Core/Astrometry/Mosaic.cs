@@ -24,6 +24,14 @@ public enum EdgeOverlap
     All = Left | Top | Right | Bottom
 }
 
+/// <summary>How far the search for a photo's place in the sky has come.</summary>
+public enum PlaceSearch
+{
+    NotStarted,
+    Running,
+    Finished
+}
+
 public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
 {
     private double _opacity = 1.0;
@@ -285,10 +293,37 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
     }
 
     public bool IsSolved => Wcs != null && (!string.IsNullOrWhiteSpace(TargetName) || Math.Abs(Wcs.CenterCoordinates.RaDegrees - 180.0) > 1e-3 || Math.Abs(Wcs.CenterCoordinates.DecDegrees - 30.0) > 1e-3);
-    public string StatusText => IsSolved
-        ? (!string.IsNullOrWhiteSpace(TargetName) ? $"✅ {TargetName}" : (CataloguePlateSolver.UseTurkishLanguage ? "✅ Çözümlendi" : "✅ Solved"))
-        : (CataloguePlateSolver.UseTurkishLanguage ? "⚠️ Hizalanamadı / Hizalanıyor" : "⚠️ Unsolved / Aligning");
-    public string CenterCoordinatesText => Wcs != null ? $"{Wcs.CenterCoordinates.FormatRa()}  {Wcs.CenterCoordinates.FormatDec()}" : "-";
+    private PlaceSearch _placeSearch;
+    public PlaceSearch PlaceSearch
+    {
+        get => _placeSearch;
+        set
+        {
+            _placeSearch = value;
+            OnPropertyChanged(nameof(PlaceSearch));
+            OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(StatusBrush));
+            OnPropertyChanged(nameof(CenterCoordinatesText));
+        }
+    }
+
+    public string StatusText
+    {
+        get
+        {
+            bool tr = CataloguePlateSolver.UseTurkishLanguage;
+            if (IsSolved) return !string.IsNullOrWhiteSpace(TargetName) ? $"✅ {TargetName}" : (tr ? "✅ Yeri bulundu" : "✅ Place found");
+            if (_placeSearch == PlaceSearch.Running) return tr ? "Yeri aranıyor…" : "Finding its place…";
+            if (_placeSearch == PlaceSearch.NotStarted) return tr ? "Yeri aranmadı" : "Place not searched yet";
+            if (EstimatedTarget != null) return tr ? $"Tahmin: {EstimatedTarget}" : $"Guess: {EstimatedTarget}";
+            return tr ? "Yeri bulunamadı" : "Place not found";
+        }
+    }
+
+    public string StatusBrush => IsSolved ? "#34D399" : _placeSearch == PlaceSearch.Finished ? "#FBBF24" : "#94A3B8";
+
+    /// <summary>"-" while the place is unknown: an unsolved photo only carries a placeholder position.</summary>
+    public string CenterCoordinatesText => IsSolved ? $"{Wcs!.CenterCoordinates.FormatRa()}  {Wcs.CenterCoordinates.FormatDec()}" : "-";
     public string ResolutionText => $"{Width} × {Height} px";
     public string L_OpacityLabel => CataloguePlateSolver.UseTurkishLanguage ? "Opaklık:" : "Opacity:";
 
@@ -497,6 +532,16 @@ public class MosaicProject
         if (!_panels.Contains(panel))
         {
             _panels.Add(panel);
+        }
+    }
+
+    /// <summary>Adds a panel at a layer position; positions past the end put it on top.</summary>
+    public void InsertPanel(int index, MosaicPanel panel)
+    {
+        ArgumentNullException.ThrowIfNull(panel);
+        if (!_panels.Contains(panel))
+        {
+            _panels.Insert(Math.Clamp(index, 0, _panels.Count), panel);
         }
     }
 

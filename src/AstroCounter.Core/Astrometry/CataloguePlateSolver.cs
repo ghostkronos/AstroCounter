@@ -340,7 +340,7 @@ public class CataloguePlateSolver : IPlateSolver
             {
                 if (tokens.Contains("andromeda"))
                     matchedTarget = KnownCatalogues.FirstOrDefault(t => t.Id == "M31");
-                else if (tokens.Contains("orion") || tokens.Contains("deepsky") || filename.Contains("deep_sky"))
+                else if (tokens.Contains("orion"))
                     matchedTarget = KnownCatalogues.FirstOrDefault(t => t.Id == "M42");
                 else if (tokens.Contains("pleiades") || tokens.Contains("pleiad") || tokens.Contains("ulker"))
                     matchedTarget = KnownCatalogues.FirstOrDefault(t => t.Id == "M45");

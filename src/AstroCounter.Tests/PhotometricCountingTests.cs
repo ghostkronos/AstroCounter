@@ -59,7 +59,7 @@ public class PhotometricCountingTests
 
         var solver = new CataloguePlateSolver();
         using var bmp = SKBitmap.Decode(deepSkyPath);
-        var solveRes = await solver.SolveAsync(deepSkyPath, bmp.Width, bmp.Height);
+        var solveRes = await solver.SolveAsync("m42.png", bmp.Width, bmp.Height);
         Assert.True(solveRes.IsSuccess);
 
         var anomalies = TransientAnomalyDetector.DetectAnomalies(

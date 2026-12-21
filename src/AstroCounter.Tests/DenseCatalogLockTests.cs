@@ -95,7 +95,7 @@ public class DenseCatalogLockTests
         // The stars of the sample are drawn at random, so any match with the real sky would be chance. It used to
         // "match" because the catalogue was padded with random stars as well.
         using var bmp = SKBitmap.Decode(imgPath);
-        var estimate = await new CataloguePlateSolver().SolveAsync(imgPath, bmp.Width, bmp.Height);
+        var estimate = await new CataloguePlateSolver().SolveAsync("m42.png", bmp.Width, bmp.Height);
         var refined = CatalogLockRefiner.Refine(imgPath, estimate.Wcs!, out _);
 
         Assert.Null(refined.SplineWarp);
