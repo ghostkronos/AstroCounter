@@ -180,8 +180,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         : "• Find in Sky: Plate-solves your star pattern against 117k Hipparcos + dense Gaia/Tycho catalogs to overlay constellations and deep-sky targets.\n• Export (🚀): Export star catalogs as CSV/JSON or render high-resolution 2D mosaics and 360° panoramas.";
     public string L_HelpSec6Title => IsTurkish ? "⌨️ 6. Pratik Kısayollar" : "⌨️ 6. Handy Shortcuts";
     public string L_HelpSec6Body => IsTurkish
-        ? "• Ctrl + O : Fotoğraf Seç   |   Ctrl + E : Dışa Aktar\n• F1 : Öğren   |   Ctrl + 1-4 : Sayfalar   |   F11 : Tam Ekran   |   Esc : Paneli / Çizimi Kapat"
-        : "• Ctrl + O : Open Photo   |   Ctrl + E : Export\n• F1 : Learn   |   Ctrl + 1-4 : Pages   |   F11 : Fullscreen   |   Esc : Cancel / Close Panel";
+        ? "• Ctrl + O : Fotoğraf Ekle   |   Ctrl + E : Dışa Aktar\n• F1 : Öğren   |   Ctrl + 1-4 : Sayfalar   |   F11 : Tam Ekran   |   Esc : Paneli / Çizimi Kapat"
+        : "• Ctrl + O : Add Photos   |   Ctrl + E : Export\n• F1 : Learn   |   Ctrl + 1-4 : Pages   |   F11 : Fullscreen   |   Esc : Cancel / Close Panel";
 
     public string L_AutoConfidenceToolTip => IsTurkish
         ? "Görselin fiziksel gürültü tabanı (knee-point) ve yapay zekâ analizine göre dinamik güven eşiğini kilitler"
@@ -253,20 +253,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         : "Manage imported photos, drag cards to reorder layers, or align a multi-panel sky mosaic";
     public string L_AddPhotosButton => IsTurkish ? "＋ Foto Ekle" : "＋ Add Photos";
     public string L_AddPhotosToolTip => IsTurkish
-        ? "Tek veya birden çok astrofotoğraf ekleyin"
-        : "Import single or multiple astrophotographs";
+        ? "Bilgisayarınızdan bir veya daha çok fotoğraf ekleyin (Ctrl+O)"
+        : "Add one or more photos from your computer (Ctrl+O)";
     public string L_AlignAllButton => IsTurkish ? "🔭 Tümünü Hizala" : "🔭 Align All";
     public string L_AlignAllToolTip => IsTurkish
         ? "Tüm fotoğrafları yıldız desenlerinden gökyüzüne yerleştirip tek mozaik atlasında birleştirir"
         : "Plate-solves and aligns all loaded photos into one unified sky mosaic";
-    public string L_ClearAllButton => IsTurkish ? "🗑 Temizle" : "🗑 Clear";
+    public string L_ClearAllButton => IsTurkish ? "Haritayı boşalt" : "Empty map";
     public string L_ClearAllToolTip => IsTurkish
-        ? "Yüklü tüm fotoğrafları ve mozaik katmanlarını kaldırır"
-        : "Clear all loaded photos and reset the current mosaic session";
-    public string L_SelectImage => IsTurkish ? "Fotoğraf Aç" : "Open Photo";
-    public string L_SelectImageToolTip => IsTurkish
-        ? "Bilgisayarınızdan bir veya daha fazla astrofotoğraf seçin (Ctrl+O)"
-        : "Browse and open one or more astrophotographs from your computer (Ctrl+O)";
+        ? "Bütün fotoğrafları haritadan çıkarır. Fotoğraflarım'da kalırlar."
+        : "Takes all photos off the map. They stay in My photos.";
     public string L_ExportButtonToolTip => IsTurkish
         ? "Yıldız sayım verilerini (CSV/JSON) veya yüksek çözünürlüklü 2D/360° gök haritasını kaydedin (Ctrl+E)"
         : "Export star catalog tables (CSV/JSON) or high-res 2D & 360° sky maps (Ctrl+E)";
@@ -346,7 +342,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         : "Rotates automatically to sky north after plate-solving, or adjust manually from 0° to 360°";
     public string L_MosaicDrawerButton => IsTurkish ? "Mozaik Paneli" : "Mosaic Manager";
     public string L_MosaicDrawerTitle => IsTurkish ? "Mozaik Kareleri Yönetimi" : "Mosaic Tiles Manager";
-    public string L_RemovePanel => IsTurkish ? "Kaldır" : "Remove";
+    public string L_RemovePanel => IsTurkish ? "Haritadan çıkar (Fotoğraflarım'da kalır)" : "Take off the map (stays in My photos)";
     public string L_TileOpacity => IsTurkish ? "Opaklık" : "Opacity";
     public string L_EmptyMosaic => IsTurkish ? "Henüz mozaik atlasına eklenmiş kare yok." : "No mosaic tiles added yet.";
 
@@ -442,8 +438,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _statusMessage = IsTurkish
-            ? "Analiz etmek için bir veya birden fazla astrofotoğraf sürükleyip bırakın ya da 'Fotoğraf Aç'a tıklayın."
-            : "Drag and drop one or more astrophotographs to explore, or click 'Open Photo'.";
+            ? "Analiz etmek için bir veya birden fazla astrofotoğraf sürükleyip bırakın ya da 'Fotoğraf ekle'ye tıklayın."
+            : "Drag and drop one or more astrophotographs to explore, or click 'Add photos'.";
         UpdateHarmonizeStatusText();
         _stellariumStatusText = IsTurkish ? "Canlı Senk: Bağlan" : "Live Sync: Connect";
 
@@ -458,7 +454,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         };
         _stellariumPollTimer.Tick += StellariumPollTimer_Tick;
 
-        SelectImageCommand = new RelayCommand(ExecuteSelectImage);
         AnalyzeCommand = new RelayCommand(async () => await ExecuteAnalyzeAsync(), () => !IsLoading && !string.IsNullOrEmpty(SelectedImagePath));
         ExportCsvCommand = new RelayCommand(ExecuteExportCsv, () => _lastDetectionResult != null && TotalCount > 0);
         ExportImageCommand = new RelayCommand(ExecuteExportImage, () => _lastDetectionResult != null && !string.IsNullOrEmpty(SelectedImagePath));
@@ -532,7 +527,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         PerformExportCommand = new RelayCommand(async () => await ExecutePerformExportAsync(), () => (HasLoadedImage || MosaicProject.Count > 0 || _lastDetectionResult != null) && !IsExporting);
         CancelExportCommand = new RelayCommand(() => _exportCts?.Cancel(), () => IsExporting);
         CloseMosaicDrawerCommand = new RelayCommand(() => IsMosaicDrawerOpen = false);
-        RemoveMosaicPanelCommand = new RelayCommand(p => ExecuteRemoveMosaicPanel(p as MosaicPanel), _ => !IsExporting);
+        RemoveMosaicPanelCommand = new RelayCommand(p => ExecuteTakeAway(p as MosaicPanel, fromLibrary: true), _ => !IsExporting);
+        TakeOffMapCommand = new RelayCommand(p => ExecuteTakeAway(p as MosaicPanel, fromLibrary: false), _ => !IsExporting);
         MoveMosaicPanelUpCommand = new RelayCommand(p => ExecuteMoveMosaicPanelUp(p as MosaicPanel));
         MoveMosaicPanelDownCommand = new RelayCommand(p => ExecuteMoveMosaicPanelDown(p as MosaicPanel));
         BringMosaicPanelToFrontCommand = new RelayCommand(p => ExecuteBringMosaicPanelToFront(p as MosaicPanel));
@@ -583,8 +579,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (string.IsNullOrEmpty(SelectedImagePath))
         {
             StatusMessage = IsTurkish
-                ? "Analiz etmek için bir veya birden fazla astrofotoğraf sürükleyip bırakın ya da 'Fotoğraf Aç'a tıklayın."
-                : "Drag and drop one or more astrophotographs to explore, or click 'Open Photo'.";
+                ? "Analiz etmek için bir veya birden fazla astrofotoğraf sürükleyip bırakın ya da 'Fotoğraf ekle'ye tıklayın."
+                : "Drag and drop one or more astrophotographs to explore, or click 'Add photos'.";
         }
 
         // Re-populate ComboBox targets so their CommonName updates immediately
@@ -1342,7 +1338,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public ICommand ApplyAutoConfidenceCommand { get; }
-    public ICommand SelectImageCommand { get; }
     public ICommand AnalyzeCommand { get; }
     public ICommand ExportCsvCommand { get; }
     public ICommand ExportImageCommand { get; }
@@ -1745,6 +1740,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand ToggleMosaicDrawerCommand { get; }
     public ICommand CloseMosaicDrawerCommand { get; }
     public ICommand RemoveMosaicPanelCommand { get; }
+    public ICommand TakeOffMapCommand { get; }
     public ICommand MoveMosaicPanelUpCommand { get; }
     public ICommand MoveMosaicPanelDownCommand { get; }
     public ICommand BringMosaicPanelToFrontCommand { get; }
@@ -1754,22 +1750,35 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand ToggleFeatheredBlendingCommand { get; }
 
 
-    private void ExecuteRemoveMosaicPanel(MosaicPanel? panel)
+    /// <summary>Takes a photo off the map, and with <paramref name="fromLibrary"/> also out of the photo list.</summary>
+    private void ExecuteTakeAway(MosaicPanel? panel, bool fromLibrary)
     {
         if (panel == null || BlockedByExport()) return;
-        panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
+        string message = fromLibrary ? RemovedMessage(panel) : IsTurkish
+            ? $"'{panel.Name}' haritadan çıkarıldı. Fotoğraflarım'da duruyor."
+            : $"'{panel.Name}' taken off the map. It is still in My photos.";
+        var photo = Library.Find(panel);
+        if (photo != null && !Library.IsOnMap(photo))
+        {
+            // The map does not change, so nothing has to be drawn or counted again.
+            if (fromLibrary) Library.Remove(photo);
+            StatusMessage = message;
+            return;
+        }
+
         // A running display refresh may still be copying the proxy: drop the reference and let the GC collect it.
         panel.DisplayBaseSkiaBitmap = null;
         DetectionOverlay.InvalidatePanelCache(panel.FilePath);
-        if (Library.Find(panel) is { } photo) Library.Remove(photo);
-        else MosaicProject.RemovePanel(panel);
+        if (photo == null) MosaicProject.RemovePanel(panel);
+        else if (fromLibrary) Library.Remove(photo);
+        else Library.TakeOffMap(photo);
         ResetScanMask();
         RefreshMosaicProperties();
 
         if (MosaicProject.Count == 0)
         {
             ResetWorkspace();
-            StatusMessage = RemovedMessage(panel);
+            StatusMessage = message;
             return;
         }
 
@@ -1786,9 +1795,17 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(CanvasWidth));
         OnPropertyChanged(nameof(CanvasHeight));
         OnPropertyChanged(nameof(IsRawFlatSingleImageActive));
-        _ = ExecuteAnalyzeAsync();
+        _ = AnalyzeAndSayAsync(message);
+    }
 
-        StatusMessage = RemovedMessage(panel);
+    private string? _changeMessage;
+
+    /// <summary>Counts again after a change, and leaves the change in the status line, not the count.</summary>
+    private async Task AnalyzeAndSayAsync(string message)
+    {
+        _changeMessage = StatusMessage = message;
+        await ExecuteAnalyzeAsync();
+        if (ReferenceEquals(_changeMessage, message) && !_isBatchImporting) StatusMessage = message;
     }
 
     private string RemovedMessage(MosaicPanel panel) => IsTurkish
@@ -1799,6 +1816,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (sender is MosaicPanel p)
         {
+            // Photos that are only in the list change nothing on the map.
+            if (MosaicProject.IndexOf(p) < 0) return;
+
             // Only the photo card shows these, and it is bound to them directly.
             if (e.PropertyName is nameof(MosaicPanel.PlaceSearch) or nameof(MosaicPanel.StatusText)
                 or nameof(MosaicPanel.StatusBrush) or nameof(MosaicPanel.CenterCoordinatesText)) return;
@@ -2254,6 +2274,15 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             DetectionOverlay.CachePanelBitmap(photo.FilePath, photo.Panel.CachedBitmap as BitmapSource);
         }
 
+        string message = restored.Count == 1
+            ? (IsTurkish ? $"'{restored[0].Name}' geri getirildi." : $"'{restored[0].Name}' is back.")
+            : (IsTurkish ? $"{restored.Count} fotoğraf geri getirildi." : $"{restored.Count} photos are back.");
+        if (!restored.Any(Library.IsOnMap))
+        {
+            StatusMessage = message;
+            return;
+        }
+
         ResetScanMask();
         if (string.IsNullOrEmpty(SelectedImagePath) && MosaicProject.Count > 0)
         {
@@ -2264,17 +2293,21 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         CurrentWcs = ResolveCanvasWcs();
         SolvedCoordinatesText = SolvedCenterText();
         RefreshMosaicProperties();
-        _ = ExecuteAnalyzeAsync();
-        StatusMessage = restored.Count == 1
-            ? (IsTurkish ? $"'{restored[0].Name}' geri getirildi." : $"'{restored[0].Name}' is back.")
-            : (IsTurkish ? $"{restored.Count} fotoğraf geri getirildi." : $"{restored.Count} photos are back.");
+        _ = AnalyzeAndSayAsync(message);
     }
 
-    /// <summary>Opens a stacking result and remembers the frames it was made from.</summary>
+    /// <summary>Adds a stacking result to the list and remembers its frames. The map is the user's own choice.</summary>
     public async Task OpenStackResultAsync(string path, IReadOnlyList<string> sourceFrames)
     {
-        await LoadImagesAsync([path], append: true);
-        Library.Find(path)?.SetSourceFrames(sourceFrames);
+        await LoadImagesAsync([path], toMap: false);
+        if (Library.Find(path) is not { } photo) return;
+        photo.SetSourceFrames(sourceFrames);
+        if (!Library.IsOnMap(photo))
+        {
+            StatusMessage = IsTurkish
+                ? $"'{photo.Name}' Fotoğraflarım'a eklendi. Gökyüzündeki yerini bulmak için 'Haritaya ekle'ye basın."
+                : $"'{photo.Name}' is in My photos. Press 'Add to map' to find its place in the sky.";
+        }
     }
 
     /// <summary>Ends every running place search; after a cancel the photos count as not searched yet.</summary>
@@ -2373,25 +2406,24 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         return true;
     }
 
+    /// <summary>Empties the map. The photos stay in the library.</summary>
     private void ExecuteClearMosaic()
     {
         if (BlockedByExport()) return;
-        foreach (var photo in Library.Photos)
-        {
-            photo.Panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
-            photo.Panel.DisplayBaseSkiaBitmap = null;
-        }
-        Library.Clear();
+        _importCts?.Cancel();
+        foreach (var photo in Library.Photos.Where(Library.IsOnMap)) photo.Panel.DisplayBaseSkiaBitmap = null;
+        Library.TakeOffMap(Library.Photos.ToArray());
+        MosaicProject.Clear();
         ResetWorkspace();
         StatusMessage = IsTurkish
-            ? "Tüm fotoğraflar kaldırıldı. Dosyalarınız yerinde duruyor."
-            : "All photos removed. Your files are untouched.";
+            ? "Harita boşaltıldı. Fotoğraflarınız Fotoğraflarım'da duruyor."
+            : "The map is empty. Your photos are still in My photos.";
+        _ = RunInTurnAsync(ReadOffMapPhotosAsync);
     }
 
     /// <summary>Returns the viewer to its empty state. The map must hold no photos any more.</summary>
     private void ResetWorkspace()
     {
-        _importCts?.Cancel();
         _displayRefreshCts?.Cancel();
         _analysisCts?.Cancel();
         if (!_isBatchImporting)
@@ -3476,7 +3508,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private bool _isBatchImporting;
 
-    private sealed record DecodedPhoto(string Path, int Width, int Height, BitmapSource? WpfPreview, SKBitmap? KeptSkBmp, SKBitmap? ProxySkBmp, IReadOnlyList<AstrophotographyObject>? Stars, string? Error);
+    private sealed record DecodedPhoto(string Path, int Width, int Height, BitmapSource? WpfPreview, SKBitmap? KeptSkBmp, SKBitmap? ProxySkBmp, IReadOnlyList<AstrophotographyObject>? Stars, string? Error, byte[]? Thumbnail = null);
 
     /// <summary>Reads photos from disk in the background. Only the first keeps its full-size bitmap.</summary>
     private static Task<DecodedPhoto[]> DecodePhotosAsync(IReadOnlyList<string> paths)
@@ -3501,6 +3533,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
                     var proxySk = CreateDownscaledSkiaProxy(sk, 1600);
                     var wpfPreview = ConvertToWpfBitmap(proxySk);
+                    var thumbnail = Thumbnail.Make(proxySk);
                     var stars = PhotometricStarFinder.DetectStarsFast(
                         sk,
                         new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f));
@@ -3509,14 +3542,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     // when needed, so no bitmap ever has two owners.
                     if (idx == 0)
                     {
-                        items[idx] = new(p, sk.Width, sk.Height, wpfPreview, sk, proxySk, stars, null);
+                        items[idx] = new(p, sk.Width, sk.Height, wpfPreview, sk, proxySk, stars, null, thumbnail);
                     }
                     else
                     {
                         int w = sk.Width;
                         int h = sk.Height;
                         sk.Dispose();
-                        items[idx] = new(p, w, h, wpfPreview, null, proxySk, stars, null);
+                        items[idx] = new(p, w, h, wpfPreview, null, proxySk, stars, null, thumbnail);
                     }
                 }
                 catch (Exception ex)
@@ -3557,27 +3590,41 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(ImageDimensionText));
     }
 
-    public async Task LoadImagesAsync(IReadOnlyList<string> filePaths, bool append = false)
+    /// <summary>
+    /// Adds photos to the library. With <paramref name="toMap"/> they are also shown on the map, counted, and
+    /// their place in the sky is looked for. Waits its turn when earlier photos are still being read.
+    /// </summary>
+    public Task LoadImagesAsync(IReadOnlyList<string> filePaths, bool toMap = true)
     {
-        if (filePaths == null || filePaths.Count == 0) return;
-        if (_isBatchImporting)
+        var files = filePaths.Where(File.Exists).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (files.Count == 0 || BlockedByExport()) return Task.CompletedTask;
+        Page = toMap ? AppPage.Sky : AppPage.Photos;
+        return RunInTurnAsync(() => ImportAsync(files, toMap), files.Count);
+    }
+
+    private async Task ImportAsync(List<string> files, bool toMap)
+    {
+        var known = files.Select(Library.Find).OfType<PhotoItem>().Where(p => !p.IsMissing).ToList();
+        var valid = files.Where(f => Library.Find(f) is not { IsMissing: false }).ToList();
+        if (valid.Count > 0)
         {
-            StatusMessage = IsTurkish
-                ? "Önceki fotoğraflar hâlâ yükleniyor; bittikten sonra tekrar deneyin."
-                : "Earlier photos are still loading; try again when they are done.";
-            return;
+            if (toMap) await ImportToMapAsync(valid);
+            else await ImportToLibraryAsync(valid);
         }
 
-        if (BlockedByExport()) return;
+        var waiting = toMap ? known.Where(p => !Library.IsOnMap(p)).ToList() : [];
+        if (waiting.Count > 0)
+        {
+            await PlaceOnMapCoreAsync(waiting);
+        }
+        else if (valid.Count == 0)
+        {
+            StatusMessage = IsTurkish ? "Bu fotoğraflar zaten listenizde." : "These photos are already in your list.";
+        }
+    }
 
-        var valid = filePaths
-            .Where(f => !string.IsNullOrWhiteSpace(f) && File.Exists(f))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        if (valid.Count == 0) return;
-
-        // From the photo list one keeps adding; from elsewhere the new photo is what one wants to see.
-        if (Page != AppPage.Photos) Page = AppPage.Sky;
+    private async Task ImportToMapAsync(List<string> valid)
+    {
         _isBatchImporting = true;
         IsLoading = true;
         ProgressValue = 2.0;
@@ -3593,18 +3640,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             _analysisCts?.Cancel();
 
-            if (!append)
+            if (MosaicProject.Count == 0)
             {
-                foreach (var old in Library.Photos)
-                {
-                    old.Panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
-                    old.Panel.DisplayBaseSkiaBitmap = null;
-                }
-                // The library outlives the app, so replacing it must be reversible.
-                Library.Clear();
-                DetectionOverlay.ClearPanelCache();
-                ResetScanMask();
-                SelectedMosaicPanel = null;
+                // The controls still show the settings of the photo that was here before.
                 _displayBrightness = 0.0;
                 _displayExposure = 1.0;
                 _displayContrast = 1.0;
@@ -3614,34 +3652,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 OnPropertyChanged(nameof(DisplayBrightnessText));
                 OnPropertyChanged(nameof(DisplayExposureText));
                 OnPropertyChanged(nameof(DisplayContrastText));
-                _lastDetectionResult = null;
-                VisibleObjects = Array.Empty<AstrophotographyObject>();
-                TotalCount = 0;
-                Tier1Count = 0;
-                Tier2Count = 0;
-                Tier3Count = 0;
-                SpeculativeCount = 0;
-                AnomalyCount = 0;
-            }
-            else
-            {
-                // Skip files already present in the mosaic when appending
-                var existingPaths = MosaicProject.Panels
-                    .Where(p => !string.IsNullOrEmpty(p.FilePath))
-                    .Select(p => Path.GetFullPath(p.FilePath!))
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                valid = valid
-                    .Where(f => !existingPaths.Contains(Path.GetFullPath(f)))
-                    .ToList();
-
-                if (valid.Count == 0)
-                {
-                    StatusMessage = IsTurkish
-                        ? "Seçilen fotoğraflar zaten projede mevcut."
-                        : "Selected photos are already loaded in the project.";
-                    return;
-                }
             }
 
             int existingCount = MosaicProject.Count;
@@ -3707,7 +3717,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
                 panel.PropertyChanged += OnMosaicPanelPropertyChanged;
                 panel.PlaceSearch = PlaceSearch.Running;
-                Library.Add(panel);
+                Library.Add(panel).Thumbnail = item.Thumbnail;
                 newlyAdded.Add(panel);
             }
 
@@ -3741,45 +3751,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 if (string.IsNullOrEmpty(panel.FilePath)) return;
 
-                var solvedNeighbors = MosaicProject.Panels
-                    .Where(other => other != panel && other.IsSolved && other.Wcs != null)
-                    .ToList();
-                PlateSolvingResult? bestCatRes = null;
-
-                foreach (var neighbor in solvedNeighbors)
-                {
-                    var catRes = await _plateSolver.SolveAsync(
-                        panel.FilePath,
-                        panel.Width,
-                        panel.Height,
-                        detectedStars: null,
-                        cancellationToken: importToken,
-                        hintCoordinates: neighbor.Wcs!.CenterCoordinates);
-
-                    if (catRes.IsSuccess && catRes.Wcs != null)
-                    {
-                        bestCatRes = catRes;
-                        break;
-                    }
-                }
-
-                if (bestCatRes == null || !bestCatRes.IsSuccess)
-                {
-                    bestCatRes = await _plateSolver.SolveAsync(
-                        panel.FilePath,
-                        panel.Width,
-                        panel.Height,
-                        detectedStars: null,
-                        cancellationToken: importToken,
-                        hintCoordinates: null);
-                }
-
-                panel.EstimatedTarget = bestCatRes?.EstimatedTarget;
-                if (bestCatRes != null && bestCatRes.IsSuccess && bestCatRes.Wcs != null)
-                {
-                    panel.Wcs = bestCatRes.Wcs;
-                    panel.TargetName = bestCatRes.TargetName;
-                }
+                await FindPlaceAsync(panel, importToken);
 
                 int done = Interlocked.Increment(ref solvedCount);
                 ProgressValue = 5.0 + ((double)done / newlyAdded.Count) * 35.0;
@@ -3845,61 +3817,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     if (solvedNow) continue;
 
                     // 2B. Try relative star-pattern registration against ALL solved neighbors (pick highest inlier match)
-                    IReadOnlyList<AstrophotographyObject>? detectedStars = panel.DetectedStars;
-                    if (detectedStars == null || detectedStars.Count < 4)
+                    if (await AlignToNeighborsAsync(panel, solvedNeighbors))
                     {
-                        SkiaSharp.SKBitmap? bmp = (panel.CachedSkiaBitmap as SkiaSharp.SKBitmap) ?? (panel.CachedBitmap as SkiaSharp.SKBitmap);
-                        bool shouldDisposeBmp = false;
-                        if (bmp == null && !string.IsNullOrEmpty(panel.FilePath) && File.Exists(panel.FilePath))
-                        {
-                            bmp = ImagePreprocessor.LoadImage(panel.FilePath);
-                            shouldDisposeBmp = true;
-                        }
-
-                        if (bmp != null)
-                        {
-                            StatusMessage = IsTurkish
-                                ? $"⭐ [Aşama 2/3 - Yıldız Çıkarımı] '{panel.Name}' ({panel.Width}x{panel.Height} px) üzerindeki binlerce yıldız taranıyor..."
-                                : $"⭐ [Stage 2/3 - Star Extraction] Extracting thousands of stars in '{panel.Name}' ({panel.Width}x{panel.Height} px)...";
-                            await Task.Yield();
-                            detectedStars = await Task.Run(() => PhotometricStarFinder.DetectStarsFast(
-                                bmp,
-                                new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f)));
-                            panel.DetectedStars = detectedStars;
-                            if (shouldDisposeBmp)
-                            {
-                                bmp.Dispose();
-                            }
-                        }
-                    }
-
-                    if (detectedStars != null && detectedStars.Count >= 4)
-                    {
-                        MosaicStarAligner.AlignmentResult? bestAlign = null;
-                        MosaicPanel? bestNeighbor = null;
-
-                        foreach (var neighbor in solvedNeighbors)
-                        {
-                            var alignRes = MosaicStarAligner.TryAlign(panel, detectedStars, neighbor, neighbor.DetectedStars);
-                            if (alignRes.IsSuccess && alignRes.SolvedWcs != null)
-                            {
-                                if (bestAlign == null ||
-                                    alignRes.MatchedStars > bestAlign.MatchedStars ||
-                                    (alignRes.MatchedStars == bestAlign.MatchedStars && alignRes.RmsResidualPixels < bestAlign.RmsResidualPixels))
-                                {
-                                    bestAlign = alignRes;
-                                    bestNeighbor = neighbor;
-                                }
-                            }
-                        }
-
-                        if (bestAlign != null && bestAlign.SolvedWcs != null && bestNeighbor != null)
-                        {
-                            panel.Wcs = bestAlign.SolvedWcs;
-                            panel.TargetName = $"{bestNeighbor.TargetName} ({bestAlign.MatchedStars} yıldız kenetli)";
-                            progressMade = true;
-                            solvedNeighbors.Add(panel);
-                        }
+                        progressMade = true;
+                        solvedNeighbors.Add(panel);
                     }
                 }
                 catch { }
@@ -3907,6 +3828,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         EndPlaceSearch();
+        if (MosaicProject.Count == 0) return;
         RefreshMosaicProperties();
 
         CurrentWcs = ResolveCanvasWcs();
@@ -3956,28 +3878,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             : $" ℹ️ Estimate (from the file name, unconfirmed): {names}";
     }
 
-    private void ExecuteSelectImage()
-    {
-        var dialog = new OpenFileDialog
-        {
-            Title = IsTurkish ? "Astrofotoğraf Seç" : "Select Astrophotograph",
-            Multiselect = true,
-            Filter = IsTurkish
-                ? "Desteklenen Görseller (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|Tüm Dosyalar (*.*)|*.*"
-                : "Supported Images (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|All Files (*.*)|*.*"
-        };
-
-        if (dialog.ShowDialog() == true && dialog.FileNames.Length > 0)
-        {
-            _ = LoadImagesAsync(dialog.FileNames, append: false);
-        }
-    }
-
     private void ExecuteAddPhotos()
     {
         var dialog = new OpenFileDialog
         {
-            Title = IsTurkish ? "Fotoğrafları Projeye / Mozaik Atlasına Ekle" : "Add Photos to Project / Mosaic Atlas",
+            Title = IsTurkish ? "Fotoğraf ekle" : "Add photos",
             Multiselect = true,
             Filter = IsTurkish
                 ? "Desteklenen Görseller (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|Tüm Dosyalar (*.*)|*.*"
@@ -3986,7 +3891,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (dialog.ShowDialog() == true && dialog.FileNames.Length > 0)
         {
-            _ = LoadImagesAsync(dialog.FileNames, append: true);
+            _ = OfferPhotosAsync(dialog.FileNames, askWhatToDo: false);
         }
     }
 
@@ -4009,6 +3914,92 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Looks for the photo in the star catalogue, first near the photos that are already placed.</summary>
+    private async Task<bool> FindPlaceAsync(MosaicPanel panel, CancellationToken token)
+    {
+        var hints = MosaicProject.Panels
+            .Where(other => other != panel && other.IsSolved && other.Wcs != null)
+            .Select(other => (CelestialCoordinates?)other.Wcs!.CenterCoordinates)
+            .Append(null)
+            .ToList();
+
+        PlateSolvingResult? result = null;
+        foreach (var hint in hints)
+        {
+            result = await _plateSolver.SolveAsync(
+                panel.FilePath!, panel.Width, panel.Height, detectedStars: null, cancellationToken: token, hintCoordinates: hint);
+            if (result.IsSuccess && result.Wcs != null) break;
+        }
+
+        panel.EstimatedTarget = result?.EstimatedTarget;
+        if (result is not { IsSuccess: true, Wcs: not null }) return false;
+        panel.Wcs = result.Wcs;
+        panel.TargetName = result.TargetName;
+        return true;
+    }
+
+    /// <summary>Places a photo by the stars it shares with photos whose place is known.</summary>
+    private async Task<bool> AlignToNeighborsAsync(MosaicPanel panel, IReadOnlyList<MosaicPanel> solvedNeighbors)
+    {
+        IReadOnlyList<AstrophotographyObject>? detectedStars = panel.DetectedStars;
+        if (detectedStars == null || detectedStars.Count < 4)
+        {
+            SkiaSharp.SKBitmap? bmp = (panel.CachedSkiaBitmap as SkiaSharp.SKBitmap) ?? (panel.CachedBitmap as SkiaSharp.SKBitmap);
+            bool shouldDisposeBmp = false;
+            if (bmp == null && !string.IsNullOrEmpty(panel.FilePath) && File.Exists(panel.FilePath))
+            {
+                bmp = ImagePreprocessor.LoadImage(panel.FilePath);
+                shouldDisposeBmp = true;
+            }
+
+            if (bmp != null)
+            {
+                StatusMessage = IsTurkish
+                    ? $"⭐ [Aşama 2/3 - Yıldız Çıkarımı] '{panel.Name}' ({panel.Width}x{panel.Height} px) üzerindeki binlerce yıldız taranıyor..."
+                    : $"⭐ [Stage 2/3 - Star Extraction] Extracting thousands of stars in '{panel.Name}' ({panel.Width}x{panel.Height} px)...";
+                await Task.Yield();
+                detectedStars = await Task.Run(() => PhotometricStarFinder.DetectStarsFast(
+                    bmp,
+                    new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f)));
+                panel.DetectedStars = detectedStars;
+                if (shouldDisposeBmp)
+                {
+                    bmp.Dispose();
+                }
+            }
+        }
+
+        if (detectedStars != null && detectedStars.Count >= 4)
+        {
+            MosaicStarAligner.AlignmentResult? bestAlign = null;
+            MosaicPanel? bestNeighbor = null;
+
+            foreach (var neighbor in solvedNeighbors)
+            {
+                var alignRes = MosaicStarAligner.TryAlign(panel, detectedStars, neighbor, neighbor.DetectedStars);
+                if (alignRes.IsSuccess && alignRes.SolvedWcs != null)
+                {
+                    if (bestAlign == null ||
+                        alignRes.MatchedStars > bestAlign.MatchedStars ||
+                        (alignRes.MatchedStars == bestAlign.MatchedStars && alignRes.RmsResidualPixels < bestAlign.RmsResidualPixels))
+                    {
+                        bestAlign = alignRes;
+                        bestNeighbor = neighbor;
+                    }
+                }
+            }
+
+            if (bestAlign != null && bestAlign.SolvedWcs != null && bestNeighbor != null)
+            {
+                panel.Wcs = bestAlign.SolvedWcs;
+                panel.TargetName = $"{bestNeighbor.TargetName} ({bestAlign.MatchedStars} yıldız kenetli)";
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <param name="only">Restricts the search to these photos; null searches all.</param>
     private async Task SolveAllPanelsCoreAsync(IReadOnlyCollection<MosaicPanel>? only = null)
     {
@@ -4024,43 +4015,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
             try
             {
-                var solvedNeighbors = MosaicProject.Panels.Where(other => other != p && other.IsSolved && other.Wcs != null).ToList();
-                PlateSolvingResult? bestCatRes = null;
-
-                foreach (var neighbor in solvedNeighbors)
-                {
-                    var catRes = await _plateSolver.SolveAsync(
-                        p.FilePath,
-                        p.Width,
-                        p.Height,
-                        detectedStars: null,
-                        cancellationToken: default,
-                        hintCoordinates: neighbor.Wcs!.CenterCoordinates);
-
-                    if (catRes.IsSuccess && catRes.Wcs != null)
-                    {
-                        bestCatRes = catRes;
-                        break;
-                    }
-                }
-
-                if (bestCatRes == null || !bestCatRes.IsSuccess)
-                {
-                    bestCatRes = await _plateSolver.SolveAsync(
-                        p.FilePath,
-                        p.Width,
-                        p.Height,
-                        detectedStars: null,
-                        cancellationToken: default,
-                        hintCoordinates: null);
-                }
-
-                p.EstimatedTarget = bestCatRes?.EstimatedTarget;
-                if (bestCatRes != null && bestCatRes.IsSuccess && bestCatRes.Wcs != null)
-                {
-                    p.Wcs = bestCatRes.Wcs;
-                    p.TargetName = bestCatRes.TargetName;
-                }
+                await FindPlaceAsync(p, default);
             }
             catch { }
         }
@@ -4086,61 +4041,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 await Task.Yield();
                 try
                 {
-                    IReadOnlyList<AstrophotographyObject>? detectedStars = p.DetectedStars;
-                    if (detectedStars == null || detectedStars.Count < 4)
+                    if (await AlignToNeighborsAsync(p, solvedNeighbors))
                     {
-                        SkiaSharp.SKBitmap? bmp = (p.CachedSkiaBitmap as SkiaSharp.SKBitmap) ?? (p.CachedBitmap as SkiaSharp.SKBitmap);
-                        bool shouldDisposeBmp = false;
-                        if (bmp == null && !string.IsNullOrEmpty(p.FilePath) && File.Exists(p.FilePath))
-                        {
-                            bmp = ImagePreprocessor.LoadImage(p.FilePath);
-                            shouldDisposeBmp = true;
-                        }
-
-                        if (bmp != null)
-                        {
-                            StatusMessage = IsTurkish
-                                ? $"⭐ [Aşama 2/3 - Yıldız Çıkarımı] '{p.Name}' ({p.Width}x{p.Height} px) üzerindeki binlerce yıldız taranıyor..."
-                                : $"⭐ [Stage 2/3 - Star Extraction] Extracting thousands of stars in '{p.Name}' ({p.Width}x{p.Height} px)...";
-                            await Task.Yield();
-                            detectedStars = await Task.Run(() => PhotometricStarFinder.DetectStarsFast(
-                                bmp,
-                                new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f)));
-                            p.DetectedStars = detectedStars;
-                            if (shouldDisposeBmp)
-                            {
-                                bmp.Dispose();
-                            }
-                        }
-                    }
-
-                    if (detectedStars != null && detectedStars.Count >= 4)
-                    {
-                        MosaicStarAligner.AlignmentResult? bestAlign = null;
-                        MosaicPanel? bestNeighbor = null;
-
-                        foreach (var neighbor in solvedNeighbors)
-                        {
-                            var alignRes = MosaicStarAligner.TryAlign(p, detectedStars, neighbor, neighbor.DetectedStars);
-                            if (alignRes.IsSuccess && alignRes.SolvedWcs != null)
-                            {
-                                if (bestAlign == null ||
-                                    alignRes.MatchedStars > bestAlign.MatchedStars ||
-                                    (alignRes.MatchedStars == bestAlign.MatchedStars && alignRes.RmsResidualPixels < bestAlign.RmsResidualPixels))
-                                {
-                                    bestAlign = alignRes;
-                                    bestNeighbor = neighbor;
-                                }
-                            }
-                        }
-
-                        if (bestAlign != null && bestAlign.SolvedWcs != null && bestNeighbor != null)
-                        {
-                            p.Wcs = bestAlign.SolvedWcs;
-                            p.TargetName = $"{bestNeighbor.TargetName} ({bestAlign.MatchedStars} yıldız kenetli)";
-                            progressMade = true;
-                            solvedNeighbors.Add(p);
-                        }
+                        progressMade = true;
+                        solvedNeighbors.Add(p);
                     }
                 }
                 catch { }

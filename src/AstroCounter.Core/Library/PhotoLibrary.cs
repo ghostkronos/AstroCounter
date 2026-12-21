@@ -31,12 +31,14 @@ public sealed class PhotoLibrary(MosaicProject map)
     /// Adds a photo and shows it. A file that is already in the library is replaced in place, so there is never a
     /// second copy of it.
     /// </summary>
-    public PhotoItem Add(MosaicPanel panel)
+    /// <param name="panel">The photo.</param>
+    /// <param name="onMap">False puts it into the library only. A photo that is replaced on the map stays there.</param>
+    public PhotoItem Add(MosaicPanel panel, bool onMap = true)
     {
         ArgumentNullException.ThrowIfNull(panel);
         if (Find(panel) is { } known)
         {
-            Map.AddPanel(panel);
+            if (onMap) Map.AddPanel(panel);
             return known;
         }
 
@@ -47,12 +49,12 @@ public sealed class PhotoLibrary(MosaicProject map)
             _photos[_photos.IndexOf(old)] = item;
             int layer = Map.IndexOf(old.Panel);
             Map.RemovePanel(old.Panel);
-            Map.InsertPanel(layer < 0 ? Map.Count : layer, panel);
+            if (layer >= 0 || onMap) Map.InsertPanel(layer < 0 ? Map.Count : layer, panel);
         }
         else
         {
             _photos.Add(item);
-            Map.AddPanel(panel);
+            if (onMap) Map.AddPanel(panel);
         }
 
         Changed?.Invoke();

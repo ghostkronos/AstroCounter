@@ -1,8 +1,8 @@
 # Arayüz yenileme planı
 
 Tarih: 2026-12-20. Dal: `feature/ui-redesign` (`preview/v2` üzerinden, `2d7d58a`).
-Durum: 1. aşama (ortak fotoğraf kaydı), 2. aşama (otomatik kayıt) ve 3. aşama (sol menü ve sayfalar) bitti, 2026-12-22.
-Sıradaki: 4. aşama, Fotoğraflarım ve Başla. Gökyüzüm'deki "Fotoğraf Aç" ve oraya bırakma hâlâ listenin yerine geçiyor (geri alınabilir); 4. aşamada eklemeye dönecek.
+Durum: 1. aşama (ortak fotoğraf kaydı), 2. aşama (otomatik kayıt), 3. aşama (sol menü ve sayfalar) ve 4. aşama (Fotoğraflarım ve Başla: kartlar, bırakma, yükleme sırası) bitti, 2026-12-22.
+Sıradaki: 5. aşama, fotoğraf ekranı. O gelene kadar yeri bulunamayan ve yalnızca listede duran bir fotoğraf büyük açılamıyor; 5. aşamada çözülecek.
 
 ## 1. Yapı
 

@@ -36,6 +36,7 @@ public partial class MainViewModel
             var photos = saved.Photos.Select(p => p.CreatePhoto()).ToList();
             foreach (var photo in photos) photo.Panel.PropertyChanged += OnMosaicPanelPropertyChanged;
             Library.Restore(photos);
+            foreach (var photo in photos) photo.Thumbnail = await Task.Run(() => _store.LoadThumbnail(photo.Id));
         }
 
         if (_store.CanSave)
@@ -50,7 +51,8 @@ public partial class MainViewModel
         if (Library.Photos.Count > 0)
         {
             RefreshMosaicProperties();
-            await ReadLibraryPhotosAsync(Library.Photos.ToList(), changed: []);
+            await RunInTurnAsync(() => ReadLibraryPhotosAsync(Library.Photos.ToList(), changed: []));
+            _ = RunInTurnAsync(ReadOffMapPhotosAsync);
         }
 
         string? notice = state switch
@@ -91,20 +93,26 @@ public partial class MainViewModel
         .Select(p => new LibraryStore.PhotoCount(p.Id, p.Panel.CountedStarsKey!, p.Stamp!, p.Panel.CountedStars!))
         .ToList();
 
+    private List<LibraryStore.PhotoThumbnail> CaptureThumbnails() => Library.Photos
+        .Where(p => p.Thumbnail != null)
+        .Select(p => new LibraryStore.PhotoThumbnail(p.Id, p.Thumbnail!))
+        .ToList();
+
     private void SaveIfChanged()
     {
         if (_store is not { CanSave: true } store || !_saving.IsCompleted) return;
         var library = CaptureLibrary();
         var counts = CaptureCounts();
-        if (library.SameAs(_lastSaved) && counts.TrueForAll(store.HasCount)) return;
-        _saving = SaveAsync(store, library, counts);
+        var thumbnails = CaptureThumbnails();
+        if (library.SameAs(_lastSaved) && counts.TrueForAll(store.HasCount) && thumbnails.TrueForAll(store.HasThumbnail)) return;
+        _saving = SaveAsync(store, library, counts, thumbnails);
     }
 
-    private async Task SaveAsync(LibraryStore store, SavedLibrary library, List<LibraryStore.PhotoCount> counts)
+    private async Task SaveAsync(LibraryStore store, SavedLibrary library, List<LibraryStore.PhotoCount> counts, List<LibraryStore.PhotoThumbnail> thumbnails)
     {
         try
         {
-            await Task.Run(() => store.Save(library, counts));
+            await Task.Run(() => store.Save(library, counts, thumbnails));
             _lastSaved = library;
             _saveFailed = false;
         }
@@ -128,7 +136,9 @@ public partial class MainViewModel
         _store = null;
         var library = CaptureLibrary();
         var counts = CaptureCounts();
-        if (!store.CanSave || (_saving.IsCompleted && library.SameAs(_lastSaved) && counts.TrueForAll(store.HasCount)))
+        var thumbnails = CaptureThumbnails();
+        if (!store.CanSave || (_saving.IsCompleted && library.SameAs(_lastSaved)
+            && counts.TrueForAll(store.HasCount) && thumbnails.TrueForAll(store.HasThumbnail)))
         {
             store.Dispose();
             return;
@@ -137,7 +147,7 @@ public partial class MainViewModel
         try
         {
             // Off the UI thread, behind a save that may still be writing.
-            Task.Run(() => store.Save(library, counts)).Wait(TimeSpan.FromSeconds(20));
+            Task.Run(() => store.Save(library, counts, thumbnails)).Wait(TimeSpan.FromSeconds(20));
         }
         catch (AggregateException ex)
         {
@@ -155,7 +165,6 @@ public partial class MainViewModel
     /// </summary>
     private async Task ReadLibraryPhotosAsync(IReadOnlyList<PhotoItem> photos, HashSet<PhotoItem> changed)
     {
-        if (_isBatchImporting) return;
         _isBatchImporting = true;
         IsLoading = true;
         ProgressValue = 2.0;
@@ -215,6 +224,7 @@ public partial class MainViewModel
                     photo.Panel.CountedStarsKey = count.Key;
                 }
 
+                photo.Thumbnail ??= d.Thumbnail;
                 photo.Panel.CachedBitmap = d.WpfPreview;
                 photo.Panel.DisplayBaseSkiaBitmap = d.ProxySkBmp;
                 photo.Panel.DetectedStars = d.Stars;
@@ -245,6 +255,7 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(IsSingleImageActive));
 
             if (MosaicProject.Count > 0) await ExecuteAnalyzeAsync();
+            else if (!HasMissingPhotos) StatusMessage = LibrarySummary;
             if (HasMissingPhotos) StatusMessage = MissingPhotosText;
         }
         catch (OperationCanceledException)
@@ -270,7 +281,9 @@ public partial class MainViewModel
         SavedPhoto.Capture(old, layer: 0).ApplySettings(panel);
         old.Panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
         panel.PropertyChanged += OnMosaicPanelPropertyChanged;
-        return Library.Add(panel);
+        var photo = Library.Add(panel, onMap: false);
+        photo.Thumbnail = null;
+        return photo;
     }
 
     /// <summary>Lets the light and sensitivity controls show the settings of a photo.</summary>
@@ -347,6 +360,7 @@ public partial class MainViewModel
             found.Add(p);
         }
 
-        await ReadLibraryPhotosAsync(found, changed);
+        await RunInTurnAsync(() => ReadLibraryPhotosAsync(found, changed));
+        await RunInTurnAsync(ReadOffMapPhotosAsync);
     }
 }

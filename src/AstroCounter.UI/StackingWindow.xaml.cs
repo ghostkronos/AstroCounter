@@ -76,7 +76,7 @@ public partial class StackingWindow : Window
         SkipBox.Content = T("Bulanık ya da bulutlu fotoğrafları kendiliğinden atla", "Leave out blurred or cloudy photos");
         GradientBox.Content = T("Kenar kararmasını ve şehir ışığını gider", "Even out dark corners and city light");
         StartButton.Content = T("Birleştir", "Combine");
-        OpenButton.Content = T("Programda aç", "Open in the app");
+        OpenButton.Content = T("Fotoğraflarıma ekle", "Add to my photos");
         ShowButton.Content = T("Klasörde göster", "Show in folder");
         CancelButton.Content = T("Durdur", "Stop");
         TargetButton.Content = T("Kayıt yeri", "Save to");
@@ -160,6 +160,20 @@ public partial class StackingWindow : Window
     {
         _flats = Choose(T("Flat kareler", "Flat frames"));
         Refresh();
+    }
+
+    /// <summary>Adds frames chosen in the main window.</summary>
+    public void AddFrames(IReadOnlyList<string> paths)
+    {
+        if (_running != null)
+        {
+            MessageBox.Show(this, T(
+                "Bir birleştirme sürüyor. Bitince bu kareleri yeniden ekleyin.",
+                "Photos are being combined right now. Add these frames again when that is done."), Title);
+            return;
+        }
+
+        Add(paths);
     }
 
     private void Add(IEnumerable<string> paths)

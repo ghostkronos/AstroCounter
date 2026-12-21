@@ -33,6 +33,7 @@ public sealed partial class LibraryStore : IDisposable
 
     /// <summary>The star count of one photo, to be kept beside the library.</summary>
     public sealed record PhotoCount(string PhotoId, string Key, FileStamp Stamp, IReadOnlyList<AstrophotographyObject> Stars);
+    public sealed record PhotoThumbnail(string PhotoId, byte[] Jpeg);
 
     // A count is only reused by the very build that made it: a changed detector must count again.
     private static readonly string Detector = typeof(LibraryStore).Assembly.ManifestModule.ModuleVersionId.ToString("N");
@@ -48,6 +49,7 @@ public sealed partial class LibraryStore : IDisposable
     private readonly string _folder;
     private readonly FileStream? _lock;
     private readonly ConcurrentDictionary<string, IReadOnlyList<AstrophotographyObject>> _countsOnDisk = new();
+    private readonly ConcurrentDictionary<string, byte[]> _thumbnailsOnDisk = new();
     private readonly Lock _saveGate = new();
     private bool _canSave;
 
@@ -57,6 +59,7 @@ public sealed partial class LibraryStore : IDisposable
         try
         {
             Directory.CreateDirectory(CountsFolder);
+            Directory.CreateDirectory(ThumbnailsFolder);
             _lock = new FileStream(Path.Combine(folder, "library.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite,
                 FileShare.None, 1, FileOptions.DeleteOnClose);
             _canSave = true;
@@ -78,6 +81,8 @@ public sealed partial class LibraryStore : IDisposable
     private string LibraryFile => Path.Combine(_folder, "library.json");
     private string BackupFile => Path.Combine(_folder, "library.bak");
     private string CountsFolder => Path.Combine(_folder, "counts");
+    private string ThumbnailsFolder => Path.Combine(_folder, "thumbnails");
+    private string ThumbnailFile(string photoId) => Path.Combine(ThumbnailsFolder, photoId + ".jpg");
     private string CountFile(string photoId) => Path.Combine(CountsFolder, photoId + ".json.gz");
 
     public (LibraryLoadState State, SavedLibrary? Library) Load()
@@ -135,8 +140,11 @@ public sealed partial class LibraryStore : IDisposable
     public bool HasCount(PhotoCount count) =>
         _countsOnDisk.TryGetValue(count.PhotoId, out var known) && ReferenceEquals(known, count.Stars);
 
-    /// <summary>Saves the library, and the counts that are not on disk yet. Throws when the disk refuses.</summary>
-    public void Save(SavedLibrary library, IReadOnlyList<PhotoCount> counts)
+    public bool HasThumbnail(PhotoThumbnail thumbnail) =>
+        _thumbnailsOnDisk.TryGetValue(thumbnail.PhotoId, out var known) && ReferenceEquals(known, thumbnail.Jpeg);
+
+    /// <summary>Saves the library, and the counts and thumbnails that are not on disk yet. Throws when the disk refuses.</summary>
+    public void Save(SavedLibrary library, IReadOnlyList<PhotoCount> counts, IReadOnlyList<PhotoThumbnail>? thumbnails = null)
     {
         if (!_canSave) return;
         using var _ = _saveGate.EnterScope();
@@ -152,8 +160,17 @@ public sealed partial class LibraryStore : IDisposable
             _countsOnDisk[c.PhotoId] = c.Stars;
         }
 
+        foreach (var t in thumbnails ?? [])
+        {
+            if (HasThumbnail(t)) continue;
+            WriteAndSwap(ThumbnailFile(t.PhotoId), null, stream => stream.Write(t.Jpeg));
+            _thumbnailsOnDisk[t.PhotoId] = t.Jpeg;
+        }
+
         WriteAndSwap(LibraryFile, BackupFile, stream => JsonSerializer.Serialize(stream, library, Json));
-        DeleteCountsExcept(library.Photos.Select(p => p.Id).ToHashSet());
+        var kept = library.Photos.Select(p => p.Id).ToHashSet();
+        DeleteExcept(kept, _countsOnDisk, CountsFolder, ".json.gz");
+        DeleteExcept(kept, _thumbnailsOnDisk, ThumbnailsFolder, ".jpg");
     }
 
     /// <summary>The saved count of a photo, unless the photo file or the detector has changed since.</summary>
@@ -174,12 +191,26 @@ public sealed partial class LibraryStore : IDisposable
         }
     }
 
-    private void DeleteCountsExcept(HashSet<string> photoIds)
+    /// <summary>The saved thumbnail of a photo. Whether the photo file changed since is for the caller to check.</summary>
+    public byte[]? LoadThumbnail(string photoId)
     {
-        foreach (string id in _countsOnDisk.Keys.Where(id => !photoIds.Contains(id)).ToList()) _countsOnDisk.TryRemove(id, out _);
-        foreach (string file in Directory.EnumerateFiles(CountsFolder, "*.json.gz"))
+        try
         {
-            if (photoIds.Contains(Path.GetFileName(file)[..^".json.gz".Length])) continue;
+            if (!File.Exists(ThumbnailFile(photoId))) return null;
+            return _thumbnailsOnDisk[photoId] = File.ReadAllBytes(ThumbnailFile(photoId));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static void DeleteExcept<T>(HashSet<string> photoIds, ConcurrentDictionary<string, T> known, string folder, string extension)
+    {
+        foreach (string id in known.Keys.Where(id => !photoIds.Contains(id)).ToList()) known.TryRemove(id, out _);
+        foreach (string file in Directory.EnumerateFiles(folder, "*" + extension))
+        {
+            if (photoIds.Contains(Path.GetFileName(file)[..^extension.Length])) continue;
             try { File.Delete(file); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }

@@ -127,9 +127,9 @@
                                 Style="{StaticResource ModernButtonStyle}"
                                 Padding="11,5.5" Margin="0,0,7,0"/>
 
-                        <Button Content="{Binding L_SelectImage}"
-                                Command="{Binding SelectImageCommand}"
-                                ToolTip="{Binding L_SelectImageToolTip}"
+                        <Button Content="{Binding L_StartAdd}"
+                                Command="{Binding AddPhotosCommand}"
+                                ToolTip="{Binding L_AddPhotosToolTip}"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Padding="13,5.5" Margin="0,0,7,0"/>
 
@@ -531,7 +531,7 @@
                         <TextBlock Text="{Binding L_PlaceholderFormats}" FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,6,0,22"/>
 
                         <Button Content="{Binding L_PlaceholderBrowse}"
-                                Command="{Binding SelectImageCommand}"
+                                Command="{Binding AddPhotosCommand}"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 HorizontalAlignment="Center"
                                 FontSize="12.5" FontWeight="Bold"
@@ -1014,7 +1014,7 @@
                                                                 Style="{StaticResource ModernButtonStyle}"
                                                                 Padding="5,1" FontSize="9" Margin="0,0,4,0" ToolTip="{Binding DataContext.L_MoveDown, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                         <Button Content="✕"
-                                                                Command="{Binding DataContext.RemoveMosaicPanelCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.TakeOffMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}"
                                                                 Style="{StaticResource ModernButtonStyle}"
                                                                 Padding="5,1" FontSize="10"
@@ -1259,6 +1259,49 @@
                                  Minimum="0" Maximum="100"
                                  VerticalAlignment="Center"/>
                 </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ==================== WHAT TO DO WITH NEW PHOTOS ==================== -->
+        <Grid x:Name="OfferOverlay" Panel.ZIndex="900" Background="#C804070E" KeyboardNavigation.TabNavigation="Cycle"
+              Visibility="{Binding IsAskingAboutPhotos, Converter={StaticResource BoolToVis}}" IsVisibleChanged="OfferOverlay_IsVisibleChanged">
+            <Border Width="470" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#0A1220" BorderBrush="#26395A" BorderThickness="1" CornerRadius="14" Padding="26,24,26,20">
+                <StackPanel>
+                    <TextBlock Text="{Binding OfferTitle}" FontSize="19" FontWeight="SemiBold" Foreground="#F8FAFC" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding OfferNote}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="19" Margin="0,8,0,0"
+                               Visibility="{Binding HasOfferNote, Converter={StaticResource BoolToVis}}"/>
+                    <Border Height="18"/>
+                    <Button Command="{Binding OfferCombineCommand}" Style="{StaticResource CardButtonStyle}" Padding="16,13" Margin="0,0,0,10" AutomationProperties.Name="{Binding L_OfferCombine}"
+                            Visibility="{Binding CanCombineOffered, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <TextBlock Text="&#xE81E;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="#38BDF8" Margin="0,2,14,0"/>
+                            <StackPanel>
+                                <TextBlock Text="{Binding L_OfferCombine}" FontSize="14.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding L_OfferCombineDesc}" FontSize="12.5" Foreground="#A9B7CB" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+                    <Button Command="{Binding OfferMapCommand}" Style="{StaticResource CardButtonStyle}" Padding="16,13" Margin="0,0,0,10" AutomationProperties.Name="{Binding L_OfferMap}">
+                        <DockPanel>
+                            <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="#38BDF8" Margin="0,2,14,0"/>
+                            <StackPanel>
+                                <TextBlock Text="{Binding L_OfferMap}" FontSize="14.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding L_OfferMapDesc}" FontSize="12.5" Foreground="#A9B7CB" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+                    <Button Command="{Binding OfferListCommand}" Style="{StaticResource CardButtonStyle}" Padding="16,13" Margin="0,0,0,10" AutomationProperties.Name="{Binding L_OfferList}">
+                        <DockPanel>
+                            <TextBlock Text="&#xE8B9;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="#38BDF8" Margin="0,2,14,0"/>
+                            <StackPanel>
+                                <TextBlock Text="{Binding L_OfferList}" FontSize="14.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding L_OfferListDesc}" FontSize="12.5" Foreground="#A9B7CB" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+                    <Button Content="{Binding L_Cancel}" Command="{Binding OfferCancelCommand}" IsCancel="True" Style="{StaticResource ModernButtonStyle}"
+                            HorizontalAlignment="Right" FontSize="12.5" Padding="16,7" Margin="0,6,0,0"/>
+                </StackPanel>
             </Border>
         </Grid>
 

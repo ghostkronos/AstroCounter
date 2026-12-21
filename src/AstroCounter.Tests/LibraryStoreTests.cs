@@ -207,6 +207,25 @@ public sealed class LibraryStoreTests : IDisposable
     }
 
     [Fact]
+    public void Thumbnails_AreKeptWithTheirPhoto_AndDeletedWithIt()
+    {
+        var library = new PhotoLibrary(new MosaicProject());
+        var a = library.Add(Panel("a"));
+        var b = library.Add(Panel("b"), onMap: false);
+        using var store = new LibraryStore(_folder);
+        LibraryStore.PhotoThumbnail[] pictures = [new(a.Id, [1, 2, 3]), new(b.Id, [4, 5])];
+        store.Save(SavedLibrary.Capture(library, new SavedSettings()), [], pictures);
+        Assert.True(store.HasThumbnail(pictures[0]));
+        Assert.False(store.HasThumbnail(new(a.Id, [1, 2, 3])));
+        Assert.Equal(new byte[] { 4, 5 }, store.LoadThumbnail(b.Id));
+
+        library.Remove(b);
+        store.Save(SavedLibrary.Capture(library, new SavedSettings()), []);
+        Assert.Null(store.LoadThumbnail(b.Id));
+        Assert.Equal(new byte[] { 1, 2, 3 }, store.LoadThumbnail(a.Id));
+    }
+
+    [Fact]
     public void SameAs_NoticesEveryKindOfChange()
     {
         var library = new PhotoLibrary(new MosaicProject());

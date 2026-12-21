@@ -47,9 +47,14 @@ public partial class MainWindow : Window
 
     private MainViewModel? Vm => DataContext as MainViewModel;
 
-    private void StackButton_Click(object sender, RoutedEventArgs e) => OpenStackingWindow();
+    private void StackButton_Click(object sender, RoutedEventArgs e) => OpenStackingWindow([]);
 
-    private void OpenStackingWindow()
+    private void OfferOverlay_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (OfferOverlay.IsVisible) OfferOverlay.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private void OpenStackingWindow(IReadOnlyList<string> frames)
     {
         if (Vm is not { } vm) return;
         if (_stackingWindow == null)
@@ -58,6 +63,8 @@ public partial class MainWindow : Window
             _stackingWindow.Closed += (_, _) => _stackingWindow = null;
             _stackingWindow.Show();
         }
+
+        if (frames.Count > 0) _stackingWindow.AddFrames(frames);
 
         _stackingWindow.Activate();
     }
@@ -349,7 +356,8 @@ public partial class MainWindow : Window
                 {
                     if (DataContext is MainViewModel vm)
                     {
-                        _ = vm.LoadImagesAsync(validFiles, append: !vm.IsSkyPage);
+                        // On the photo list and the map the place says what is wanted; elsewhere it is asked.
+                        _ = vm.OfferPhotosAsync(validFiles, askWhatToDo: vm.IsStartPage || vm.IsLearnPage);
                     }
                 }
                 else
@@ -682,6 +690,18 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Vm is { IsAskingAboutPhotos: true })
+        {
+            // The question is answered first; its own buttons still get the keys.
+            if (e.Key == Key.Escape)
+            {
+                Vm.OfferCancelCommand.Execute(null);
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (e.Key == Key.Escape)
         {
             if (Vm != null && Vm.IsExportPanelOpen)
@@ -724,11 +744,9 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.O && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
-            // Only the map replaces what is open; the other pages add to the library.
-            var open = Vm is { IsSkyPage: true } ? Vm.SelectImageCommand : Vm?.AddPhotosCommand;
-            if (open?.CanExecute(null) == true)
+            if (Vm != null && Vm.AddPhotosCommand.CanExecute(null))
             {
-                open.Execute(null);
+                Vm.AddPhotosCommand.Execute(null);
                 e.Handled = true;
             }
         }
