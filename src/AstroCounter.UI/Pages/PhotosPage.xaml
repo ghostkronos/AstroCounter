@@ -6,6 +6,8 @@
     </UserControl.Resources>
     <DockPanel Background="#04070E">
         <DockPanel DockPanel.Dock="Top" Margin="40,34,40,18">
+            <Button DockPanel.Dock="Right" Content="{Binding L_AddAllToMap}" Command="{Binding AddAllToMapCommand}" Style="{StaticResource ModernButtonStyle}"
+                    Visibility="{Binding HasSeveralOffMap, Converter={StaticResource BoolToVis}}" FontSize="13" Padding="16,8" Margin="10,0,0,0" VerticalAlignment="Center"/>
             <Button DockPanel.Dock="Right" Content="{Binding L_StartAdd}" Command="{Binding AddPhotosCommand}" Style="{StaticResource PrimaryButtonStyle}"
                     FontSize="13" Padding="16,8" VerticalAlignment="Center"/>
             <StackPanel>
@@ -21,7 +23,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Width="262" Background="#0C1526" BorderBrush="#1E2E48" BorderThickness="1" CornerRadius="12" Padding="10" Margin="0,0,14,14">
+                        <Border Width="282" Background="#0C1526" BorderBrush="#1E2E48" BorderThickness="1" CornerRadius="12" Padding="10" Margin="0,0,14,14">
                             <StackPanel>
                                 <Border Height="160" Background="#02040A" CornerRadius="6">
                                     <Grid>
@@ -35,14 +37,26 @@
                                            Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}"/>
                                 <TextBlock Text="{Binding Panel.StatusText}" FontSize="12.5" Foreground="{Binding Panel.StatusBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Panel.StatusText}" Margin="4,3,4,0"
                                            Visibility="{Binding IsPresent, Converter={StaticResource BoolToVis}}"/>
-                                <DockPanel Margin="4,12,4,2" LastChildFill="False">
-                                    <Button Content="{Binding DataContext.L_ShowOnSky, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            Command="{Binding DataContext.ShowPhotoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
-                                            Style="{StaticResource ModernButtonStyle}" FontSize="12.5" Padding="12,6"/>
-                                    <Button DockPanel.Dock="Right" Content="{Binding DataContext.L_RemovePhoto, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                <DockPanel Margin="4,12,0,2" LastChildFill="False">
+                                    <Button DockPanel.Dock="Right" Content="&#xE74D;" FontFamily="{StaticResource IconFont}"
                                             ToolTip="{Binding DataContext.L_RemovePhotoToolTip, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            AutomationProperties.Name="{Binding DataContext.L_RemovePhoto, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             Command="{Binding DataContext.RemoveMosaicPanelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Panel}"
-                                            Style="{StaticResource ModernButtonStyle}" FontSize="12.5" Padding="12,6"/>
+                                            Style="{StaticResource ModernButtonStyle}" FontSize="13" Padding="8,6"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="{Binding DataContext.L_ShowOnSky, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                Command="{Binding DataContext.ShowPhotoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                Visibility="{Binding IsOnMap, Converter={StaticResource BoolToVis}}"
+                                                Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="9,6" Margin="0,0,6,0"/>
+                                        <Button Content="{Binding DataContext.L_TakeOffMap, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                Command="{Binding DataContext.TakeOffMapCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Panel}"
+                                                Visibility="{Binding IsOnMap, Converter={StaticResource BoolToVis}}"
+                                                Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="9,6" Margin="0,0,6,0"/>
+                                        <Button Content="{Binding DataContext.L_AddToMap, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                Command="{Binding DataContext.AddToMapCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                Visibility="{Binding CanGoOnMap, Converter={StaticResource BoolToVis}}"
+                                                Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="9,6" Margin="0,0,6,0"/>
+                                    </StackPanel>
                                 </DockPanel>
                             </StackPanel>
                         </Border>

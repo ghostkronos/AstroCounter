@@ -2,9 +2,12 @@ namespace AstroCounter.UI.ViewModels;
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using AstroCounter.Core.Astrometry;
 using AstroCounter.Core.Library;
 
@@ -12,13 +15,31 @@ using AstroCounter.Core.Library;
 /// One photo as the Start and My photos pages show it. Not a record: a refreshed list must hold new items, or
 /// screen readers keep pointing at the cards of the old one.
 /// </summary>
-public sealed class PhotoCard(PhotoItem photo)
+public sealed class PhotoCard(PhotoItem photo, bool isOnMap)
 {
+    private static readonly ConditionalWeakTable<byte[], ImageSource> Thumbnails = new();
+
     public PhotoItem Photo { get; } = photo;
+    public bool IsOnMap { get; } = isOnMap;
+    public bool CanGoOnMap => !IsOnMap && !Photo.IsMissing;
     public MosaicPanel Panel => Photo.Panel;
     public string Name => Photo.Name;
     public string? Path => Photo.FilePath;
-    public ImageSource? Picture => Photo.IsMissing ? null : Photo.Panel.CachedBitmap as ImageSource;
+    public ImageSource? Picture =>
+        (IsOnMap ? Photo.Panel.CachedBitmap as ImageSource : null)
+        ?? (Photo.Thumbnail is { } jpeg ? Thumbnails.GetValue(jpeg, Decode) : null);
+
+    private static ImageSource Decode(byte[] jpeg)
+    {
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = new MemoryStream(jpeg);
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
     public bool IsMissing => Photo.IsMissing;
     public bool IsPresent => !Photo.IsMissing;
     public string MissingText => CataloguePlateSolver.UseTurkishLanguage ? "Dosyası yerinde değil" : "File not found";
@@ -76,19 +97,26 @@ public partial class MainViewModel
     public string L_StartRecent => IsTurkish ? "Son eklenenler" : "Recently added";
 
     public string L_ShowOnSky => IsTurkish ? "Haritada göster" : "Show on map";
+    public string L_AddToMap => IsTurkish ? "Haritaya ekle" : "Add to map";
+    public string L_TakeOffMap => IsTurkish ? "Haritadan çıkar" : "Take off map";
     public string L_RemovePhoto => IsTurkish ? "Listeden kaldır" : "Remove";
     public string L_RemovePhotoToolTip => IsTurkish
         ? "Fotoğraf listeden ve haritadan çıkar. Diskteki dosya silinmez."
         : "Takes the photo off the list and the map. The file on disk is not deleted.";
 
-    public IReadOnlyList<PhotoCard> PhotoCards => Library.Photos.Select(p => new PhotoCard(p)).ToList();
-    public IReadOnlyList<PhotoCard> RecentPhotoCards => Library.Photos.Where(p => !p.IsMissing).Reverse().Take(4).Select(p => new PhotoCard(p)).ToList();
+    public IReadOnlyList<PhotoCard> PhotoCards => Library.Photos.Select(NewCard).ToList();
+    public IReadOnlyList<PhotoCard> RecentPhotoCards => Library.Photos.Where(p => !p.IsMissing).Reverse().Take(4).Select(NewCard).ToList();
+    private PhotoCard NewCard(PhotoItem photo) => new(photo, Library.IsOnMap(photo));
+    private List<PhotoItem> PhotosOffMap => Library.Photos.Where(p => !p.IsMissing && !Library.IsOnMap(p)).ToList();
+    public bool HasSeveralOffMap => PhotosOffMap.Count > 1;
+    public string L_AddAllToMap => IsTurkish ? $"{PhotosOffMap.Count} fotoğrafı haritaya ekle" : $"Add {PhotosOffMap.Count} photos to the map";
     public bool HasLibraryPhotos => Library.Photos.Any(p => !p.IsMissing);
     public string LibrarySummary => Library.Photos.Count switch
     {
         0 => IsTurkish ? "Henüz fotoğraf yok. Ekledikleriniz burada durur ve kendiliğinden kaydedilir." : "No photos yet. The ones you add stay here and are saved by themselves.",
-        1 => IsTurkish ? "1 fotoğraf" : "1 photo",
-        var n => IsTurkish ? $"{n} fotoğraf" : $"{n} photos"
+        var n => IsTurkish
+            ? $"{n} fotoğraf, {MosaicProject.Count} tanesi haritada"
+            : $"{n} photo{(n == 1 ? "" : "s")}, {MosaicProject.Count} on the map"
     };
 
     private void RefreshPhotoCards()
@@ -97,13 +125,15 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(RecentPhotoCards));
         OnPropertyChanged(nameof(HasLibraryPhotos));
         OnPropertyChanged(nameof(LibrarySummary));
+        OnPropertyChanged(nameof(HasSeveralOffMap));
+        OnPropertyChanged(nameof(L_AddAllToMap));
     }
 
     /// <summary>The stacking tool is a window of its own; the main window opens it.</summary>
-    public event Action? RequestOpenStacking;
+    public event Action<IReadOnlyList<string>>? RequestOpenStacking;
 
-    private ICommand? _openStackingCommand, _openLightCommand, _openSkyCommand, _showPhotoCommand;
-    public ICommand OpenStackingCommand => _openStackingCommand ??= new RelayCommand(() => RequestOpenStacking?.Invoke());
+    private ICommand? _openStackingCommand, _openLightCommand, _openSkyCommand, _showPhotoCommand, _addToMapCommand, _addAllToMapCommand;
+    public ICommand OpenStackingCommand => _openStackingCommand ??= new RelayCommand(() => RequestOpenStacking?.Invoke([]));
     public ICommand OpenSkyCommand => _openSkyCommand ??= new RelayCommand(() => Page = AppPage.Sky);
     public ICommand OpenLightCommand => _openLightCommand ??= new RelayCommand(
         () =>
@@ -113,13 +143,18 @@ public partial class MainViewModel
         },
         () => MosaicProject.Count > 0);
     public ICommand ShowPhotoCommand => _showPhotoCommand ??= new RelayCommand(
-        p => ShowPhoto(((PhotoCard)p!).Photo),
-        p => p is PhotoCard card && Library.IsOnMap(card.Photo));
+        p => ShowPhoto(((PhotoCard)p!).Photo), p => p is PhotoCard);
+    public ICommand AddToMapCommand => _addToMapCommand ??= new RelayCommand(
+        p => _ = PlaceOnMapAsync([((PhotoCard)p!).Photo]),
+        p => p is PhotoCard { CanGoOnMap: true } card && card.Photo.Panel.PlaceSearch != PlaceSearch.Running && !IsExporting);
+    public ICommand AddAllToMapCommand => _addAllToMapCommand ??= new RelayCommand(
+        () => _ = PlaceOnMapAsync(PhotosOffMap), () => HasSeveralOffMap && !IsExporting);
 
     private void ShowPhoto(PhotoItem photo)
     {
-        Page = AppPage.Sky;
-        if (MosaicProject.Count < 2) return;
+        // Until it is on the map, its card is all there is to show.
+        Page = Library.IsOnMap(photo) ? AppPage.Sky : AppPage.Photos;
+        if (Page != AppPage.Sky || MosaicProject.Count < 2) return;
         ClearPanelSelection();
         ExecuteSelectMosaicPanel(photo.Panel);
         StatusMessage = photo.Panel.IsSolved

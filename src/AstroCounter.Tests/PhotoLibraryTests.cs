@@ -39,6 +39,24 @@ public class PhotoLibraryTests
     }
 
     [Fact]
+    public void AddedToTheListOnly_IsNotOnTheMap_AndNeverMovesOneThatIs()
+    {
+        var (library, photos) = Three();
+        var d = library.Add(Panel("d"), onMap: false);
+        Assert.Equal("abcd", Names(library.Photos));
+        Assert.Equal("abc", Layers(library));
+
+        // The file changed: the same photo again, in the list and on the map.
+        library.Add(Panel("a"), onMap: false);
+        library.Add(Panel("d"), onMap: false);
+        Assert.Equal("abcd", Names(library.Photos));
+        Assert.Equal("abc", Layers(library));
+
+        Assert.True(library.PlaceOnMap(library.Find(d.FilePath)!));
+        Assert.Equal("abcd", Layers(library));
+    }
+
+    [Fact]
     public void Undo_RestoresPlaceInTheListAndLayer()
     {
         var (library, photos) = Three();

@@ -23,6 +23,9 @@ public sealed class PhotoItem
     /// <summary>The file as it was when the photo was added; a later difference means the picture may be another one.</summary>
     public FileStamp? Stamp { get; set; }
 
+    /// <summary>A small JPEG of the photo, or null until its file has been read once.</summary>
+    public byte[]? Thumbnail { get; set; }
+
     /// <summary>The file is gone or unreadable. The photo is kept, off the map, until the user finds the file.</summary>
     public bool IsMissing { get; set; }
 
