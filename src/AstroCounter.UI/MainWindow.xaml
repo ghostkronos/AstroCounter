@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:AstroCounter.UI.ViewModels"
         xmlns:local="clr-namespace:AstroCounter.UI"
+        xmlns:pages="clr-namespace:AstroCounter.UI.Pages"
         mc:Ignorable="d"
         Title="{Binding L_WindowTitle}"
         Icon="pack://application:,,,/Assets/app_icon.ico"
@@ -22,631 +23,63 @@
     </Window.DataContext>
 
     <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
-
-        <!-- Observatory Core Brushes -->
-        <SolidColorBrush x:Key="AccentBrush" Color="#0EA5E9"/>
-        <SolidColorBrush x:Key="GreenBrush" Color="#059669"/>
-        <SolidColorBrush x:Key="RedBrush" Color="#E11D48"/>
-
-        <LinearGradientBrush x:Key="PrimaryGradientBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#0EA5E9" Offset="0.0"/>
-            <GradientStop Color="#0284C7" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <LinearGradientBrush x:Key="GlassSurfaceBrush" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#F60B1221" Offset="0.0"/>
-            <GradientStop Color="#F2080E1A" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <!-- Minimalist ScrollBar -->
-        <Style TargetType="ScrollBar">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Width" Value="7"/>
-            <Setter Property="MinWidth" Value="7"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ScrollBar">
-                        <Grid Background="Transparent" Margin="2,0">
-                            <Track x:Name="PART_Track" IsDirectionReversed="True">
-                                <Track.Thumb>
-                                    <Thumb Cursor="Hand">
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb">
-                                                <Border x:Name="ThumbBd" Background="#2A3E5E" CornerRadius="3.5" Margin="1"/>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="ThumbBd" Property="Background" Value="#38BDF8"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                            </Track>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Orientation" Value="Horizontal">
-                                <Setter Property="Width" Value="Auto"/>
-                                <Setter Property="MinWidth" Value="0"/>
-                                <Setter Property="Height" Value="7"/>
-                                <Setter Property="MinHeight" Value="7"/>
-                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Custom Deep-Sky CheckBox -->
-        <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#E2E8F0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-                            <Border x:Name="CheckBoxBd"
-                                    Width="15" Height="15"
-                                    CornerRadius="4"
-                                    Background="#0A1120"
-                                    BorderBrush="#2E4466"
-                                    BorderThickness="1.2"
-                                    VerticalAlignment="Center"
-                                    Margin="0,0,7,0">
-                                <Path x:Name="CheckMark"
-                                      Data="M 3 7.5 L 6 10.5 L 11.5 4.2"
-                                      Stroke="#FFFFFF"
-                                      StrokeThickness="1.8"
-                                      StrokeStartLineCap="Round"
-                                      StrokeEndLineCap="Round"
-                                      StrokeLineJoin="Round"
-                                      Visibility="Collapsed"/>
-                            </Border>
-                            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
-                        </StackPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="CheckBoxBd" Property="Background" Value="#0284C7"/>
-                                <Setter TargetName="CheckBoxBd" Property="BorderBrush" Value="#38BDF8"/>
-                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="CheckBoxBd" Property="BorderBrush" Value="#7DD3FC"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Default Sleek Dark Slider -->
-        <Style TargetType="Slider">
-            <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Grid VerticalAlignment="Center" Height="18">
-                            <Border Height="4.5" CornerRadius="2.25" Background="#162238" Margin="6,0"/>
-                            <Track x:Name="PART_Track">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate>
-                                                <Border Height="4.5" CornerRadius="2.25,0,0,2.25" Background="#0EA5E9" Margin="6,0,0,0"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.DecreaseRepeatButton>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate>
-                                                <Border Height="4.5" Background="Transparent"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.IncreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Cursor="Hand">
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb">
-                                                <Grid Width="16" Height="16">
-                                                    <Ellipse x:Name="Halo" Width="16" Height="16" Fill="#38BDF8" Opacity="0.20"/>
-                                                    <Ellipse Width="11" Height="11" Fill="#38BDF8" Stroke="#F8FAFC" StrokeThickness="1.6"/>
-                                                </Grid>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Halo" Property="Opacity" Value="0.45"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Compact Telemetry Pill Style -->
-        <Style x:Key="MetricCardStyle" TargetType="Border">
-            <Setter Property="Background" Value="#0A1120"/>
-            <Setter Property="BorderBrush" Value="#1B2942"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="9"/>
-            <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
-        </Style>
-
-        <!-- Animated Minimalist Observatory Button -->
-        <Style x:Key="ModernButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#10192B"/>
-            <Setter Property="Foreground" Value="#E2E8F0"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Padding" Value="11,6"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#22324D"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <ScaleTransform ScaleX="1" ScaleY="1"/>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <Border x:Name="border"
-                                    Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="8"/>
-                            <Border x:Name="hoverGlow"
-                                    Background="#1838BDF8"
-                                    BorderBrush="#38BDF8"
-                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="8"
-                                    Opacity="0"
-                                    IsHitTestVisible="False"/>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard Timeline.DesiredFrameRate="60">
-                                            <DoubleAnimation Storyboard.TargetName="hoverGlow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard Timeline.DesiredFrameRate="60">
-                                            <DoubleAnimation Storyboard.TargetName="hoverGlow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard Timeline.DesiredFrameRate="60">
-                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="0.96" Duration="0:0:0.06"/>
-                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="0.96" Duration="0:0:0.06"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard Timeline.DesiredFrameRate="60">
-                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.0" Duration="0:0:0.10"/>
-                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.0" Duration="0:0:0.10"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="border" Property="Opacity" Value="0.38"/>
-                                <Setter Property="Opacity" Value="0.6"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Primary Action Gradient Button -->
-        <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ModernButtonStyle}">
-            <Setter Property="Background" Value="{StaticResource PrimaryGradientBrush}"/>
-            <Setter Property="BorderBrush" Value="#38BDF8"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-        </Style>
-
-        <!-- Animated Observatory Toggle Button -->
-        <Style x:Key="ModernToggleButtonStyle" TargetType="ToggleButton">
-            <Setter Property="Background" Value="#10192B"/>
-            <Setter Property="Foreground" Value="#E2E8F0"/>
-            <Setter Property="BorderBrush" Value="#22324D"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <ScaleTransform ScaleX="1" ScaleY="1"/>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Grid>
-                            <Border x:Name="border"
-                                    Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="8"/>
-                            <Border x:Name="hoverGlow"
-                                    Background="#1538BDF8"
-                                    BorderBrush="#4B6694"
-                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="8"
-                                    Opacity="0"
-                                    IsHitTestVisible="False"/>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard Timeline.DesiredFrameRate="60">
-                                            <DoubleAnimation Storyboard.TargetName="hoverGlow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard Timeline.DesiredFrameRate="60">
-                                            <DoubleAnimation Storyboard.TargetName="hoverGlow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#142E54"/>
-                                <Setter TargetName="border" Property="BorderBrush" Value="#38BDF8"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter Property="RenderTransform">
-                                    <Setter.Value>
-                                        <ScaleTransform ScaleX="0.96" ScaleY="0.96"/>
-                                    </Setter.Value>
-                                </Setter>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Segmented Chip RadioButton Style -->
-        <Style x:Key="ChipRadioStyle" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="#94A3B8"/>
-            <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,0,2,0"/>
-            <Setter Property="Tag" Value="{StaticResource AccentBrush}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="chip"
-                                Background="Transparent"
-                                BorderBrush="Transparent"
-                                BorderThickness="1"
-                                CornerRadius="7"
-                                Padding="10,4.5">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="chip" Property="Background" Value="#16233B"/>
-                                <Setter Property="Foreground" Value="#E2E8F0"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="chip" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
-                                <Setter TargetName="chip" Property="BorderBrush" Value="#38BDF8"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="chip" Property="Opacity" Value="0.4"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="GroupLabelStyle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#64748B"/>
-            <Setter Property="FontSize" Value="9.5"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="0,0,7,0"/>
-        </Style>
-
-        <!-- Floating Panel Glass Border Style (FillBehavior=Stop keeps TranslateTransform free for mouse dragging) -->
-        <Style x:Key="FloatingPanelStyle" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource GlassSurfaceBrush}"/>
-            <Setter Property="BorderBrush" Value="#253858"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Padding" Value="15,13"/>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect Color="#000000" BlurRadius="28" ShadowDepth="8" Opacity="0.78"/>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="Visibility" Value="Visible">
-                    <Trigger.EnterActions>
-                        <BeginStoryboard>
-                            <Storyboard Timeline.DesiredFrameRate="60">
-                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                 From="0.0" To="1.0"
-                                                 Duration="0:0:0.20"
-                                                 DecelerationRatio="0.35"
-                                                 FillBehavior="Stop"/>
-                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
-                                                 From="10.0" To="0.0"
-                                                 Duration="0:0:0.20"
-                                                 DecelerationRatio="0.35"
-                                                 FillBehavior="Stop"/>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </Trigger.EnterActions>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- Custom Confidence Slider with Dynamic Color Binding -->
-        <Style x:Key="ConfidenceSliderThumbStyle" TargetType="Thumb">
-            <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Thumb">
-                        <Grid Width="22" Height="22">
-                            <Ellipse Width="22" Height="22" Fill="{Binding ConfidenceBrush}" Opacity="0.28"/>
-                            <Ellipse Width="14" Height="14" Fill="{Binding ConfidenceBrush}" Stroke="#FFFFFF" StrokeThickness="2"/>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="ConfidenceSliderStyle" TargetType="Slider">
-            <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Grid VerticalAlignment="Center">
-                            <Border Height="6" CornerRadius="3" Background="#162238" Margin="7,0"/>
-                            <Track x:Name="PART_Track">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate>
-                                                <Border Height="6" CornerRadius="3,0,0,3" Background="{Binding ConfidenceBrush}" Margin="7,0,0,0"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.DecreaseRepeatButton>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate>
-                                                <Border Height="6" Background="Transparent"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.IncreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Style="{StaticResource ConfidenceSliderThumbStyle}"/>
-                                </Track.Thumb>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Rounded ProgressBar Style -->
-        <Style x:Key="ObservatoryProgressStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="6"/>
-            <Setter Property="Background" Value="#121C30"/>
-            <Setter Property="Foreground" Value="#38BDF8"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border x:Name="PART_Track"
-                                    Background="{TemplateBinding Background}"
-                                    CornerRadius="3"/>
-                            <Border x:Name="PART_Indicator"
-                                    HorizontalAlignment="Left"
-                                    Background="{TemplateBinding Foreground}"
-                                    CornerRadius="3"/>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Dark ComboBox Item Style -->
-        <Style x:Key="DarkComboBoxItemStyle" TargetType="ComboBoxItem">
-            <Setter Property="Background" Value="#0C1322"/>
-            <Setter Property="Foreground" Value="#ECEFF4"/>
-            <Setter Property="Padding" Value="10,6.5"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBoxItem">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}"
-                                CornerRadius="6"
-                                Margin="2,1">
-                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#1B3459"/>
-                                <Setter Property="Foreground" Value="#38BDF8"/>
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#142C4A"/>
-                                <Setter Property="Foreground" Value="#38BDF8"/>
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Dark ComboBox Style -->
-        <Style x:Key="DarkComboBoxStyle" TargetType="ComboBox">
-            <Setter Property="Background" Value="#10192B"/>
-            <Setter Property="Foreground" Value="#ECEFF4"/>
-            <Setter Property="BorderBrush" Value="#22324D"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="ItemContainerStyle" Value="{StaticResource DarkComboBoxItemStyle}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBox">
-                        <Grid>
-                            <ToggleButton x:Name="ToggleButton"
-                                          Focusable="False"
-                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
-                                          ClickMode="Press">
-                                <ToggleButton.Template>
-                                    <ControlTemplate TargetType="ToggleButton">
-                                        <Border x:Name="Border"
-                                                Background="#10192B"
-                                                BorderBrush="#22324D"
-                                                BorderThickness="1"
-                                                CornerRadius="8">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="24"/>
-                                                </Grid.ColumnDefinitions>
-                                                <Path Grid.Column="1"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center"
-                                                      Data="M 0 0 L 4 4 L 8 0 Z"
-                                                      Fill="#94A3B8"/>
-                                            </Grid>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Border" Property="Background" Value="#18253F"/>
-                                                <Setter TargetName="Border" Property="BorderBrush" Value="#38BDF8"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </ToggleButton.Template>
-                            </ToggleButton>
-
-                            <ContentPresenter x:Name="ContentSite"
-                                              IsHitTestVisible="False"
-                                              Content="{TemplateBinding SelectionBoxItem}"
-                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
-                                              Margin="10,3,24,3"
-                                              VerticalAlignment="Center"
-                                              HorizontalAlignment="Left"
-                                              TextElement.Foreground="#ECEFF4"/>
-
-                            <TextBlock x:Name="PlaceholderText"
-                                       Text="{TemplateBinding Tag}"
-                                       Foreground="#94A3B8"
-                                       FontSize="11"
-                                       Margin="10,3,24,3"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis"
-                                       IsHitTestVisible="False"
-                                       Visibility="Collapsed"/>
-
-                            <Popup x:Name="Popup"
-                                   Placement="Bottom"
-                                   IsOpen="{TemplateBinding IsDropDownOpen}"
-                                   AllowsTransparency="True"
-                                   Focusable="False"
-                                   PopupAnimation="Slide">
-                                <Grid x:Name="DropDown"
-                                      SnapsToDevicePixels="True"
-                                      MinWidth="{TemplateBinding ActualWidth}"
-                                      MaxHeight="{TemplateBinding MaxDropDownHeight}">
-                                    <Border x:Name="DropDownBorder"
-                                            Background="#0C1322"
-                                            BorderBrush="#2A3E5E"
-                                            BorderThickness="1"
-                                            CornerRadius="9"
-                                            Margin="0,3,0,0"
-                                            Padding="3">
-                                        <ScrollViewer Margin="2" SnapsToDevicePixels="True">
-                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
-                                        </ScrollViewer>
-                                    </Border>
-                                </Grid>
-                            </Popup>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="SelectedItem" Value="{x:Null}">
-                                <Setter TargetName="PlaceholderText" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="ContentSite" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="PlaceholderText" Property="Foreground" Value="#64748B"/>
-                                <Setter Property="Opacity" Value="0.65"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <ResourceDictionary Source="Theme.xaml"/>
     </Window.Resources>
 
     <!-- Root Shell Container -->
     <Grid x:Name="RootContainer">
-        <Grid x:Name="MainWorkspaceGrid">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="196"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- ==================== MENU ==================== -->
+            <Border Grid.RowSpan="2" Background="#070C17" BorderBrush="#162136" BorderThickness="0,0,1,0" Padding="12,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,22">
+                        <Image Source="pack://application:,,,/Assets/logo.png" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0"/>
+                        <StackPanel>
+                            <TextBlock Text="AstroCounter" FontSize="15" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                            <TextBlock Text="{Binding L_VersionBadge}" FontSize="11" Foreground="#8395AF"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button DockPanel.Dock="Bottom" Content="{Binding LanguageButtonText}" Command="{Binding ToggleLanguageCommand}"
+                            ToolTip="{Binding L_LanguageToolTip}" Style="{StaticResource ModernButtonStyle}" HorizontalAlignment="Left" Margin="6,0,0,0"/>
+                    <StackPanel>
+                        <RadioButton GroupName="Pages" Content="{Binding L_PageStart}" Tag="&#xE80F;" IsChecked="{Binding IsStartPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+1"/>
+                        <RadioButton GroupName="Pages" Content="{Binding L_PagePhotos}" Tag="&#xE8B9;" IsChecked="{Binding IsPhotosPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+2"/>
+                        <RadioButton GroupName="Pages" Content="{Binding L_PageSky}" Tag="&#xE774;" IsChecked="{Binding IsSkyPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+3"/>
+                        <RadioButton GroupName="Pages" Content="{Binding L_PageLearn}" Tag="&#xE82D;" IsChecked="{Binding IsLearnPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+4, F1"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <pages:StartPage Grid.Column="1" Visibility="{Binding IsStartPage, Converter={StaticResource BoolToVis}}"/>
+            <pages:PhotosPage Grid.Column="1" Visibility="{Binding IsPhotosPage, Converter={StaticResource BoolToVis}}"/>
+            <pages:LearnPage Grid.Column="1" Visibility="{Binding IsLearnPage, Converter={StaticResource BoolToVis}}"/>
+
+            <!-- ==================== SKY PAGE: hidden, not collapsed, so that zoom and position stay ==================== -->
+            <Grid x:Name="SkyPage" Grid.Column="1">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Hidden"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSkyPage}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/> <!-- Row 0: Observatory Header Bar -->
                 <RowDefinition Height="Auto"/> <!-- Row 1: Unified Minimalist Control Bar -->
                 <RowDefinition Height="Auto"/> <!-- Row 2: Telemetry Pill Strip -->
                 <RowDefinition Height="*"/>    <!-- Row 3: 2D / 3D Viewport + Welcome State + Floating Panels -->
-                <RowDefinition Height="Auto"/> <!-- Row 4: Crisp Status Bar -->
             </Grid.RowDefinitions>
 
             <!-- ==================== ROW 0: OBSERVATORY GLASS HEADER ==================== -->
@@ -658,24 +91,8 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- Left: Brand, Glowing Emblem & Version -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="#0E1A30" BorderBrush="#1F3B61" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,0,10,0">
-                            <Image Source="pack://application:,,,/Assets/logo.png" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality"/>
-                        </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="AstroCounter" FontSize="15.5" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
-                                <Border Background="#112845" BorderBrush="#26548A" BorderThickness="1" CornerRadius="6" Padding="7,1.5" Margin="8,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding L_VersionBadge}" FontSize="10" FontWeight="Bold" Foreground="#38BDF8"/>
-                                </Border>
-                            </StackPanel>
-                            <TextBlock Text="{Binding L_HeaderSubtitle}" FontSize="9.5" Foreground="#64748B" Margin="0,1,0,0" MaxWidth="360" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                    </StackPanel>
-
                     <!-- Center: Segmented 2D Canvas | 3D Celestial Dome Switcher -->
-                    <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    <Border Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center"
                             Background="#050811" BorderBrush="#1B2942" BorderThickness="1" CornerRadius="9" Padding="3">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Content="{Binding L_Mode2D}"
@@ -720,23 +137,7 @@
                                 Command="{Binding ToggleExportPanelCommand}"
                                 ToolTip="{Binding L_ExportButtonToolTip}"
                                 Style="{StaticResource ModernButtonStyle}"
-                                Padding="11,5.5" Margin="0,0,7,0"/>
-
-                        <ToggleButton IsChecked="{Binding IsHelpPanelOpen, Mode=TwoWay}"
-                                      Content="{Binding L_HelpButton}"
-                                      ToolTip="{Binding L_HelpToolTip}"
-                                      Style="{StaticResource ModernToggleButtonStyle}"
-                                      FontWeight="SemiBold"
-                                      FontSize="11.5"
-                                      Padding="10,5.5"
-                                      Margin="0,0,7,0"/>
-
-                        <Button Content="{Binding LanguageButtonText}"
-                                Command="{Binding ToggleLanguageCommand}"
-                                ToolTip="{Binding L_LanguageToolTip}"
-                                Style="{StaticResource ModernButtonStyle}"
-                                FontSize="10.5"
-                                Padding="9,5.5"/>
+                                Padding="11,5.5"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -1094,7 +495,7 @@
                   HorizontalAlignment="Center" VerticalAlignment="Center"
                   Panel.ZIndex="40">
                 <Border x:Name="PlaceholderBorder"
-                        Width="780"
+                        Width="520"
                         BorderBrush="#223656" BorderThickness="1.2"
                         CornerRadius="20"
                         Padding="36,30"
@@ -1126,58 +527,8 @@
                     </Border.Style>
 
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <!-- Cosmic Breathing Halo Emblem -->
-                        <Grid HorizontalAlignment="Center" Margin="0,0,0,14">
-                            <Ellipse Width="108" Height="108">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush>
-                                        <GradientStop Color="#4438BDF8" Offset="0.0"/>
-                                        <GradientStop Color="#14A855F7" Offset="0.55"/>
-                                        <GradientStop Color="#00000000" Offset="1.0"/>
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                                <Ellipse.Triggers>
-                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                        <BeginStoryboard>
-                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True" Timeline.DesiredFrameRate="30">
-                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.45" To="0.95" Duration="0:0:2.8"/>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </EventTrigger>
-                                </Ellipse.Triggers>
-                            </Ellipse>
-                            <Border Background="#0B1528" BorderBrush="#2A4B75" BorderThickness="1.2" CornerRadius="36" Width="72" Height="72" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Image Source="pack://application:,,,/Assets/logo.png" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality"/>
-                            </Border>
-                        </Grid>
-
                         <TextBlock Text="{Binding L_PlaceholderTitle}" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center" TextAlignment="Center"/>
                         <TextBlock Text="{Binding L_PlaceholderFormats}" FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,6,0,22"/>
-
-                        <!-- Beginner 3-Step Workflow Mini-Cards -->
-                        <UniformGrid Columns="3" Width="680" Margin="0,0,0,22">
-                            <Border Background="#0C1628" BorderBrush="#1D3354" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,8,0">
-                                <StackPanel>
-                                    <TextBlock Text="📷" FontSize="16" Margin="0,0,0,5"/>
-                                    <TextBlock Text="{Binding L_OnboardStep1Title}" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Margin="0,0,0,3"/>
-                                    <TextBlock Text="{Binding L_OnboardStep1Desc}" Foreground="#94A3B8" FontSize="10.5" TextWrapping="Wrap" LineHeight="15"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Background="#0C1628" BorderBrush="#1D3D4A" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="4,0">
-                                <StackPanel>
-                                    <TextBlock Text="✨" FontSize="16" Margin="0,0,0,5"/>
-                                    <TextBlock Text="{Binding L_OnboardStep2Title}" Foreground="#34D399" FontWeight="Bold" FontSize="11.5" Margin="0,0,0,3"/>
-                                    <TextBlock Text="{Binding L_OnboardStep2Desc}" Foreground="#94A3B8" FontSize="10.5" TextWrapping="Wrap" LineHeight="15"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Background="#0C1628" BorderBrush="#2D2754" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="8,0,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="🌌" FontSize="16" Margin="0,0,0,5"/>
-                                    <TextBlock Text="{Binding L_OnboardStep3Title}" Foreground="#C084FC" FontWeight="Bold" FontSize="11.5" Margin="0,0,0,3"/>
-                                    <TextBlock Text="{Binding L_OnboardStep3Desc}" Foreground="#94A3B8" FontSize="10.5" TextWrapping="Wrap" LineHeight="15"/>
-                                </StackPanel>
-                            </Border>
-                        </UniformGrid>
 
                         <Button Content="{Binding L_PlaceholderBrowse}"
                                 Command="{Binding SelectImageCommand}"
@@ -1186,7 +537,6 @@
                                 FontSize="12.5" FontWeight="Bold"
                                 Padding="24,10"/>
 
-                        <TextBlock Text="{Binding L_PlaceholderDropHint}" FontSize="11" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,14,0,0"/>
                     </StackPanel>
                 </Border>
             </Grid>
@@ -1624,18 +974,7 @@
 
                     <ScrollViewer x:Name="MosaicCardsScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto" MaxHeight="390">
                         <StackPanel>
-                            <Border Background="#2A1E08" BorderBrush="#92600A" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7"
-                                    Visibility="{Binding HasMissingPhotos, Converter={StaticResource BoolToVis}}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding MissingPhotosText}" Foreground="#FDE68A" FontSize="11" TextWrapping="Wrap"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                                        <Button Content="{Binding L_FindFile}" Command="{Binding FindMissingFileCommand}"
-                                                Style="{StaticResource PrimaryButtonStyle}" Padding="10,4" FontSize="10.5" Margin="0,0,6,0"/>
-                                        <Button Content="{Binding L_RemoveMissing}" Command="{Binding RemoveMissingPhotosCommand}"
-                                                Style="{StaticResource ModernButtonStyle}" Padding="10,4" FontSize="10.5"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MissingPhotosNotice}" Focusable="False"/>
                             <TextBlock Text="{Binding L_EmptyMosaic}"
                                        Foreground="#64748B" FontSize="11" FontStyle="Italic" Margin="8,18"
                                        HorizontalAlignment="Center"
@@ -1878,98 +1217,10 @@
                     </StackPanel>
                 </Grid>
             </Border>
+            </Grid>
 
-            <!-- ==================== DRAGGABLE FLOATING WINDOW 6: BEGINNER GUIDE & SHORTCUTS ==================== -->
-            <Border x:Name="HelpPanelBorder"
-                    Grid.Row="3"
-                    HorizontalAlignment="Right" VerticalAlignment="Top"
-                    Margin="0,14,22,0"
-                    Width="448" MaxHeight="590"
-                    Panel.ZIndex="125"
-                    Style="{StaticResource FloatingPanelStyle}"
-                    BorderBrush="#38BDF8"
-                    PreviewMouseDown="FloatingPanel_PreviewMouseDown"
-                    Visibility="{Binding IsHelpPanelOpen, Converter={StaticResource BoolToVis}}">
-                <Border.RenderTransform>
-                    <TranslateTransform X="0" Y="0"/>
-                </Border.RenderTransform>
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <Border Grid.Row="0"
-                            Background="Transparent"
-                            Cursor="SizeAll"
-                            Margin="0,0,0,10"
-                            ToolTip="{Binding L_PanelDragHint}"
-                            MouseLeftButtonDown="FloatingPanelHeader_MouseLeftButtonDown"
-                            MouseMove="FloatingPanelHeader_MouseMove"
-                            MouseLeftButtonUp="FloatingPanelHeader_MouseLeftButtonUp">
-                        <DockPanel LastChildFill="True">
-                            <Button DockPanel.Dock="Right" Content="✕"
-                                    Command="{Binding CloseHelpPanelCommand}"
-                                    Style="{StaticResource ModernButtonStyle}"
-                                    Padding="4,0" FontSize="11" Width="24" Height="24"/>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="⋮⋮" Foreground="#64748B" FontWeight="Bold" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="❓" FontSize="13.5" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_HelpPanelTitle}" Foreground="#F8FAFC" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
-
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="515">
-                        <StackPanel>
-                            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding L_HelpSec1Title}" Foreground="#38BDF8" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
-                                    <TextBlock Text="{Binding L_HelpSec1Body}" Foreground="#CBD5E1" FontSize="10.5" TextWrapping="Wrap" LineHeight="16"/>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding L_HelpSec2Title}" Foreground="#38BDF8" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
-                                    <TextBlock Text="{Binding L_HelpSec2Body}" Foreground="#CBD5E1" FontSize="10.5" TextWrapping="Wrap" LineHeight="16"/>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding L_HelpSec3Title}" Foreground="#FBBF24" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
-                                    <TextBlock Text="{Binding L_HelpSec3Body}" Foreground="#CBD5E1" FontSize="10.5" TextWrapping="Wrap" LineHeight="16"/>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding L_HelpSec4Title}" Foreground="#34D399" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
-                                    <TextBlock Text="{Binding L_HelpSec4Body}" Foreground="#CBD5E1" FontSize="10.5" TextWrapping="Wrap" LineHeight="16"/>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding L_HelpSec5Title}" Foreground="#C084FC" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
-                                    <TextBlock Text="{Binding L_HelpSec5Body}" Foreground="#CBD5E1" FontSize="10.5" TextWrapping="Wrap" LineHeight="16"/>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="12,10">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding L_HelpSec6Title}" Foreground="#F472B6" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
-                                    <TextBlock Text="{Binding L_HelpSec6Body}" Foreground="#CBD5E1" FontSize="10.5" TextWrapping="Wrap" LineHeight="16"/>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-            </Border>
-
-            <!-- ==================== ROW 4: CRISP STATUS BAR ==================== -->
-            <Border Grid.Row="4" Background="#060A13" BorderBrush="#131D30" BorderThickness="0,1,0,0" Padding="18,6">
+            <!-- ==================== STATUS BAR, SHARED BY ALL PAGES ==================== -->
+            <Border Grid.Column="1" Grid.Row="1" Background="#060A13" BorderBrush="#131D30" BorderThickness="0,1,0,0" Padding="18,6">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -1986,16 +1237,16 @@
                         <TextBlock Text="{Binding StatusMessage}" Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
 
-                    <Border Grid.Column="1" Background="#0A1426" BorderBrush="#1A2B45" BorderThickness="1" CornerRadius="7" Padding="8,2.5" Margin="10,0,14,0" VerticalAlignment="Center">
+                    <Border Grid.Column="1" Visibility="{Binding IsSkyPage, Converter={StaticResource BoolToVis}}" Background="#0A1426" BorderBrush="#1A2B45" BorderThickness="1" CornerRadius="7" Padding="8,2.5" Margin="10,0,14,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding HardwareInfo}" Foreground="#34D399" FontWeight="SemiBold" FontSize="10"/>
                     </Border>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="2" Visibility="{Binding IsSkyPage, Converter={StaticResource BoolToVis}}" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding L_CursorLabel}" Foreground="#64748B" FontSize="11"/>
                         <TextBlock Text="{Binding CursorCelestialText}" Foreground="#38BDF8" FontSize="11" FontWeight="SemiBold"/>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="3" Visibility="{Binding IsSkyPage, Converter={StaticResource BoolToVis}}" Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding L_ZoomLabel}" Foreground="#64748B" FontSize="11" VerticalAlignment="Center"/>
                         <TextBlock x:Name="ZoomPercentText" Text="100%" Foreground="#E2E8F0" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Width="38"/>
                         <Button Content="{Binding L_FitButton}" Click="FitZoom_Click" ToolTip="{Binding L_ZoomFitToolTip}" Style="{StaticResource ModernButtonStyle}" Padding="8,2.5" Margin="4,0,0,0" FontSize="10"/>

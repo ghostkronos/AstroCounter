@@ -74,7 +74,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _isLightPanelOpen = false;
     private bool _isMosaicDrawerOpen = false;
     private bool _isExportPanelOpen = false;
-    private bool _isHelpPanelOpen = false;
     private string _exportFormat = "PNG";
     private string _exportProjectionMode = "Canvas2D";
     private bool _exportIncludeBoxes = true;
@@ -159,9 +158,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         : "YOLO11n ONNX neural network trained on SDSS DR16 deep-sky imagery (DirectML GPU accelerated)";
 
     // Help Panel Localized Strings (Beginner-Friendly & v1.4.1 Updated)
-    public string L_HelpButton => IsTurkish ? "❓ Rehber" : "❓ Guide";
-    public string L_HelpToolTip => IsTurkish ? "Adım adım başlangıç rehberi ve kısayollar (F1)" : "Open beginner-friendly user guide and shortcuts (F1)";
-    public string L_HelpPanelTitle => IsTurkish ? "AstroCounter v1.4.1 • Hızlı Başlangıç Rehberi" : "AstroCounter v1.4.1 • Quick Start Guide";
     public string L_HelpSec1Title => IsTurkish ? "🖱️ 1. Fotoğrafında Gezinme (2D & 3D Gök Kubbe)" : "🖱️ 1. Navigating Your Sky (2D & 3D Dome)";
     public string L_HelpSec1Body => IsTurkish
         ? "• 2D Görünüm: Sol tuşa basılı tutup sürükleyerek fotoğrafı kaydırın, fare tekerleğiyle yıldızlara istediğiniz kadar yakınlaşın.\n• 3D Gök Kubbe: Fotoğrafınızı gerçek gökyüzü küresi üzerine yerleştirir; sürükleyerek 360° etrafınıza bakabilirsiniz."
@@ -184,8 +180,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         : "• Find in Sky: Plate-solves your star pattern against 117k Hipparcos + dense Gaia/Tycho catalogs to overlay constellations and deep-sky targets.\n• Export (🚀): Export star catalogs as CSV/JSON or render high-resolution 2D mosaics and 360° panoramas.";
     public string L_HelpSec6Title => IsTurkish ? "⌨️ 6. Pratik Kısayollar" : "⌨️ 6. Handy Shortcuts";
     public string L_HelpSec6Body => IsTurkish
-        ? "• Ctrl + O : Fotoğraf Seç   |   Ctrl + E : Dışa Aktar\n• F1 : Rehberi Aç / Kapat   |   F11 : Tam Ekran   |   Esc : Paneli / Çizimi Kapat"
-        : "• Ctrl + O : Open Photo   |   Ctrl + E : Export\n• F1 : Toggle Guide   |   F11 : Fullscreen   |   Esc : Cancel / Close Panel";
+        ? "• Ctrl + O : Fotoğraf Seç   |   Ctrl + E : Dışa Aktar\n• F1 : Öğren   |   Ctrl + 1-4 : Sayfalar   |   F11 : Tam Ekran   |   Esc : Paneli / Çizimi Kapat"
+        : "• Ctrl + O : Open Photo   |   Ctrl + E : Export\n• F1 : Learn   |   Ctrl + 1-4 : Pages   |   F11 : Fullscreen   |   Esc : Cancel / Close Panel";
 
     public string L_AutoConfidenceToolTip => IsTurkish
         ? "Görselin fiziksel gürültü tabanı (knee-point) ve yapay zekâ analizine göre dinamik güven eşiğini kilitler"
@@ -243,9 +239,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_WindowTitle => IsTurkish
         ? "AstroCounter v2 (önizleme) — Astrofotoğraf Yıldız Sayacı ve 3D Gök Kubbe"
         : "AstroCounter v2 (preview) — Astrophotography Star Counter & 3D Sky Dome";
-    public string L_HeaderSubtitle => IsTurkish
-        ? "v2 önizleme • Akıllı Yıldız Sayımı, Mozaik Atlası ve 3D Planetaryum"
-        : "v2 preview • Smart Star Counting, Mosaic Atlas & 3D Planetarium";
     public string L_VersionBadge => IsTurkish ? "v2 önizleme" : "v2 preview";
     public string L_SplashTitle => "AstroCounter";
     public string L_SplashSubtitle => IsTurkish
@@ -408,23 +401,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_UncheckAll => IsTurkish ? "Tümünü Kapat" : "Disable All";
 
     public string L_PlaceholderTitle => IsTurkish
-        ? "İlk Astrofotoğrafınızı Keşfetmeye Hazır mısınız?"
-        : "Ready to Explore Your First Astrophotograph?";
+        ? "Haritanız henüz boş"
+        : "Your map is still empty";
     public string L_PlaceholderFormats => IsTurkish
-        ? "Tek fotoğraf veya klasörü buraya bırakın • TIFF, FITS, PNG ve JPG desteklenir"
-        : "Drop photos or folders right here • Supports TIFF, FITS, PNG & JPG";
+        ? "Bir fotoğrafı veya klasörü buraya bırakın. TIFF, FITS, DNG, PNG ve JPG açılır."
+        : "Drop a photo or a folder here. TIFF, FITS, DNG, PNG and JPG are supported.";
     public string L_PlaceholderBrowse => IsTurkish
-        ? "Fotoğraf Seç ve Başla"
-        : "Open Photo to Begin";
-    public string L_PlaceholderDropHint => IsTurkish
-        ? "💡 İpucu: Birden fazla kare bırakarak otomatik gökyüzü mozaiği oluşturabilirsiniz"
-        : "💡 Tip: Drop multiple overlapping frames to auto-stitch a seamless sky mosaic";
-    public string L_OnboardStep1Title => IsTurkish ? "1. Fotoğraf Yükle" : "1. Drop Photos";
-    public string L_OnboardStep1Desc => IsTurkish ? "Tek kare ya da çoklu çekim bırakın" : "Single shots or multi-panel sets";
-    public string L_OnboardStep2Title => IsTurkish ? "2. Akıllı Sayım" : "2. Smart Count";
-    public string L_OnboardStep2Desc => IsTurkish ? "Parlak ve sönük yıldızları sayın" : "Pinpoint & faint stars counted cleanly";
-    public string L_OnboardStep3Title => IsTurkish ? "3. 3D Gök Kubbe" : "3. 3D Sky Dome";
-    public string L_OnboardStep3Desc => IsTurkish ? "Takımyıldız ve galaksileri keşfedin" : "Explore constellations & galaxies live";
+        ? "Fotoğraf seç"
+        : "Choose photos";
 
     public string L_CursorLabel => IsTurkish ? "İmleç: " : "Cursor: ";
     public string L_ZoomLabel => IsTurkish ? "Yakınlaştırma: " : "Zoom: ";
@@ -561,8 +545,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ToggleFeatheredBlendingCommand = new RelayCommand(() => UseFeatheredBlending = !UseFeatheredBlending);
         CloseLightPanelCommand = new RelayCommand(() => IsLightPanelOpen = false);
         ResetDisplayAdjustmentsCommand = new RelayCommand(ResetDisplayAdjustments);
-        ToggleHelpPanelCommand = new RelayCommand(() => IsHelpPanelOpen = !IsHelpPanelOpen);
-        CloseHelpPanelCommand = new RelayCommand(() => IsHelpPanelOpen = false);
         SelectAllPanelsCommand = new RelayCommand(SelectAllPanels, () => MosaicProject.Count > 0);
         ClearPanelSelectionCommand = new RelayCommand(ClearPanelSelection, () => MosaicProject.Panels.Any(p => p.IsSelected));
     }
@@ -1746,14 +1728,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         set { if (value) ExportProjectionMode = "Panorama360"; }
     }
 
-    public bool IsHelpPanelOpen
-    {
-        get => _isHelpPanelOpen;
-        set => SetProperty(ref _isHelpPanelOpen, value);
-    }
-
-    public ICommand ToggleHelpPanelCommand { get; }
-    public ICommand CloseHelpPanelCommand { get; }
     public ICommand SelectAllPanelsCommand { get; }
     public ICommand ClearPanelSelectionCommand { get; }
 
@@ -2140,6 +2114,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsRawFlatSingleImageActive));
         OnPropertyChanged(nameof(HasLoadedImage));
         OnPropertyChanged(nameof(IsPlaceholderVisible));
+        RefreshPhotoCards();
         RefreshExportPreviewProperties();
         ScheduleMosaicDisplayRefresh(immediate: true);
     }
@@ -2248,6 +2223,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     OnPropertyChanged(nameof(CanUndoRemoval));
                     OnPropertyChanged(nameof(HasMissingPhotos));
                     OnPropertyChanged(nameof(MissingPhotosText));
+                    RefreshPhotoCards();
                     // WPF only asks again after user input, which may already be over.
                     CommandManager.InvalidateRequerySuggested();
                 };
@@ -3600,6 +3576,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             .ToList();
         if (valid.Count == 0) return;
 
+        // From the photo list one keeps adding; from elsewhere the new photo is what one wants to see.
+        if (Page != AppPage.Photos) Page = AppPage.Sky;
         _isBatchImporting = true;
         IsLoading = true;
         ProgressValue = 2.0;

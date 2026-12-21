@@ -1,0 +1,72 @@
+<UserControl x:Class="AstroCounter.UI.Pages.StartPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/Theme.xaml"/>
+    </UserControl.Resources>
+    <ScrollViewer Background="#04070E" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="900" HorizontalAlignment="Stretch" Margin="40,44,26,30">
+            <TextBlock Text="{Binding L_StartTitle}" FontSize="28" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+            <TextBlock Text="{Binding L_StartIntro}" FontSize="14" Foreground="#A9B7CB" TextWrapping="Wrap" Margin="0,8,0,26"/>
+            <UniformGrid Columns="2">
+                <Button Command="{Binding AddPhotosCommand}" Style="{StaticResource CardButtonStyle}" Padding="20,18" Margin="0,0,14,14" AutomationProperties.Name="{Binding L_StartAdd}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="#38BDF8" Margin="0,2,16,0"/>
+                        <StackPanel>
+                            <TextBlock Text="{Binding L_StartAdd}" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding L_StartAddDesc}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button Command="{Binding OpenStackingCommand}" Style="{StaticResource CardButtonStyle}" Padding="20,18" Margin="0,0,14,14" AutomationProperties.Name="{Binding L_StartStack}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE81E;" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="#38BDF8" Margin="0,2,16,0"/>
+                        <StackPanel>
+                            <TextBlock Text="{Binding L_StartStack}" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding L_StartStackDesc}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button Command="{Binding OpenLightCommand}" Style="{StaticResource CardButtonStyle}" Padding="20,18" Margin="0,0,14,14" AutomationProperties.Name="{Binding L_StartLight}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE706;" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="#38BDF8" Margin="0,2,16,0"/>
+                        <StackPanel>
+                            <TextBlock Text="{Binding L_StartLight}" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding L_StartLightDesc}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button Command="{Binding OpenSkyCommand}" Style="{StaticResource CardButtonStyle}" Padding="20,18" Margin="0,0,14,14" AutomationProperties.Name="{Binding L_StartSky}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="#38BDF8" Margin="0,2,16,0"/>
+                        <StackPanel>
+                            <TextBlock Text="{Binding L_StartSky}" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding L_StartSkyDesc}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+            </UniformGrid>
+            <StackPanel Margin="0,18,0,0" Visibility="{Binding HasLibraryPhotos, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding L_StartRecent}" FontSize="17" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,12"/>
+                <ItemsControl ItemsSource="{Binding RecentPhotoCards}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Command="{Binding DataContext.ShowPhotoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                    Style="{StaticResource CardButtonStyle}" Padding="8" Margin="0,0,14,14" AutomationProperties.Name="{Binding Name}">
+                                <StackPanel>
+                                    <Border Height="110" Background="#02040A" CornerRadius="6">
+                                        <Image Source="{Binding Picture}" Stretch="Uniform"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" Margin="4,8,4,2"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
