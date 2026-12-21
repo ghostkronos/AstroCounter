@@ -292,6 +292,13 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Stand-in for a photo whose place is unknown, so that it can be laid out. Never a real position:
+    /// <see cref="IsSolved"/> stays false with it.
+    /// </summary>
+    public static WcsMatrix PlaceholderWcs(int width, int height) =>
+        new(new CelestialCoordinates(180.0, 30.0), width / 2.0, height / 2.0, 2.5, 0.0, width, height);
+
     public bool IsSolved => Wcs != null && (!string.IsNullOrWhiteSpace(TargetName) || Math.Abs(Wcs.CenterCoordinates.RaDegrees - 180.0) > 1e-3 || Math.Abs(Wcs.CenterCoordinates.DecDegrees - 30.0) > 1e-3);
     private PlaceSearch _placeSearch;
     public PlaceSearch PlaceSearch

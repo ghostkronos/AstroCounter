@@ -39,7 +39,7 @@ public enum InspectorTab
     Mosaic
 }
 
-public class MainViewModel : INotifyPropertyChanged, IDisposable
+public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 {
     private string? _selectedImagePath;
     private BitmapSource? _imageBitmap;
@@ -2246,6 +2246,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 _library.Changed += () =>
                 {
                     OnPropertyChanged(nameof(CanUndoRemoval));
+                    OnPropertyChanged(nameof(HasMissingPhotos));
+                    OnPropertyChanged(nameof(MissingPhotosText));
                     // WPF only asks again after user input, which may already be over.
                     CommandManager.InvalidateRequerySuggested();
                 };
@@ -3498,6 +3500,87 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private bool _isBatchImporting;
 
+    private sealed record DecodedPhoto(string Path, int Width, int Height, BitmapSource? WpfPreview, SKBitmap? KeptSkBmp, SKBitmap? ProxySkBmp, IReadOnlyList<AstrophotographyObject>? Stars, string? Error);
+
+    /// <summary>Reads photos from disk in the background. Only the first keeps its full-size bitmap.</summary>
+    private static Task<DecodedPhoto[]> DecodePhotosAsync(IReadOnlyList<string> paths)
+    {
+        // Decode images in parallel on background worker threads (bounded concurrency to avoid OOM on 8-16GB devices)
+        int maxDecoders = Math.Clamp(Environment.ProcessorCount / 2, 1, 3);
+        return Task.Run(() =>
+        {
+            var items = new DecodedPhoto[paths.Count];
+            Parallel.For(0, paths.Count, new ParallelOptions { MaxDegreeOfParallelism = maxDecoders }, idx =>
+            {
+                string p = paths[idx];
+                try
+                {
+                    var sk = ImagePreprocessor.LoadImage(p);
+                    if (sk == null || sk.Width <= 0 || sk.Height <= 0)
+                    {
+                        sk?.Dispose();
+                        items[idx] = new(p, 0, 0, null, null, null, null, "Boş veya geçersiz görsel");
+                        return;
+                    }
+
+                    var proxySk = CreateDownscaledSkiaProxy(sk, 1600);
+                    var wpfPreview = ConvertToWpfBitmap(proxySk);
+                    var stars = PhotometricStarFinder.DetectStarsFast(
+                        sk,
+                        new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f));
+
+                    // Only the previewed photo keeps its full-size bitmap; everything else is re-read from disk
+                    // when needed, so no bitmap ever has two owners.
+                    if (idx == 0)
+                    {
+                        items[idx] = new(p, sk.Width, sk.Height, wpfPreview, sk, proxySk, stars, null);
+                    }
+                    else
+                    {
+                        int w = sk.Width;
+                        int h = sk.Height;
+                        sk.Dispose();
+                        items[idx] = new(p, w, h, wpfPreview, null, proxySk, stars, null);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    items[idx] = new(p, 0, 0, null, null, null, null, ex.Message);
+                }
+            });
+            return items;
+        });
+    }
+
+    /// <summary>Makes a freshly read photo the one in the viewer, without reading it from disk again.</summary>
+    private void ShowDecodedPhoto(DecodedPhoto item)
+    {
+        _selectedImagePath = item.Path;
+        if (item.KeptSkBmp != null)
+        {
+            if (_originalSkBitmap != null && !ReferenceEquals(_originalSkBitmap, item.KeptSkBmp))
+            {
+                _originalSkBitmap.Dispose();
+            }
+            _originalSkBitmap = item.KeptSkBmp;
+            UpdateFormatAccuracyBadge(item.Path);
+            ShowOriginalBitmap();
+        }
+        else
+        {
+            _originalSkBitmap?.Dispose();
+            _originalSkBitmap = null;
+            ImageWidth = item.Width;
+            ImageHeight = item.Height;
+            ImageBitmap = item.WpfPreview;
+            UpdateFormatAccuracyBadge(item.Path);
+        }
+        OnPropertyChanged(nameof(SelectedImagePath));
+        OnPropertyChanged(nameof(ImageFileName));
+        OnPropertyChanged(nameof(HasLoadedImage));
+        OnPropertyChanged(nameof(ImageDimensionText));
+    }
+
     public async Task LoadImagesAsync(IReadOnlyList<string> filePaths, bool append = false)
     {
         if (filePaths == null || filePaths.Count == 0) return;
@@ -3537,8 +3620,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 foreach (var old in Library.Photos)
                 {
                     old.Panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
+                    old.Panel.DisplayBaseSkiaBitmap = null;
                 }
-                Library.Clear(canUndo: false);
+                // The library outlives the app, so replacing it must be reversible.
+                Library.Clear();
                 DetectionOverlay.ClearPanelCache();
                 ResetScanMask();
                 SelectedMosaicPanel = null;
@@ -3584,51 +3669,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             int existingCount = MosaicProject.Count;
             var newlyAdded = new List<MosaicPanel>();
 
-            // Decode images in parallel on background worker threads (bounded concurrency to avoid OOM on 8-16GB devices)
-            int maxDecoders = Math.Clamp(Environment.ProcessorCount / 2, 1, 3);
-            var decodedItems = await Task.Run(() =>
-            {
-                var items = new (string Path, int Width, int Height, BitmapSource? WpfPreview, SKBitmap? KeptSkBmp, SKBitmap? ProxySkBmp, IReadOnlyList<AstrophotographyObject>? Stars, string? Error)[valid.Count];
-                Parallel.For(0, valid.Count, new ParallelOptions { MaxDegreeOfParallelism = maxDecoders }, idx =>
-                {
-                    string p = valid[idx];
-                    try
-                    {
-                        var sk = ImagePreprocessor.LoadImage(p);
-                        if (sk == null || sk.Width <= 0 || sk.Height <= 0)
-                        {
-                            sk?.Dispose();
-                            items[idx] = (p, 0, 0, null, null, null, null, "Boş veya geçersiz görsel");
-                            return;
-                        }
-
-                        var proxySk = CreateDownscaledSkiaProxy(sk, 1600);
-                        var wpfPreview = ConvertToWpfBitmap(proxySk);
-                        var stars = PhotometricStarFinder.DetectStarsFast(
-                            sk,
-                            new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f));
-
-                        // Only the previewed photo keeps its full-size bitmap; everything else is re-read from disk
-                        // when needed, so no bitmap ever has two owners.
-                        if (idx == 0)
-                        {
-                            items[idx] = (p, sk.Width, sk.Height, wpfPreview, sk, proxySk, stars, null);
-                        }
-                        else
-                        {
-                            int w = sk.Width;
-                            int h = sk.Height;
-                            sk.Dispose();
-                            items[idx] = (p, w, h, wpfPreview, null, proxySk, stars, null);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        items[idx] = (p, 0, 0, null, null, null, null, ex.Message);
-                    }
-                });
-                return items;
-            });
+            var decodedItems = await DecodePhotosAsync(valid);
 
             var successItems = decodedItems.Where(x => x.WpfPreview != null && x.Width > 0 && x.Height > 0).ToList();
             int failedCount = decodedItems.Length - successItems.Count;
@@ -3647,39 +3688,14 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
             if (successItems.Count == 0)
             {
-                string firstErr = decodedItems.FirstOrDefault(x => !string.IsNullOrEmpty(x.Error)).Error ?? "Bilinmeyen hata";
+                string firstErr = decodedItems.FirstOrDefault(x => !string.IsNullOrEmpty(x.Error))?.Error ?? "Bilinmeyen hata";
                 StatusMessage = IsTurkish
                     ? $"⚠️ Fotoğraflar içe aktarılamadı ({firstErr})."
                     : $"⚠️ Failed to import photos ({firstErr}).";
                 return;
             }
 
-            // Set active preview from first successfully decoded image (no double disk decode!)
-            var firstItem = successItems[0];
-            _selectedImagePath = firstItem.Path;
-            if (firstItem.KeptSkBmp != null)
-            {
-                if (_originalSkBitmap != null && !ReferenceEquals(_originalSkBitmap, firstItem.KeptSkBmp))
-                {
-                    _originalSkBitmap.Dispose();
-                }
-                _originalSkBitmap = firstItem.KeptSkBmp;
-                UpdateFormatAccuracyBadge(firstItem.Path);
-                ShowOriginalBitmap();
-            }
-            else
-            {
-                _originalSkBitmap?.Dispose();
-                _originalSkBitmap = null;
-                ImageWidth = firstItem.Width;
-                ImageHeight = firstItem.Height;
-                ImageBitmap = firstItem.WpfPreview;
-                UpdateFormatAccuracyBadge(firstItem.Path);
-            }
-            OnPropertyChanged(nameof(SelectedImagePath));
-            OnPropertyChanged(nameof(ImageFileName));
-            OnPropertyChanged(nameof(HasLoadedImage));
-            OnPropertyChanged(nameof(ImageDimensionText));
+            ShowDecodedPhoto(successItems[0]);
 
             for (int i = 0; i < successItems.Count; i++)
             {
@@ -3697,21 +3713,12 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                     ? Path.GetFileNameWithoutExtension(path)
                     : $"Panel {existingCount + i + 1}";
 
-                var initialWcs = new WcsMatrix(
-                    new CelestialCoordinates(180.0, 30.0),
-                    w / 2.0,
-                    h / 2.0,
-                    2.5,
-                    0.0,
-                    w,
-                    h);
-
                 var panel = new MosaicPanel(
                     Guid.NewGuid().ToString("N"),
                     panelName,
                     w,
                     h,
-                    initialWcs,
+                    MosaicPanel.PlaceholderWcs(w, h),
                     path)
                 {
                     CachedBitmap = item.WpfPreview,
@@ -4024,12 +4031,13 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private async Task SolveAllPanelsCoreAsync()
+    /// <param name="only">Restricts the search to these photos; null searches all.</param>
+    private async Task SolveAllPanelsCoreAsync(IReadOnlyCollection<MosaicPanel>? only = null)
     {
         for (int i = 0; i < MosaicProject.Count; i++)
         {
             var p = MosaicProject.Panels[i];
-            if (string.IsNullOrEmpty(p.FilePath)) continue;
+            if (string.IsNullOrEmpty(p.FilePath) || only?.Contains(p) == false) continue;
             p.PlaceSearch = PlaceSearch.Running;
 
             StatusMessage = IsTurkish
@@ -4086,7 +4094,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             progressMade = false;
             pass++;
-            var unsolvedPanels = MosaicProject.Panels.Where(p => !p.IsSolved && !string.IsNullOrEmpty(p.FilePath)).ToList();
+            var unsolvedPanels = MosaicProject.Panels.Where(p => !p.IsSolved && !string.IsNullOrEmpty(p.FilePath) && only?.Contains(p) != false).ToList();
             if (unsolvedPanels.Count == 0) break;
 
             var solvedNeighbors = MosaicProject.Panels.Where(p => p.IsSolved && p.Wcs != null).ToList();
@@ -5419,6 +5427,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
+        CloseLibrary();
         _stellariumPollTimer.Stop();
         _stellariumClient.Dispose();
         _originalSkBitmap?.Dispose();

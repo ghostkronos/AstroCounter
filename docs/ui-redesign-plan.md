@@ -1,7 +1,7 @@
 # Arayüz yenileme planı
 
 Tarih: 2026-12-20. Dal: `feature/ui-redesign` (`preview/v2` üzerinden, `2d7d58a`).
-Durum: 1. aşama (ortak fotoğraf kaydı) bitti, 2026-12-22. Sıradaki: 2. aşama, otomatik kayıt.
+Durum: 1. aşama (ortak fotoğraf kaydı) ve 2. aşama (otomatik kayıt) bitti, 2026-12-22. Sıradaki: 3. aşama, sol menü ve sayfalar.
 
 ## 1. Yapı
 
@@ -95,7 +95,8 @@ Her aşama sonunda uygulama çalışır, testler geçer ve ayrı commit olur.
 4. **Fotoğraflarım ve Başla:** Kartlar, bırakma davranışı, yükleme sırası.
 5. **Fotoğraf ekranı:** Adım şeridi. Birleştirme penceresi buraya alınır, yüzen paneller kalkar.
 6. **Bağlantılar:** Haritaya ekle, Göster, yan liste, sürükleme, bildirimler, ortak seçim.
-7. **Son:** Öğren, TR/EN metinler, klavye, küçük pencere, README ekran görüntüleri.
+7. **Öğren ve düzen:** Öğren, TR/EN metinler, klavye, küçük pencere, README ekran görüntüleri.
+8. **En son: yanlış yeri "bulundu" sayma hatası** (kullanıcı kararı, 2026-12-22). Ayrıntı bölüm 8'de.
 
 `MainViewModel.cs` (5.322 satır) tek seferde bölünmez. Her aşamada yalnızca taşınan bölümün mantığı ayrılır.
 
@@ -110,3 +111,16 @@ Her aşama sonunda uygulama çalışır, testler geçer ve ayrı commit olur.
 ## 7. Verilen kararlar
 
 - Birleştirme sonucu haritaya kendiliğinden değil, **Haritaya ekle** düğmesiyle eklenir (kullanıcı kararı, 2026-12-20).
+
+## 8. Bilinen hata: yanlış yer "bulundu" sayılabiliyor
+
+2026-12-22'de 1. aşama denenirken bulundu; arayüz değişikliklerinden önce de vardı.
+
+- Yıldız kataloğundan çizilen yapay Orion karesi (merkez RA 83,8 / Dec -1, 45"/piksel, 1600x1100) Perseus'a yerleştirildi (RA 50,1 / Dec +46,75) ve "bulundu" dendi.
+- Yalnızca 8 yıldız eşleşti, katalog kilidi 29 yıldızdı. Doğru çözülen karelerde kilit 682-1585 yıldızdı.
+- Lens düzeltmesi (en fazla 43 piksel) sapmayı 23,9'dan 0,02 piksele indirip yanlış eşleşmeyi kusursuz gösterdi.
+- Aynı yöntemle 70"/piksel Orion ve 90-130"/piksel Kuğu, 90"/piksel Büyük Ayı doğru bulundu.
+- Bakılacak yer: `StarPatternPlateSolver.cs` (kabul koşulu), `CatalogLockRefiner.cs` (lens düzeltmesi).
+- Bitti sayılması: yanlış yer yerine "Yeri bulunamadı" denmesi, doğru bulunanların bozulmaması, farklı bölge ve ölçeklerle testler.
+
+Yıldız çizimi: `HipparcosCatalog.AllStars`, kadir <= 8, zemin RGB 12,13,18, yarıçap max(1,3; 7,5 - 0,9 x kadir), saydamlık 300 - 28 x kadir (70-255 arası), bulanıklık 0,8.
