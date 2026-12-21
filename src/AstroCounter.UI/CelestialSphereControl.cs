@@ -538,12 +538,19 @@ public class CelestialSphereControl : Grid
 
         Children.Add(hudGrid);
 
+        bool centered = false;
         IsVisibleChanged += (s, e) =>
         {
             if (IsVisible)
             {
                 RebuildPhotoMeshes();
-                CenterOnActivePhoto();
+                // Coming back from another page keeps the view; only switching to the dome centers it.
+                if (!centered) CenterOnActivePhoto();
+                centered = true;
+            }
+            else if (Visibility != Visibility.Visible)
+            {
+                centered = false;
             }
         };
 

@@ -24,7 +24,11 @@ public sealed record SavedSettings(
     bool FeatheredBlending = true,
     bool SphereView = false,
     bool HarmonizeSkyTone = true,
-    DetectionEngineMode Engine = DetectionEngineMode.HybridFusion);
+    DetectionEngineMode Engine = DetectionEngineMode.HybridFusion,
+    AppPage Page = AppPage.Start);
+
+/// <summary>The pages of the menu; the last one used opens again at the next start.</summary>
+public enum AppPage { Start, Photos, Sky, Learn }
 
 /// <summary>One photo as it is written to disk. <see cref="Wcs"/> is null while the place is unknown.</summary>
 public sealed record SavedPhoto(

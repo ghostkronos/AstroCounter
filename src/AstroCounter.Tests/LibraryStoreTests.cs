@@ -71,7 +71,7 @@ public sealed class LibraryStoreTests : IDisposable
         b.Panel.IsVisible = false;
         library.Map.MoveUp(a.Panel);
         library.TakeOffMap(c);
-        var settings = new SavedSettings(true, false, true, false, DetectionEngineMode.Photometric);
+        var settings = new SavedSettings(true, false, true, false, DetectionEngineMode.Photometric, AppPage.Sky);
 
         var saved = SaveAndLoad(library, settings);
         var again = Restore(saved);

@@ -9,6 +9,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using AstroCounter.Core.Library;
 using AstroCounter.UI.ViewModels;
 
 public partial class MainWindow : Window
@@ -46,7 +47,9 @@ public partial class MainWindow : Window
 
     private MainViewModel? Vm => DataContext as MainViewModel;
 
-    private void StackButton_Click(object sender, RoutedEventArgs e)
+    private void StackButton_Click(object sender, RoutedEventArgs e) => OpenStackingWindow();
+
+    private void OpenStackingWindow()
     {
         if (Vm is not { } vm) return;
         if (_stackingWindow == null)
@@ -70,6 +73,7 @@ public partial class MainWindow : Window
         {
             Vm.PropertyChanged += Vm_PropertyChanged;
             Vm.RequestCenterOnPixel += CenterOnPixel;
+            Vm.RequestOpenStacking += OpenStackingWindow;
             Vm.RequestSetVisiblePixelsHeight += SetVisiblePixelsHeightFromStellarium;
             Vm.RequestSet3DCamera += (ra, dec, fov) => Dispatcher.Invoke(() => SphereControl.SetCamera(ra, dec, fov));
             Vm.RequestScrollToMosaicPanel += ScrollToMosaicPanel;
@@ -210,8 +214,12 @@ public partial class MainWindow : Window
                     _lastFittedCanvasSize = default;
                     _lastFittedWasEquirectangular = false;
                 }
-                // Preserve zoom & pan when adjusting display sliders on the same image; fit only on genuinely new file load
-                if (Vm != null && !string.Equals(_lastFittedImagePath, Vm.SelectedImagePath, StringComparison.OrdinalIgnoreCase))
+                // Preserve zoom & pan when adjusting display sliders on the same image; fit only on genuinely new file load.
+                // On an unchanged map another path only means another photo was selected, so the view stays there too.
+                bool sameMap = Vm is { MosaicProject.Count: > 1 }
+                    && _lastFittedCanvasSize == new Size(Vm.CanvasWidth, Vm.CanvasHeight);
+                if (sameMap) _lastFittedImagePath = Vm!.SelectedImagePath;
+                if (Vm != null && !sameMap && !string.Equals(_lastFittedImagePath, Vm.SelectedImagePath, StringComparison.OrdinalIgnoreCase))
                 {
                     _lastFittedImagePath = Vm.SelectedImagePath;
                     _lastFittedCanvasSize = new Size(Vm.CanvasWidth, Vm.CanvasHeight);
@@ -341,7 +349,7 @@ public partial class MainWindow : Window
                 {
                     if (DataContext is MainViewModel vm)
                     {
-                        _ = vm.LoadImagesAsync(validFiles);
+                        _ = vm.LoadImagesAsync(validFiles, append: !vm.IsSkyPage);
                     }
                 }
                 else
@@ -676,12 +684,6 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.Escape)
         {
-            if (Vm != null && Vm.IsHelpPanelOpen)
-            {
-                Vm.IsHelpPanelOpen = false;
-                e.Handled = true;
-                return;
-            }
             if (Vm != null && Vm.IsExportPanelOpen)
             {
                 Vm.IsExportPanelOpen = false;
@@ -695,7 +697,15 @@ public partial class MainWindow : Window
         {
             if (Vm != null)
             {
-                Vm.IsHelpPanelOpen = !Vm.IsHelpPanelOpen;
+                Vm.Page = AppPage.Learn;
+                e.Handled = true;
+            }
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D4)
+        {
+            if (Vm != null)
+            {
+                Vm.Page = (AppPage)(e.Key - Key.D1);
                 e.Handled = true;
             }
         }
@@ -706,7 +716,7 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.B && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
-            if (Vm != null)
+            if (Vm is { IsSkyPage: true })
             {
                 Vm.ToggleInspectorCommand.Execute(null);
                 e.Handled = true;
@@ -714,15 +724,17 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.O && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
-            if (Vm != null && Vm.SelectImageCommand.CanExecute(null))
+            // Only the map replaces what is open; the other pages add to the library.
+            var open = Vm is { IsSkyPage: true } ? Vm.SelectImageCommand : Vm?.AddPhotosCommand;
+            if (open?.CanExecute(null) == true)
             {
-                Vm.SelectImageCommand.Execute(null);
+                open.Execute(null);
                 e.Handled = true;
             }
         }
         else if (e.Key == Key.E && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
-            if (Vm != null && Vm.ToggleExportPanelCommand.CanExecute(null))
+            if (Vm is { IsSkyPage: true } && Vm.ToggleExportPanelCommand.CanExecute(null))
             {
                 Vm.ToggleExportPanelCommand.Execute(null);
                 e.Handled = true;
