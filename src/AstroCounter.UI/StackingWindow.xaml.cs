@@ -23,11 +23,12 @@ public partial class StackingWindow : Window
     private static readonly Brush Good = Frozen("#4ADE80"), Skipped = Frozen("#FBBF24"), Neutral = Frozen("#7DD3FC");
 
     private readonly bool _tr;
-    private readonly Func<string, Task> _openInApp;
+    private readonly Func<string, IReadOnlyList<string>, Task> _openInApp;
     private readonly ObservableCollection<Photo> _photos = [];
     private string[] _darks = [], _flats = [];
     private string _target;
     private string? _resultPath;
+    private IReadOnlyList<string> _usedFrames = [];
     private CancellationTokenSource? _running;
 
     public sealed class Photo(string path) : INotifyPropertyChanged
@@ -46,7 +47,7 @@ public partial class StackingWindow : Window
         }
     }
 
-    public StackingWindow(Window owner, bool turkish, Func<string, Task> openInApp)
+    public StackingWindow(Window owner, bool turkish, Func<string, IReadOnlyList<string>, Task> openInApp)
     {
         _tr = turkish;
         _openInApp = openInApp;
@@ -323,6 +324,7 @@ public partial class StackingWindow : Window
         }
 
         _resultPath = result.PreviewPath;
+        _usedFrames = result.Frames.Where(f => f.Used).Select(f => f.Path).ToList();
         var picture = new BitmapImage();
         picture.BeginInit();
         picture.CacheOption = BitmapCacheOption.OnLoad;
@@ -355,7 +357,7 @@ public partial class StackingWindow : Window
         if (_resultPath == null) return;
         string path = _resultPath;
         Close();
-        await _openInApp(path);
+        await _openInApp(path, _usedFrames);
     }
 
     private void Show_Click(object sender, RoutedEventArgs e)

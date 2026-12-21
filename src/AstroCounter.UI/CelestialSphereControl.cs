@@ -826,8 +826,8 @@ public class CelestialSphereControl : Grid
     {
         if (MosaicPanels != null && MosaicPanels.Count > 1)
         {
-            var solvedPanels = MosaicPanels.Where(p => p.IsVisible && p.IsSolved && p.Wcs != null).ToList();
-            var panelsToCenter = solvedPanels.Count > 0 ? solvedPanels : MosaicPanels.Where(p => p.IsVisible && p.Wcs != null).ToList();
+            // An unsolved photo only has a placeholder position; there is nothing to look at.
+            var panelsToCenter = MosaicPanels.Where(p => p.IsVisible && p.IsSolved && p.Wcs != null).ToList();
             if (panelsToCenter.Count == 0) return;
 
             double sumX = 0, sumY = 0, sumZ = 0;
@@ -1137,7 +1137,7 @@ public class CelestialSphereControl : Grid
             {
                 bmp = ActiveImageBitmap;
             }
-            if (bmp == null || p.Wcs == null || (panelsToRender.Count > 1 && !p.IsSolved)) continue;
+            if (bmp == null || p.Wcs == null || !p.IsSolved) continue;
 
             renderedCount++;
 

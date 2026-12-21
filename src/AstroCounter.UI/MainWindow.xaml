@@ -1687,7 +1687,7 @@
 
                                                 <StackPanel Grid.Row="1" Margin="22,4,0,5">
                                                     <DockPanel LastChildFill="True">
-                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Foreground="#34D399" FontSize="9.5" FontWeight="SemiBold"/>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Foreground="{Binding StatusBrush}" FontSize="9.5" FontWeight="SemiBold" MaxWidth="135" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}"/>
                                                         <TextBlock Text="{Binding CenterCoordinatesText}" Foreground="#94A3B8" FontSize="10"/>
                                                     </DockPanel>
                                                     <TextBlock Text="{Binding ResolutionText}" Foreground="#64748B" FontSize="9"/>
@@ -1967,7 +1967,12 @@
                         <ColumnDefinition Width="156"/>
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <DockPanel Grid.Column="0">
+                        <Button DockPanel.Dock="Left" Content="{Binding L_Undo}" Command="{Binding UndoRemovalCommand}" ToolTip="{Binding L_UndoRemovalToolTip}"
+                                Visibility="{Binding CanUndoRemoval, Converter={StaticResource BoolToVis}}"
+                                Style="{StaticResource ModernButtonStyle}" Padding="10,2.5" Margin="0,0,10,0" FontSize="11"/>
+                        <TextBlock Text="{Binding StatusMessage}" Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
 
                     <Border Grid.Column="1" Background="#0A1426" BorderBrush="#1A2B45" BorderThickness="1" CornerRadius="7" Padding="8,2.5" Margin="10,0,14,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding HardwareInfo}" Foreground="#34D399" FontWeight="SemiBold" FontSize="10"/>

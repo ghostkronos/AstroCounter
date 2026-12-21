@@ -17,6 +17,7 @@ using System.Windows.Threading;
 using AstroCounter.Core.Astrometry;
 using AstroCounter.Core.Export;
 using AstroCounter.Core.Inference;
+using AstroCounter.Core.Library;
 using AstroCounter.Core.Models;
 using AstroCounter.Core.Processing;
 using AstroCounter.Core.Stellarium;
@@ -1332,14 +1333,13 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             : null;
         if (MosaicProject.Count <= 1)
         {
-            CurrentWcs = existingMosaicPanel?.Wcs;
+            CurrentWcs = ResolveCanvasWcs();
         }
         else
         {
-            var masterWcs = MosaicProject.ComputeMasterWcs();
-            CurrentWcs = masterWcs ?? existingMosaicPanel?.Wcs;
+            CurrentWcs = ResolveCanvasWcs();
         }
-        SolvedCoordinatesText = existingMosaicPanel?.Wcs != null ? existingMosaicPanel.Wcs.CenterCoordinates.ToString() : "-";
+        SolvedCoordinatesText = existingMosaicPanel is { IsSolved: true, Wcs: not null } ? existingMosaicPanel.Wcs.CenterCoordinates.ToString() : "-";
         DiagnosticWarningText = null;
         StellariumGuideText = null;
         TargetDetailsText = "";
@@ -1389,6 +1389,12 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             if (SetProperty(ref _isSphereModeActive, value))
             {
                 OnPropertyChanged(nameof(Is2DViewActive));
+                if (value && MosaicProject.Count > 0 && !MosaicProject.Panels.Any(p => p.IsSolved))
+                {
+                    StatusMessage = IsTurkish
+                        ? "Fotoğrafın gökyüzündeki yeri bilinmediği için küre üzerinde gösterilmiyor."
+                        : "The photo's place in the sky is not known, so it is not shown on the dome.";
+                }
             }
         }
     }
@@ -1781,13 +1787,15 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         // A running display refresh may still be copying the proxy: drop the reference and let the GC collect it.
         panel.DisplayBaseSkiaBitmap = null;
         DetectionOverlay.InvalidatePanelCache(panel.FilePath);
-        MosaicProject.RemovePanel(panel);
+        if (Library.Find(panel) is { } photo) Library.Remove(photo);
+        else MosaicProject.RemovePanel(panel);
         ResetScanMask();
         RefreshMosaicProperties();
 
         if (MosaicProject.Count == 0)
         {
-            ExecuteClearMosaic();
+            ResetWorkspace();
+            StatusMessage = RemovedMessage(panel);
             return;
         }
 
@@ -1806,13 +1814,21 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsRawFlatSingleImageActive));
         _ = ExecuteAnalyzeAsync();
 
-        StatusMessage = IsTurkish ? $"'{panel.Name}' kaldırıldı." : $"'{panel.Name}' removed.";
+        StatusMessage = RemovedMessage(panel);
     }
+
+    private string RemovedMessage(MosaicPanel panel) => IsTurkish
+        ? $"'{panel.Name}' kaldırıldı. Dosyanız yerinde duruyor."
+        : $"'{panel.Name}' removed. Your file is untouched.";
 
     private void OnMosaicPanelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (sender is MosaicPanel p)
         {
+            // Only the photo card shows these, and it is bound to them directly.
+            if (e.PropertyName is nameof(MosaicPanel.PlaceSearch) or nameof(MosaicPanel.StatusText)
+                or nameof(MosaicPanel.StatusBrush) or nameof(MosaicPanel.CenterCoordinatesText)) return;
+
             if (e.PropertyName == nameof(MosaicPanel.ConfidenceThreshold) || e.PropertyName == nameof(MosaicPanel.IsAutoConfidenceEnabled))
             {
                 if (p == GetActiveMosaicPanel() && !_suppressConfidenceSync)
@@ -2084,7 +2100,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         bool multi = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0 ||
                      MosaicProject.Panels.Any(p => p.IsSelected);
         SelectAndHighlightPanel(panel, openDrawer: false, toggleMultiSelect: multi);
-        if (panel.IsSelected && MosaicProject.Count > 1 && panel.Wcs != null)
+        if (panel.IsSelected && MosaicProject.Count > 1 && panel.IsSolved && panel.Wcs != null)
         {
             var centerSky = panel.Wcs.CenterCoordinates;
             if (_activeEquirectangularProjection != null)
@@ -2217,6 +2233,83 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public MosaicProject MosaicProject { get; } = new();
+
+    private PhotoLibrary? _library;
+    /// <summary>Every photo of the user; <see cref="MosaicProject"/> is the part of it that is on the map.</summary>
+    public PhotoLibrary Library
+    {
+        get
+        {
+            if (_library == null)
+            {
+                _library = new PhotoLibrary(MosaicProject);
+                _library.Changed += () =>
+                {
+                    OnPropertyChanged(nameof(CanUndoRemoval));
+                    // WPF only asks again after user input, which may already be over.
+                    CommandManager.InvalidateRequerySuggested();
+                };
+            }
+
+            return _library;
+        }
+    }
+
+    public ICommand UndoRemovalCommand => _undoRemovalCommand ??= new RelayCommand(
+        ExecuteUndoRemoval, () => CanUndoRemoval && !_isBatchImporting && !IsExporting);
+    private ICommand? _undoRemovalCommand;
+    public bool CanUndoRemoval => Library.CanUndo;
+    public string L_UndoRemovalToolTip => IsTurkish
+        ? "Kaldırılan fotoğrafları geri getirir (Ctrl+Z)"
+        : "Brings back the removed photos (Ctrl+Z)";
+
+    private void ExecuteUndoRemoval()
+    {
+        var restored = Library.Undo();
+        if (restored.Count == 0) return;
+
+        foreach (var photo in restored)
+        {
+            photo.Panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
+            photo.Panel.PropertyChanged += OnMosaicPanelPropertyChanged;
+            photo.Panel.IsSelected = false;
+            DetectionOverlay.CachePanelBitmap(photo.FilePath, photo.Panel.CachedBitmap as BitmapSource);
+        }
+
+        ResetScanMask();
+        if (string.IsNullOrEmpty(SelectedImagePath) && MosaicProject.Count > 0)
+        {
+            SelectAndHighlightPanel(MosaicProject.Panels[0], openDrawer: false);
+            ClearPanelSelection();
+        }
+
+        CurrentWcs = ResolveCanvasWcs();
+        SolvedCoordinatesText = SolvedCenterText();
+        RefreshMosaicProperties();
+        _ = ExecuteAnalyzeAsync();
+        StatusMessage = restored.Count == 1
+            ? (IsTurkish ? $"'{restored[0].Name}' geri getirildi." : $"'{restored[0].Name}' is back.")
+            : (IsTurkish ? $"{restored.Count} fotoğraf geri getirildi." : $"{restored.Count} photos are back.");
+    }
+
+    /// <summary>Opens a stacking result and remembers the frames it was made from.</summary>
+    public async Task OpenStackResultAsync(string path, IReadOnlyList<string> sourceFrames)
+    {
+        await LoadImagesAsync([path], append: true);
+        Library.Find(path)?.SetSourceFrames(sourceFrames);
+    }
+
+    /// <summary>Ends every running place search; after a cancel the photos count as not searched yet.</summary>
+    private void EndPlaceSearch(bool cancelled = false)
+    {
+        foreach (var photo in Library.Photos)
+        {
+            if (photo.Panel.PlaceSearch == PlaceSearch.Running)
+            {
+                photo.Panel.PlaceSearch = cancelled ? PlaceSearch.NotStarted : PlaceSearch.Finished;
+            }
+        }
+    }
     public IReadOnlyList<MosaicPanel> MosaicPanels => MosaicProject.Panels.ToList();
     public int MosaicPanelCount => MosaicProject.Count;
     public bool HasPanels => MosaicProject.Count > 0;
@@ -2230,6 +2323,17 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (wcs == null || width <= 0 || height <= 0) return;
 
+        if (Library.Find(filePath) is { } known && known.Panel.Width == width && known.Panel.Height == height)
+        {
+            // Same photo, new position: its light settings and count stay.
+            known.Panel.Wcs = wcs;
+            known.Panel.TargetName = targetName;
+            known.Panel.PlaceSearch = PlaceSearch.Finished;
+            Library.PlaceOnMap(known);
+            RefreshMosaicProperties();
+            return;
+        }
+
         string name = !string.IsNullOrWhiteSpace(filePath)
             ? Path.GetFileNameWithoutExtension(filePath)
             : $"Panel {MosaicProject.Count + 1}";
@@ -2241,7 +2345,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             height,
             wcs,
             filePath,
-            targetName);
+            targetName)
+        {
+            PlaceSearch = PlaceSearch.Finished
+        };
 
         panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
         panel.PropertyChanged += OnMosaicPanelPropertyChanged;
@@ -2251,7 +2358,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             panel.DisplayBaseSkiaBitmap = CreateDownscaledSkiaProxy(_originalSkBitmap, 1600);
         }
-        MosaicProject.AddOrUpdatePanel(panel);
+        Library.Add(panel);
         RefreshMosaicProperties();
     }
 
@@ -2291,6 +2398,21 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     private void ExecuteClearMosaic()
     {
         if (BlockedByExport()) return;
+        foreach (var photo in Library.Photos)
+        {
+            photo.Panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
+            photo.Panel.DisplayBaseSkiaBitmap = null;
+        }
+        Library.Clear();
+        ResetWorkspace();
+        StatusMessage = IsTurkish
+            ? "Tüm fotoğraflar kaldırıldı. Dosyalarınız yerinde duruyor."
+            : "All photos removed. Your files are untouched.";
+    }
+
+    /// <summary>Returns the viewer to its empty state. The map must hold no photos any more.</summary>
+    private void ResetWorkspace()
+    {
         _importCts?.Cancel();
         _displayRefreshCts?.Cancel();
         _analysisCts?.Cancel();
@@ -2298,12 +2420,6 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             IsLoading = false;
         }
-        foreach (var p in MosaicProject.Panels)
-        {
-            p.PropertyChanged -= OnMosaicPanelPropertyChanged;
-            p.DisplayBaseSkiaBitmap = null;
-        }
-        MosaicProject.Clear();
         DetectionOverlay.ClearPanelCache();
         ResetScanMask();
         SelectedMosaicPanel = null;
@@ -2332,8 +2448,6 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         RefreshMosaicProperties();
         MosaicTextureRevision++;
         RequestInvalidateOverlay?.Invoke();
-
-        StatusMessage = IsTurkish ? "Tüm fotoğraflar ve mozaik temizlendi." : "All photos and mosaic cleared.";
     }
     public ICommand ToggleLanguageCommand { get; }
     private bool _isInspectorOpen = true;
@@ -3420,11 +3534,11 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
             if (!append)
             {
-                foreach (var oldPanel in MosaicProject.Panels)
+                foreach (var old in Library.Photos)
                 {
-                    oldPanel.PropertyChanged -= OnMosaicPanelPropertyChanged;
+                    old.Panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
                 }
-                MosaicProject.Clear();
+                Library.Clear(canUndo: false);
                 DetectionOverlay.ClearPanelCache();
                 ResetScanMask();
                 SelectedMosaicPanel = null;
@@ -3607,7 +3721,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
                 panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
                 panel.PropertyChanged += OnMosaicPanelPropertyChanged;
-                MosaicProject.AddPanel(panel);
+                panel.PlaceSearch = PlaceSearch.Running;
+                Library.Add(panel);
                 newlyAdded.Add(panel);
             }
 
@@ -3806,6 +3921,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
+        EndPlaceSearch();
         RefreshMosaicProperties();
 
         CurrentWcs = ResolveCanvasWcs();
@@ -3832,8 +3948,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         finally
         {
+            EndPlaceSearch(cancelled: true);
             _isBatchImporting = false;
             IsLoading = false;
+            CommandManager.InvalidateRequerySuggested();
         }
     }
 
@@ -3912,6 +4030,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var p = MosaicProject.Panels[i];
             if (string.IsNullOrEmpty(p.FilePath)) continue;
+            p.PlaceSearch = PlaceSearch.Running;
 
             StatusMessage = IsTurkish
                 ? $"🔭 [{i + 1}/{MosaicProject.Count}] '{p.Name}' plate solving..."
@@ -4042,6 +4161,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
+        EndPlaceSearch();
         if (MosaicProject.Count == 0) return;
         CurrentWcs = ResolveCanvasWcs();
         SolvedCoordinatesText = SolvedCenterText();
@@ -5095,6 +5215,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
                 : null;
             var solverStars = MosaicProject.Count <= 1 ? ToImageSpace(VisibleObjects, previousWcs) : VisibleObjects;
 
+            if (previousPanel != null) previousPanel.PlaceSearch = PlaceSearch.Running;
             string solvingPath = SelectedImagePath;
             var result = await _plateSolver.SolveAsync(
                 solvingPath,
@@ -5228,6 +5349,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             else
             {
+                if (previousPanel != null) previousPanel.EstimatedTarget = result.EstimatedTarget;
                 if (previousWcs == null)
                 {
                     CurrentWcs = null;
@@ -5244,6 +5366,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         finally
         {
+            EndPlaceSearch();
             IsPlateSolving = false;
             CommandManager.InvalidateRequerySuggested();
         }

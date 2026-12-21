@@ -52,8 +52,8 @@ public class UnifiedProjectionAndPhotoManagerTests
         Assert.False(panelWithoutWcs.IsSolved);
         Assert.Equal("-", panelWithoutWcs.CenterCoordinatesText);
         Assert.True(
-            panelWithoutWcs.StatusText.Contains("Hizalanıyor", StringComparison.OrdinalIgnoreCase) ||
-            panelWithoutWcs.StatusText.Contains("Aligning", StringComparison.OrdinalIgnoreCase));
+            panelWithoutWcs.StatusText.Contains("Yeri aranmadı", StringComparison.OrdinalIgnoreCase) ||
+            panelWithoutWcs.StatusText.Contains("Place not searched", StringComparison.OrdinalIgnoreCase));
 
         var wcs = new WcsMatrix(new CelestialCoordinates(305.55, 40.25), 960, 540, 2.0, 0.0, 1920, 1080);
         var panelSolved = new MosaicPanel("p_solved", "Sadr Star Field", 1920, 1080, wcs, "sadr.png", targetName: "Sadr");

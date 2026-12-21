@@ -51,7 +51,7 @@ public partial class MainWindow : Window
         if (Vm is not { } vm) return;
         if (_stackingWindow == null)
         {
-            _stackingWindow = new StackingWindow(this, vm.IsTurkish, path => vm.LoadImagesAsync([path], append: true));
+            _stackingWindow = new StackingWindow(this, vm.IsTurkish, vm.OpenStackResultAsync);
             _stackingWindow.Closed += (_, _) => _stackingWindow = null;
             _stackingWindow.Show();
         }
@@ -724,6 +724,14 @@ public partial class MainWindow : Window
             if (Vm != null && Vm.ToggleExportPanelCommand.CanExecute(null))
             {
                 Vm.ToggleExportPanelCommand.Execute(null);
+                e.Handled = true;
+            }
+        }
+        else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && e.OriginalSource is not TextBox)
+        {
+            if (Vm != null && Vm.UndoRemovalCommand.CanExecute(null))
+            {
+                Vm.UndoRemovalCommand.Execute(null);
                 e.Handled = true;
             }
         }

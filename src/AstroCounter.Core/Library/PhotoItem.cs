@@ -1,0 +1,24 @@
+namespace AstroCounter.Core.Library;
+
+using AstroCounter.Core.Astrometry;
+
+/// <summary>
+/// One photo of the user. Every section of the app shows this same record, so a change made in one place is
+/// seen everywhere. The panel holds position, light settings and star count; it stays with the photo while the
+/// photo is off the map, which is why putting it back needs no new search.
+/// </summary>
+public sealed class PhotoItem
+{
+    public PhotoItem(MosaicPanel panel) => Panel = panel ?? throw new ArgumentNullException(nameof(panel));
+
+    public MosaicPanel Panel { get; }
+    public string Id => Panel.Id;
+    public string Name => Panel.Name;
+    public string? FilePath => Panel.FilePath;
+
+    /// <summary>The frames this photo was combined from; empty for an ordinary photo.</summary>
+    public IReadOnlyList<string> SourceFrames { get; private set; } = [];
+    public bool IsStack => SourceFrames.Count > 0;
+
+    public void SetSourceFrames(IEnumerable<string> paths) => SourceFrames = paths.ToList();
+}

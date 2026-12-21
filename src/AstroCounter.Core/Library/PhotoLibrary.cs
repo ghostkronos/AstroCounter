@@ -1,0 +1,137 @@
+namespace AstroCounter.Core.Library;
+
+using AstroCounter.Core.Astrometry;
+
+/// <summary>
+/// All photos the user has added, and which of them are on the map. Files on disk are never changed or deleted.
+/// The last removal can be undone. Not thread safe: use it from the UI thread.
+/// </summary>
+public sealed class PhotoLibrary(MosaicProject map)
+{
+    private sealed record Removed(PhotoItem Item, int LibraryIndex, int MapIndex);
+
+    private readonly List<PhotoItem> _photos = [];
+    private List<Removed> _lastRemoval = [];
+
+    public MosaicProject Map { get; } = map ?? throw new ArgumentNullException(nameof(map));
+    public IReadOnlyList<PhotoItem> Photos => _photos;
+    public bool CanUndo => _lastRemoval.Count > 0;
+
+    /// <summary>Raised after photos were added, removed, restored or moved on or off the map.</summary>
+    public event Action? Changed;
+
+    public bool IsOnMap(PhotoItem photo) => Map.IndexOf(photo.Panel) >= 0;
+
+    public PhotoItem? Find(MosaicPanel panel) => _photos.Find(p => ReferenceEquals(p.Panel, panel));
+
+    public PhotoItem? Find(string? path) =>
+        string.IsNullOrEmpty(path) ? null : _photos.Find(p => SameFile(p.FilePath, path));
+
+    /// <summary>
+    /// Adds a photo and shows it. A file that is already in the library is replaced in place, so there is never a
+    /// second copy of it.
+    /// </summary>
+    public PhotoItem Add(MosaicPanel panel)
+    {
+        ArgumentNullException.ThrowIfNull(panel);
+        if (Find(panel) is { } known)
+        {
+            Map.AddPanel(panel);
+            return known;
+        }
+
+        var item = new PhotoItem(panel);
+        if (Find(panel.FilePath) is { } old)
+        {
+            item.SetSourceFrames(old.SourceFrames);
+            _photos[_photos.IndexOf(old)] = item;
+            int layer = Map.IndexOf(old.Panel);
+            Map.RemovePanel(old.Panel);
+            Map.InsertPanel(layer < 0 ? Map.Count : layer, panel);
+        }
+        else
+        {
+            _photos.Add(item);
+            Map.AddPanel(panel);
+        }
+
+        Changed?.Invoke();
+        return item;
+    }
+
+    /// <summary>Puts a photo on the map. Refused while its place in the sky is unknown.</summary>
+    public bool PlaceOnMap(PhotoItem photo)
+    {
+        if (!_photos.Contains(photo) || !photo.Panel.IsSolved) return false;
+        if (IsOnMap(photo)) return true;
+        Map.AddPanel(photo.Panel);
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Takes photos off the map. They stay in the library with their position and settings.</summary>
+    public void TakeOffMap(params PhotoItem[] photos) => Take(photos.Where(IsOnMap), fromLibrary: false);
+
+    /// <summary>Removes photos from the library and the map.</summary>
+    public void Remove(params PhotoItem[] photos) => Take(photos, fromLibrary: true);
+
+    /// <summary>Removes every photo.</summary>
+    public void Clear(bool canUndo = true)
+    {
+        Take(_photos, fromLibrary: true);
+        Map.Clear();
+        if (!canUndo) _lastRemoval = [];
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Reverts the last removal, at the old places and layers. A photo whose file has been added again meanwhile
+    /// is left as it is now.
+    /// </summary>
+    public IReadOnlyList<PhotoItem> Undo()
+    {
+        var restored = new List<PhotoItem>();
+        var entries = _lastRemoval;
+        _lastRemoval = [];
+
+        foreach (var r in entries.OrderBy(r => r.LibraryIndex))
+        {
+            if (!_photos.Contains(r.Item))
+            {
+                if (Find(r.Item.FilePath) != null) continue;
+                _photos.Insert(Math.Min(r.LibraryIndex, _photos.Count), r.Item);
+            }
+
+            restored.Add(r.Item);
+        }
+
+        foreach (var r in entries.Where(r => r.MapIndex >= 0 && restored.Contains(r.Item)).OrderBy(r => r.MapIndex))
+        {
+            Map.InsertPanel(r.MapIndex, r.Item.Panel);
+        }
+
+        if (entries.Count > 0) Changed?.Invoke();
+        return restored;
+    }
+
+    private void Take(IEnumerable<PhotoItem> photos, bool fromLibrary)
+    {
+        var taken = photos.Where(_photos.Contains).Distinct()
+            .Select(p => new Removed(p, _photos.IndexOf(p), Map.IndexOf(p.Panel)))
+            .ToList();
+        // Nothing removed: an earlier removal stays undoable.
+        if (taken.Count == 0) return;
+
+        foreach (var r in taken)
+        {
+            Map.RemovePanel(r.Item.Panel);
+            if (fromLibrary) _photos.Remove(r.Item);
+        }
+
+        _lastRemoval = taken;
+        Changed?.Invoke();
+    }
+
+    private static bool SameFile(string? a, string b) =>
+        !string.IsNullOrEmpty(a) && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+}
