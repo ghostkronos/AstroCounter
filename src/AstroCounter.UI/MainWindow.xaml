@@ -1624,6 +1624,18 @@
 
                     <ScrollViewer x:Name="MosaicCardsScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto" MaxHeight="390">
                         <StackPanel>
+                            <Border Background="#2A1E08" BorderBrush="#92600A" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7"
+                                    Visibility="{Binding HasMissingPhotos, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding MissingPhotosText}" Foreground="#FDE68A" FontSize="11" TextWrapping="Wrap"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                        <Button Content="{Binding L_FindFile}" Command="{Binding FindMissingFileCommand}"
+                                                Style="{StaticResource PrimaryButtonStyle}" Padding="10,4" FontSize="10.5" Margin="0,0,6,0"/>
+                                        <Button Content="{Binding L_RemoveMissing}" Command="{Binding RemoveMissingPhotosCommand}"
+                                                Style="{StaticResource ModernButtonStyle}" Padding="10,4" FontSize="10.5"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                             <TextBlock Text="{Binding L_EmptyMosaic}"
                                        Foreground="#64748B" FontSize="11" FontStyle="Italic" Margin="8,18"
                                        HorizontalAlignment="Center"

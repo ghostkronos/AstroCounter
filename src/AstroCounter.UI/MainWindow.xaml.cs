@@ -106,6 +106,7 @@ public partial class MainWindow : Window
         };
 
         ApplyToolCursor();
+        Loaded += (_, _) => _ = Vm?.OpenLibraryAsync(AstroCounter.Core.Library.LibraryStore.DefaultFolder);
     }
 
     private void ScrollToMosaicPanel(AstroCounter.Core.Astrometry.MosaicPanel panel)

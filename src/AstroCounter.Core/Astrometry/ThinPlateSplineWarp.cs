@@ -70,6 +70,32 @@ public sealed class ThinPlateSplineWarp
         RmsResidualPixels = rmsRes;
     }
 
+    /// <summary>All numbers of the fitted model, for saving. <see cref="FromData"/> gives back the same model.</summary>
+    public double[] ToData() =>
+    [
+        _normRadius, MaxDisplacementPixels, RmsResidualPixels,
+        _ax0, _ax1, _ax2, _ay0, _ay1, _ay2, _invAx0, _invAx1, _invAx2, _invAy0, _invAy1, _invAy2,
+        .. _wx, .. _wy, .. _invWx, .. _invWy, .. _ctrlX, .. _ctrlY, .. _tgtX, .. _tgtY
+    ];
+
+    /// <summary>Rebuilds a model written by <see cref="ToData"/>.</summary>
+    /// <exception cref="ArgumentException">The numbers cannot be such a model.</exception>
+    public static ThinPlateSplineWarp FromData(double[] d)
+    {
+        const int head = 15;
+        if (d == null || d.Length <= head || (d.Length - head) % 8 != 0 || !(d[0] > 0))
+        {
+            throw new ArgumentException("Not a saved lens correction.", nameof(d));
+        }
+
+        int n = (d.Length - head) / 8;
+        double[] Part(int i) => d[(head + (i * n))..(head + ((i + 1) * n))];
+        return new ThinPlateSplineWarp(
+            Part(0), Part(1), d[3], d[4], d[5], d[6], d[7], d[8],
+            Part(2), Part(3), d[9], d[10], d[11], d[12], d[13], d[14],
+            Part(4), Part(5), Part(6), Part(7), d[0], d[1], d[2]);
+    }
+
     /// <summary>
     /// Fits a Thin Plate Spline warping model from matched star pairs.
     /// Returns null if fewer than 4 non-collinear star pairs are provided.

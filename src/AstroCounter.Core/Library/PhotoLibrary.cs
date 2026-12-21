@@ -40,7 +40,7 @@ public sealed class PhotoLibrary(MosaicProject map)
             return known;
         }
 
-        var item = new PhotoItem(panel);
+        var item = new PhotoItem(panel) { Stamp = FileStamp.Of(panel.FilePath) };
         if (Find(panel.FilePath) is { } old)
         {
             item.SetSourceFrames(old.SourceFrames);
@@ -57,6 +57,45 @@ public sealed class PhotoLibrary(MosaicProject map)
 
         Changed?.Invoke();
         return item;
+    }
+
+    /// <summary>Fills the empty library with the photos of the last run, at their old layers.</summary>
+    /// <param name="photos">In list order. Missing ones stay off the map.</param>
+    public void Restore(IReadOnlyList<PhotoItem> photos)
+    {
+        if (_photos.Count > 0) throw new InvalidOperationException("The library is not empty.");
+        _photos.AddRange(photos);
+        foreach (var photo in photos.Where(p => p.OnMapWhenFound && !p.IsMissing).OrderBy(p => p.LayerWhenFound))
+        {
+            Map.AddPanel(photo.Panel);
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>The file of a photo on the map turned out to be gone or unreadable.</summary>
+    public void MarkMissing(PhotoItem photo)
+    {
+        int layer = Map.IndexOf(photo.Panel);
+        photo.IsMissing = true;
+        if (layer >= 0)
+        {
+            photo.OnMapWhenFound = true;
+            photo.LayerWhenFound = layer;
+            Map.RemovePanel(photo.Panel);
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>The file of a missing photo was found: it goes back to where it was.</summary>
+    public void MarkFound(PhotoItem photo, string path)
+    {
+        photo.Panel.FilePath = path;
+        photo.Stamp = FileStamp.Of(path);
+        photo.IsMissing = false;
+        if (photo.OnMapWhenFound) Map.InsertPanel(photo.LayerWhenFound, photo.Panel);
+        Changed?.Invoke();
     }
 
     /// <summary>Puts a photo on the map. Refused while its place in the sky is unknown.</summary>

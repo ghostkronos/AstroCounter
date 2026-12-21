@@ -20,5 +20,15 @@ public sealed class PhotoItem
     public IReadOnlyList<string> SourceFrames { get; private set; } = [];
     public bool IsStack => SourceFrames.Count > 0;
 
+    /// <summary>The file as it was when the photo was added; a later difference means the picture may be another one.</summary>
+    public FileStamp? Stamp { get; set; }
+
+    /// <summary>The file is gone or unreadable. The photo is kept, off the map, until the user finds the file.</summary>
+    public bool IsMissing { get; set; }
+
+    /// <summary>Where a missing photo goes once its file is found.</summary>
+    public bool OnMapWhenFound { get; set; }
+    public int LayerWhenFound { get; set; }
+
     public void SetSourceFrames(IEnumerable<string> paths) => SourceFrames = paths.ToList();
 }
