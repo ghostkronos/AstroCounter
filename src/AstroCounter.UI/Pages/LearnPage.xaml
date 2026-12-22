@@ -2,52 +2,72 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
-        <ResourceDictionary Source="/Theme.xaml"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="PartTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="18"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="#F8FAFC"/>
+                <Setter Property="Margin" Value="0,30,0,12"/>
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+            </Style>
+            <DataTemplate x:Key="Entry">
+                <StackPanel Margin="0,0,24,18">
+                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Body}" FontSize="13.5" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="21" Margin="0,4,0,0"/>
+                </StackPanel>
+            </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
     <ScrollViewer Background="#04070E" VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="40,34,40,30">
-            <TextBlock Text="{Binding L_PageLearn}" FontSize="28" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,18"/>
-            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="18,15" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="{Binding L_HelpSec1Title}" Foreground="#38BDF8" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding L_HelpSec1Body}" Foreground="#CBD5E1" FontSize="13" TextWrapping="Wrap" LineHeight="21"/>
-                </StackPanel>
-            </Border>
+        <StackPanel MaxWidth="900" HorizontalAlignment="Stretch" Margin="40,34,26,40">
+            <TextBlock Text="{Binding L_PageLearn}" FontSize="28" FontWeight="SemiBold" Foreground="#F8FAFC" AutomationProperties.HeadingLevel="Level1"/>
+            <TextBlock Text="{Binding L_LearnIntro}" FontSize="14" Foreground="#A9B7CB" TextWrapping="Wrap" Margin="0,8,0,0"/>
 
-            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="18,15" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="{Binding L_HelpSec2Title}" Foreground="#38BDF8" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding L_HelpSec2Body}" Foreground="#CBD5E1" FontSize="13" TextWrapping="Wrap" LineHeight="21"/>
-                </StackPanel>
-            </Border>
+            <TextBlock Text="{Binding L_LearnSteps}" Style="{StaticResource PartTitle}"/>
+            <ItemsControl ItemsSource="{Binding LearnSteps}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="#0C1526" BorderBrush="#1E2E48" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,14,10">
+                            <DockPanel>
+                                <TextBlock Text="{Binding Number}" FontSize="22" FontWeight="SemiBold" Foreground="#38BDF8" Width="30" VerticalAlignment="Top"/>
+                                <Button DockPanel.Dock="Right" Content="{Binding Button}" Command="{Binding Command}" Style="{StaticResource ModernButtonStyle}" FontSize="12.5" Padding="14,7" Margin="18,0,0,0" VerticalAlignment="Center"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold" Foreground="#F1F5F9"/>
+                                    <TextBlock Text="{Binding Body}" FontSize="13.5" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="21" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
-            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="18,15" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="{Binding L_HelpSec3Title}" Foreground="#FBBF24" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding L_HelpSec3Body}" Foreground="#CBD5E1" FontSize="13" TextWrapping="Wrap" LineHeight="21"/>
-                </StackPanel>
-            </Border>
+            <TextBlock Text="{Binding L_LearnShooting}" Style="{StaticResource PartTitle}"/>
+            <ItemsControl ItemsSource="{Binding LearnShooting}" ItemTemplate="{StaticResource Entry}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
 
-            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="18,15" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="{Binding L_HelpSec4Title}" Foreground="#34D399" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding L_HelpSec4Body}" Foreground="#CBD5E1" FontSize="13" TextWrapping="Wrap" LineHeight="21"/>
-                </StackPanel>
-            </Border>
+            <TextBlock Text="{Binding L_LearnProblems}" Style="{StaticResource PartTitle}"/>
+            <ItemsControl ItemsSource="{Binding LearnProblems}" ItemTemplate="{StaticResource Entry}" Focusable="False"/>
 
-            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="18,15" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="{Binding L_HelpSec5Title}" Foreground="#C084FC" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding L_HelpSec5Body}" Foreground="#CBD5E1" FontSize="13" TextWrapping="Wrap" LineHeight="21"/>
-                </StackPanel>
-            </Border>
+            <TextBlock Text="{Binding L_LearnWords}" Style="{StaticResource PartTitle}"/>
+            <ItemsControl ItemsSource="{Binding LearnWords}" ItemTemplate="{StaticResource Entry}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
 
-            <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="18,15">
-                <StackPanel>
-                    <TextBlock Text="{Binding L_HelpSec6Title}" Foreground="#F472B6" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding L_HelpSec6Body}" Foreground="#CBD5E1" FontSize="13" TextWrapping="Wrap" LineHeight="21"/>
-                </StackPanel>
-            </Border>
+            <TextBlock Text="{Binding L_LearnKeys}" Style="{StaticResource PartTitle}"/>
+            <ItemsControl ItemsSource="{Binding LearnKeys}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,0,0,9">
+                            <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" Foreground="#7DD3FC" Width="160"/>
+                            <TextBlock Text="{Binding Body}" FontSize="13.5" Foreground="#CBD5E1" TextWrapping="Wrap"/>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -121,7 +121,7 @@ public partial class MainViewModel
             // Tried again at the next tick; said once.
             if (!_saveFailed)
             {
-                StatusMessage = IsTurkish ? $"⚠️ Çalışmanız kaydedilemedi: {ex.Message}" : $"⚠️ Your work could not be saved: {ex.Message}";
+                StatusMessage = IsTurkish ? $"Çalışmanız kaydedilemedi: {ex.Message}" : $"Your work could not be saved: {ex.Message}";
             }
 
             _saveFailed = true;
@@ -265,7 +265,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            StatusMessage = IsTurkish ? $"⚠️ Fotoğraflar açılırken hata: {ex.Message}" : $"⚠️ Error while opening photos: {ex.Message}";
+            StatusMessage = IsTurkish ? $"Fotoğraflar açılırken hata: {ex.Message}" : $"Error while opening photos: {ex.Message}";
         }
         finally
         {

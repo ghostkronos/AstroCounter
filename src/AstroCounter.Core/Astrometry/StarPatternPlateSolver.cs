@@ -383,7 +383,7 @@ public class StarPatternPlateSolver : IPlateSolver
                     : $"Failure Reason: Could not extract star pattern ({count} stars found). Image may be underexposed (at least 6 reference stars required).";
 
                 return PlateSolvingResult.Failed(
-                    tr ? "Yıldız üçgen eşlemesi için yeterli yıldız bulunamadı." : "Insufficient stars detected for triangle pattern matching.",
+                    tr ? "Fotoğrafta yer bulmaya yetecek kadar yıldız görünmüyor." : "Too few stars can be seen in the photo to find its place.",
                     sw.Elapsed,
                     diagnosticReason: diag);
             }
@@ -453,8 +453,8 @@ public class StarPatternPlateSolver : IPlateSolver
                 else if (anyCandidate)
                 {
                     diagnostic = tr
-                        ? "Hata Nedeni: Gökyüzünde benzeyen yerler var, ancak fotoğraftaki yıldızlar hiçbirini kesin olarak doğrulamadı. Yanlış yer göstermemek için sonuç verilmedi."
-                        : "Failure Reason: Some places in the sky look similar, but the stars in the photo did not clearly confirm any of them. No place is given rather than a wrong one.";
+                        ? "Gökyüzünde benzeyen yerler var, ancak fotoğraftaki yıldızlar hiçbirini kesin olarak doğrulamadı. Yanlış yer göstermemek için sonuç verilmedi."
+                        : "Some places in the sky look similar, but the stars in the photo did not clearly confirm any of them. No place is given rather than a wrong one.";
                 }
                 else if (imageWidth >= 6000 || imageHeight >= 6000)
                 {
@@ -470,7 +470,7 @@ public class StarPatternPlateSolver : IPlateSolver
                 }
 
                 return PlateSolvingResult.Failed(
-                    tr ? "Yıldız konumlarından eşleşen gökyüzü üçgen deseni bulunamadı." : "No matching sky triangle pattern found from star positions.",
+                    tr ? "Fotoğraftaki yıldızlar yıldız haritasıyla eşleşmedi." : "The stars in the photo did not match the star map.",
                     sw.Elapsed,
                     diagnosticReason: diagnostic);
             }
@@ -480,8 +480,8 @@ public class StarPatternPlateSolver : IPlateSolver
             {
                 double pct = Math.Abs(bestWcs.RadialDistortionK1) * 100.0;
                 warningMsg = tr
-                    ? $"Geniş açı optik fıçı distorsiyonu (barrel distortion) algılandı (köşelerde %{pct:F1} radyal sapma). WCS koordinatları radyal polinom ile otomatik uyarlandı."
-                    : $"Wide-angle optical barrel distortion detected ({pct:F1}% radial corner drift). WCS coordinates automatically adapted with radial polynomial.";
+                    ? $"Objektif kenarları büküyor (köşelerde %{pct:F1}); yer hesabı buna göre düzeltildi."
+                    : $"The lens bends the edges ({pct:F1}% in the corners); the place was corrected for it.";
             }
 
             double fovH = bestWcs.FovHeightDegrees;
@@ -506,7 +506,7 @@ public class StarPatternPlateSolver : IPlateSolver
 
     private static string NearestConstellation(CelestialCoordinates at, bool turkish)
     {
-        var line = ConstellationCatalog.Lines.MinBy(l => Math.Min(at.AngularDistanceTo(l.Start), at.AngularDistanceTo(l.End)));
+        var line = ConstellationCatalog.Nearest(at);
         return turkish ? line.ConstellationNameTr : line.ConstellationName;
     }
 

@@ -33,7 +33,7 @@ public partial class MainViewModel
             }
             catch (Exception ex)
             {
-                StatusMessage = IsTurkish ? $"⚠️ Beklenmeyen hata: {ex.Message}" : $"⚠️ Unexpected error: {ex.Message}";
+                StatusMessage = IsTurkish ? $"Beklenmeyen hata: {ex.Message}" : $"Unexpected error: {ex.Message}";
             }
             finally
             {

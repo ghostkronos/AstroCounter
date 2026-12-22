@@ -396,10 +396,10 @@
                 <DockPanel>
                     <Border DockPanel.Dock="Top" BorderBrush="#162136" BorderThickness="0,0,0,1" Padding="10,8">
                         <UniformGrid Rows="1">
-                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabPhotos}" IsChecked="{Binding IsSkyPhotosTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12.5"/>
-                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabLayers}" IsChecked="{Binding IsSkyLayersTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12.5"/>
-                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabCount}" IsChecked="{Binding IsSkyCountTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12.5"/>
-                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabExport}" IsChecked="{Binding IsSkyExportTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12.5"/>
+                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabPhotos}" IsChecked="{Binding IsSkyPhotosTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12" Margin="0"/>
+                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabLayers}" IsChecked="{Binding IsSkyLayersTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12" Margin="0"/>
+                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabCount}" IsChecked="{Binding IsSkyCountTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12" Margin="0"/>
+                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabExport}" IsChecked="{Binding IsSkyExportTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12" Margin="0"/>
                         </UniformGrid>
                     </Border>
                     <Grid Margin="14,14,10,12">
@@ -440,8 +440,8 @@
                         <Border Background="#0B162C" BorderBrush="#1C3A60" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,2"
                                 Visibility="{Binding HasMosaicCountResult, Converter={StaticResource BoolToVis}}">
                             <DockPanel LastChildFill="True">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding MosaicOverlapStarsCount, StringFormat='{}↔ {0:N0}'}" FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding MosaicUniqueStarsCount, StringFormat='{}🌌 {0:N0}'}" FontSize="12" FontWeight="Bold" Foreground="#34D399" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding MosaicOverlapStarsCount, StringFormat='{}{0:N0}'}" ToolTip="{Binding L_SharedStarsToolTip}" FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding MosaicUniqueStarsCount, StringFormat='{}★ {0:N0}'}" ToolTip="{Binding L_TotalObjects}" FontSize="12" FontWeight="Bold" Foreground="#34D399" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Border>
                     </StackPanel>
@@ -679,7 +679,7 @@
                                     <TextBlock Text="{Binding AnomalyCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FDA4AF"/>
                                 </StackPanel>
                                 <TextBlock Text="{Binding DiagnosticWarningText}" FontSize="12.5" Foreground="#FBBF24" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding HasDiagnosticWarning, Converter={StaticResource BoolToVis}}"/>
-                                <TextBlock FontSize="12" Foreground="#8395AF" Margin="0,10,0,0"><Run Text="{Binding ProcessingTimeText, Mode=OneWay}"/> · <Run Text="{Binding TileCountText, Mode=OneWay}"/></TextBlock>
+                                <TextBlock FontSize="12" Foreground="#8395AF" Margin="0,10,0,0" ToolTip="{Binding HardwareInfo}"><Run Text="{Binding ProcessingTimeText, Mode=OneWay}"/> · <Run Text="{Binding TileCountText, Mode=OneWay}"/></TextBlock>
 
                                 <TextBlock Text="{Binding Photo.L_Sensitivity}" FontSize="13" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="0,18,0,8"/>
                     <Border Background="#0B1528" BorderBrush="#1C3960" BorderThickness="1" CornerRadius="8" Padding="9,5.5" Margin="0,0,0,8"
@@ -901,10 +901,6 @@
                                 Style="{StaticResource ModernButtonStyle}" Padding="10,2.5" Margin="0,0,10,0" FontSize="11"/>
                         <TextBlock Text="{Binding StatusMessage}" Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
-
-                    <Border Grid.Column="1" Visibility="{Binding IsSkyPage, Converter={StaticResource BoolToVis}}" Background="#0A1426" BorderBrush="#1A2B45" BorderThickness="1" CornerRadius="7" Padding="8,2.5" Margin="10,0,14,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding HardwareInfo}" Foreground="#34D399" FontWeight="SemiBold" FontSize="10"/>
-                    </Border>
 
                     <StackPanel Grid.Column="2" Visibility="{Binding IsSkyPage, Converter={StaticResource BoolToVis}}" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding L_CursorLabel}" Foreground="#64748B" FontSize="11"/>

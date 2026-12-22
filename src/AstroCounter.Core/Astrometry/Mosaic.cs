@@ -319,7 +319,7 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
         get
         {
             bool tr = CataloguePlateSolver.UseTurkishLanguage;
-            if (IsSolved) return !string.IsNullOrWhiteSpace(TargetName) ? $"✅ {TargetName}" : (tr ? "✅ Yeri bulundu" : "✅ Place found");
+            if (IsSolved) return ConstellationCatalog.Around(Wcs!.CenterCoordinates);
             if (_placeSearch == PlaceSearch.Running) return tr ? "Yeri aranıyor…" : "Finding its place…";
             if (_placeSearch == PlaceSearch.NotStarted) return tr ? "Yeri aranmadı" : "Place not searched yet";
             if (EstimatedTarget != null) return tr ? $"Tahmin: {EstimatedTarget}" : $"Guess: {EstimatedTarget}";
@@ -332,7 +332,7 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
     /// <summary>"-" while the place is unknown: an unsolved photo only carries a placeholder position.</summary>
     public string CenterCoordinatesText => IsSolved ? $"{Wcs!.CenterCoordinates.FormatRa()}  {Wcs.CenterCoordinates.FormatDec()}" : "-";
     public string ResolutionText => $"{Width} × {Height} px";
-    public string L_OpacityLabel => CataloguePlateSolver.UseTurkishLanguage ? "Opaklık:" : "Opacity:";
+    public string L_OpacityLabel => CataloguePlateSolver.UseTurkishLanguage ? "Görünürlük:" : "Solid:";
 
     public string FormatBadgeText
     {
@@ -342,12 +342,12 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
             string ext = System.IO.Path.GetExtension(FilePath ?? string.Empty).ToLowerInvariant();
             return ext switch
             {
-                ".jpg" or ".jpeg" or ".webp" => tr ? "⚠️ JPEG Kayıplı" : "⚠️ Lossy JPEG",
-                ".png" => tr ? "PNG Kayıpsız" : "Lossless PNG",
-                ".tif" or ".tiff" => tr ? "TIFF Kayıpsız" : "Lossless TIFF",
-                ".fits" or ".fit" or ".fts" => tr ? "FITS Bilimsel" : "Scientific FITS",
-                ".cr2" or ".cr3" or ".nef" or ".arw" or ".dng" => tr ? "RAW Kayıpsız" : "Lossless RAW",
-                _ => tr ? "Format Bilinmiyor" : "Unknown Format"
+                ".jpg" or ".jpeg" or ".webp" => tr ? "JPG" : "JPG",
+                ".png" => tr ? "PNG" : "PNG",
+                ".tif" or ".tiff" => tr ? "TIFF" : "TIFF",
+                ".fits" or ".fit" or ".fts" => tr ? "FITS" : "FITS",
+                ".cr2" or ".cr3" or ".nef" or ".arw" or ".dng" => tr ? "Ham (DNG)" : "Raw (DNG)",
+                _ => tr ? "Başka tür" : "Other type"
             };
         }
     }
@@ -361,19 +361,19 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
             return ext switch
             {
                 ".jpg" or ".jpeg" or ".webp" => tr
-                    ? "JPEG sıkıştırma artefaktları içerir; otomatik güven eşiği gürültüyü önlemek için daha dikkatli (yüksek) seçilir."
-                    : "Contains lossy JPEG compression artifacts; auto-confidence uses a stricter threshold to suppress block noise.",
-                ".png" => tr ? "Kayıpsız 8/16-bit RGB format." : "Lossless 8/16-bit RGB format.",
+                    ? "Küçültmek için sıkıştırılmış dosya; en sönük yıldızlar kaybolmuş olabilir."
+                    : "Compressed to make it small; the faintest stars may be lost.",
+                ".png" => tr ? "Görüntüyü olduğu gibi saklar." : "Keeps the picture as it is.",
                 ".tif" or ".tiff" => tr
-                    ? "Kayıpsız yüksek dinamik aralıklı astrofotografi formatı. Doğru fotometri için idealdir."
-                    : "Lossless high-dynamic-range astrophotography format. Ideal for accurate photometry.",
+                    ? "Görüntüyü olduğu gibi saklar; sönük yıldızlar için iyidir."
+                    : "Keeps the picture as it is, which is good for faint stars.",
                 ".fits" or ".fit" or ".fts" => tr
-                    ? "16/32-bit lineer bilimsel astronomik FITS veri formatı."
-                    : "16/32-bit linear scientific astronomical FITS data format.",
+                    ? "Gökbilim kameralarının dosya türü."
+                    : "The file type of astronomy cameras.",
                 ".cr2" or ".cr3" or ".nef" or ".arw" or ".dng" => tr
-                    ? "Kamera ham sensör verisi (RAW)."
-                    : "Camera raw sensor data (RAW).",
-                _ => tr ? "Görsel formatı." : "Image format."
+                    ? "Kameranın hiç işlemediği ham dosya; en çok ayrıntı buradadır."
+                    : "The unprocessed file of the camera, with the most detail.",
+                _ => tr ? "Fotoğraf dosyası." : "Picture file."
             };
         }
     }

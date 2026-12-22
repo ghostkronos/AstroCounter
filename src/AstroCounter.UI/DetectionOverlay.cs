@@ -1279,7 +1279,7 @@ public sealed class DetectionOverlay : FrameworkElement
 
                 if (!labelBounds.IsEmpty && labelBounds.Contains(mx, my))
                 {
-                    string text = line.DisplayName.ToUpperInvariant();
+                    string text = line.DisplayNameInCapitals;
                     var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                         typeface, labelFontSize, ConstellationTextBrush, dpi);
 
@@ -1935,8 +1935,8 @@ public sealed class DetectionOverlay : FrameworkElement
                     {
                         // Surface unsolved warning neatly in bottom corner without obstructing sky dome
                         string badge = trLang
-                            ? $"⚠️ [{p.Name}] Hizalanamadı — Katalog/Yıldız Eşleşmesi Yok"
-                            : $"⚠️ [{p.Name}] Unsolved — No Catalog/Star Match";
+                            ? $"{p.Name}: gökyüzündeki yeri bilinmiyor"
+                            : $"{p.Name}: its place in the sky is not known";
                         var ft = new FormattedText(badge, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                             typeface, labelFontSize, MakeBrush(251, 191, 36, 255), dpi);
                         double bx = 14.0 * inv;
@@ -2025,10 +2025,10 @@ public sealed class DetectionOverlay : FrameworkElement
             {
                 bool trLang = CataloguePlateSolver.UseTurkishLanguage;
                 string badge = p.IsSolved
-                    ? $"🎯 [{p.Name}] ({p.Width}x{p.Height})"
+                    ? p.Name
                     : (trLang
-                        ? $"⚠️ [{p.Name}] Hizalanamadı — Katalog/Yıldız Eşleşmesi Yok"
-                        : $"⚠️ [{p.Name}] Unsolved — No Catalog/Star Match");
+                        ? $"{p.Name}: gökyüzündeki yeri bilinmiyor"
+                        : $"{p.Name}: its place in the sky is not known");
                 var badgeBrush = p.IsSolved ? MakeBrush(56, 189, 248, 255) : MakeBrush(251, 191, 36, 255);
                 var ft = new FormattedText(badge, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                     typeface, labelFontSize, badgeBrush, dpi);
@@ -2100,7 +2100,7 @@ public sealed class DetectionOverlay : FrameworkElement
         bx = Math.Clamp(bx + (4.0 * inv), 8.0 * inv, Math.Max(8.0 * inv, width - (220.0 * inv)));
         by = Math.Clamp(by + (4.0 * inv), 8.0 * inv, Math.Max(8.0 * inv, height - (32.0 * inv)));
 
-        string badge = $"🎯 [{panel.Name}] ({panel.Width}x{panel.Height})";
+        string badge = panel.Name;
         var ft = new FormattedText(badge, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             typeface, labelFontSize, MakeBrush(56, 189, 248, 255), dpi);
         var bgRect = new Rect(bx, by, ft.Width + (8.0 * inv), ft.Height + (4.0 * inv));
