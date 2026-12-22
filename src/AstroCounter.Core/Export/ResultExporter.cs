@@ -2123,8 +2123,8 @@ public static class ResultExporter
         string title = WatermarkBrand;
         // Without a count the photo's stars were not counted, which is not the same as none found.
         string countText = detectedCount == null ? "" : useTurkish
-            ? $"{detectedCount:N0} Gök Cismi Tespit Edildi"
-            : $"{detectedCount:N0} Celestial Objects Detected";
+            ? $"{Numbers.Grouped(detectedCount)} Gök Cismi Tespit Edildi"
+            : $"{Numbers.Grouped(detectedCount)} Celestial Objects Detected";
         string metaText = isPanorama
             ? $"360° • {w}×{h}"
             : $"{w}×{h} px";

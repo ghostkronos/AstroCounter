@@ -726,7 +726,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
             if (_noise == null) return _justCounted ? T("Doğruluk ölçülemedi (gökyüzü tam siyah)", "Accuracy unknown (sky is pure black)") : "";
             int wrong = Math.Min(_filtered.TotalCount, AutoConfidenceCalculator.EstimateFalseCount(_noise, Panel!.ConfidenceThreshold));
             return wrong == 0 ? T("✓ Yanlış sayım beklenmiyor", "✓ No false detections expected")
-                : T($"Tahminen {wrong:N0} tanesi gürültü", $"About {wrong:N0} may be noise");
+                : T($"Tahminen {Numbers.Grouped(wrong)} tanesi gürültü", $"About {Numbers.Grouped(wrong)} may be noise");
         }
     }
 

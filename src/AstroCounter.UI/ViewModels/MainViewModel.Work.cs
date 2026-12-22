@@ -27,8 +27,8 @@ public partial class MainViewModel
     /// <summary>A panel takes the right side of the page, so what lies over the page moves beside it.</summary>
     public bool IsSidePanelShown => (IsSkyPage && IsSkyPanelOpen) || (IsPhotoPage && _photo is { IsCombineStep: false });
 
-    public string MosaicUniqueText => IsTurkish ? $"{MosaicUniqueStarsCount:N0} yıldız" : $"{MosaicUniqueStarsCount:N0} stars";
-    public string MosaicSharedText => IsTurkish ? $"{MosaicOverlapStarsCount:N0} ortak" : $"{MosaicOverlapStarsCount:N0} shared";
+    public string MosaicUniqueText => IsTurkish ? $"{AstroCounter.Core.Models.Numbers.Grouped(MosaicUniqueStarsCount)} yıldız" : $"{AstroCounter.Core.Models.Numbers.Grouped(MosaicUniqueStarsCount)} stars";
+    public string MosaicSharedText => IsTurkish ? $"{AstroCounter.Core.Models.Numbers.Grouped(MosaicOverlapStarsCount)} ortak" : $"{AstroCounter.Core.Models.Numbers.Grouped(MosaicOverlapStarsCount)} shared";
 
     private System.Collections.Generic.IReadOnlyList<AstroCounter.Core.Astrometry.MosaicPanel> _mapCards = [];
     /// <summary>The photos on the map for the list beside it. The same list while the photos are the same, so that their cards stay.</summary>
@@ -57,6 +57,9 @@ public partial class MainViewModel
         if (name is nameof(IsSkyPage) or nameof(IsSkyPanelOpen) or nameof(IsPhotoPage)) OnPropertyChanged(nameof(IsSidePanelShown));
         if (name is nameof(MosaicPanels)) OnPropertyChanged(nameof(MapCards));
         if (name is nameof(MosaicUniqueStarsCount)) OnPropertyChanged(nameof(MosaicUniqueText));
+        if (name is nameof(MosaicUniqueStarsCount) or nameof(PhotoCards) || (name is nameof(IsLoading) && !IsLoading)) OnUi(ReviewLogbookSoon);
+        if (name is nameof(HasLibraryPhotos) || (name is nameof(IsLoading) && !IsLoading)) OnUi(OfferTourSoon);
+        if (all) OnUi(TellTour);
         if (name is nameof(MosaicOverlapStarsCount)) OnPropertyChanged(nameof(MosaicSharedText));
 
         if (all || name is nameof(IsLoading) or nameof(BusyText) or nameof(StatusMessage) or nameof(ProgressValue) or nameof(HasWaiting) or nameof(IsBusyStacking)
@@ -67,11 +70,18 @@ public partial class MainViewModel
         }
     }
 
+    private static void OnUi(Action action)
+    {
+        if (App.Current?.Dispatcher is { } ui && !ui.CheckAccess()) ui.BeginInvoke(action);
+        else action();
+    }
+
     /// <summary>The photo page changed between combining frames and one of its other steps.</summary>
     internal void OnPhotoStepChanged()
     {
         OnPropertyChanged(nameof(IsSidePanelShown));
         UpdateWork();
+        OfferTourSoon();
     }
 
     private void UpdateWork()

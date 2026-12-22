@@ -45,6 +45,9 @@ public partial class MainViewModel
             for (int i = 0; i < photos.Count; i++) photos[i].Thumbnail = thumbnails[i];
         }
 
+        _canOfferTours = true;
+        OfferTourSoon();
+        ReviewLogbookSoon();
         if (_store.CanSave)
         {
             // After a damaged save the good state is written again at once.
@@ -88,13 +91,17 @@ public partial class MainViewModel
         _isHarmonizeSkyToneEnabled = settings.HarmonizeSkyTone;
         SelectedEngineMode = settings.Engine;
         Layers = settings.Layers;
+        _toursSeen = settings.Tours;
+        _milestones = AstroCounter.Core.Library.Logbook.Parse(settings.Milestones);
+        _bestCatch = settings.BestCatch;
         IsSphereModeActive = settings.SphereView;
         Page = settings.Page;
         OnPropertyChanged(string.Empty);
     }
 
     private SavedLibrary CaptureLibrary() => SavedLibrary.Capture(Library, new SavedSettings(
-        IsTurkish, MosaicProject.UseFeatheredBlending, IsSphereModeActive, _isHarmonizeSkyToneEnabled, SelectedEngineMode, MenuPage, _layers));
+        IsTurkish, MosaicProject.UseFeatheredBlending, IsSphereModeActive, _isHarmonizeSkyToneEnabled, SelectedEngineMode, MenuPage, _layers,
+        _toursSeen, AstroCounter.Core.Library.Logbook.Write(_milestones), _bestCatch));
 
     private List<LibraryStore.PhotoCount> CaptureCounts() => Library.Photos
         .Where(p => p.Panel is { CountedStars: not null, CountedStarsKey: not null } && p.Stamp != null)

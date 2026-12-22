@@ -99,7 +99,7 @@ public partial class MainViewModel
     public IReadOnlyList<LearnEntry> LearnKeys => IsTurkish
         ?
         [
-            E("Ctrl+1, 2, 3, 4", "Sayfalar arasında geç"),
+            E("Ctrl+1, 2, 3, 4, 5", "Sayfalar arasında geç"),
             E("Ctrl+O", "Fotoğraf ekle"),
             E("Ctrl+Z", "Son kaldırmayı geri al"),
             E("Esc", "Geri dön, çizimi ya da seçimi bırak"),
@@ -113,7 +113,7 @@ public partial class MainViewModel
         ]
         :
         [
-            E("Ctrl+1, 2, 3, 4", "Go to a page"),
+            E("Ctrl+1, 2, 3, 4, 5", "Go to a page"),
             E("Ctrl+O", "Add photos"),
             E("Ctrl+Z", "Undo the last removal"),
             E("Esc", "Go back, give up a drawing or a selection"),

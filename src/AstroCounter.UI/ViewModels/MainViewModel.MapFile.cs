@@ -35,18 +35,19 @@ public partial class MainViewModel
         if (dialog.ShowDialog() == true) await SaveMapFileAsync(dialog.FileName);
     }
 
-    public Task SaveMapFileAsync(string path)
+    public async Task SaveMapFileAsync(string path)
     {
         var counts = CaptureCounts().ToDictionary(c => c.PhotoId);
         var photos = CaptureLibrary().Photos
             .Where(p => Library.Photos.FirstOrDefault(q => q.Id == p.Id) is { IsMissing: false, HasOtherSize: false } photo && Library.IsOnMap(photo) && p.Wcs != null)
             .Select(p => new MapFile.Photo(p, counts.GetValueOrDefault(p.Id), Library.Photos.First(q => q.Id == p.Id).Thumbnail)).ToList();
-        if (photos.Count == 0) return Task.CompletedTask;
+        if (photos.Count == 0) return;
         var settings = CaptureLibrary().Settings;
         string name = Path.GetFileNameWithoutExtension(path);
-        return RunImageExportAsync("", IsTurkish ? $"{photos.Count} fotoğraf" : $"{photos.Count} photos",
+        await RunImageExportAsync("", IsTurkish ? $"{photos.Count} fotoğraf" : $"{photos.Count} photos",
             (progress, cancel) => MapFile.Save(path, name, photos, settings, progress, cancel),
             IsTurkish ? $"Haritanız kaydedildi: {Path.GetFileName(path)}" : $"Your map was saved: {Path.GetFileName(path)}");
+        if (File.Exists(path)) Reach(Logbook.Shared);
     }
 
     private async Task ChooseAndOpenMapAsync()

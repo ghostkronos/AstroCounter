@@ -62,7 +62,7 @@ public static class MapFile
 
                 cancel.ThrowIfCancellationRequested();
                 progress?.Report(new ExportProgress(96, "encode", ""));
-                Put(zip, ListName, CompressionLevel.Optimal, to => JsonSerializer.Serialize(to, new Contents("AstroCounter map", CurrentVersion, title, new SavedLibrary(kept, settings with { Page = AppPage.Sky })), LibraryStore.Json));
+                Put(zip, ListName, CompressionLevel.Optimal, to => JsonSerializer.Serialize(to, new Contents("AstroCounter map", CurrentVersion, title, new SavedLibrary(kept, settings with { Page = AppPage.Sky, Tours = Tours.None, Milestones = null, BestCatch = 0 })), LibraryStore.Json));
             }
 
             File.Move(temp, path, overwrite: true);
@@ -95,8 +95,11 @@ public static class MapFile
     /// Unpacks a map into a folder of its own below <paramref name="maps"/>, which then is a library that the app can
     /// open. A map that was opened before is not unpacked again, so that what was changed in it stays.
     /// </summary>
+    /// <param name="path">The map.</param>
+    /// <param name="maps">Where opened maps are kept.</param>
+    /// <param name="own">The language and the introductions seen are those of the one who opens it.</param>
     /// <returns>The folder and the name of the map.</returns>
-    public static (string Folder, string Title) Unpack(string path, string maps)
+    public static (string Folder, string Title) Unpack(string path, string maps, SavedSettings? own = null)
     {
         try
         {
@@ -134,7 +137,7 @@ public static class MapFile
                 photos.Add(photo with { Path = picture, Stamp = stamp, OnMap = true, SourceFrames = [], Frames = null, Recipe = null });
             }
 
-            using (var list = File.Create(Path.Combine(folder, "library.json"))) JsonSerializer.Serialize(list, library with { Photos = photos }, LibraryStore.Json);
+            using (var list = File.Create(Path.Combine(folder, "library.json"))) JsonSerializer.Serialize(list, new SavedLibrary(photos, own == null ? library.Settings : library.Settings with { Turkish = own.Turkish, Tours = own.Tours }), LibraryStore.Json);
             string title = string.IsNullOrWhiteSpace(contents.Title) ? Path.GetFileNameWithoutExtension(path) : contents.Title.Trim();
             title = title.Length > 80 ? title[..80] : title;
             File.WriteAllText(Path.Combine(folder, ReadyName), title);

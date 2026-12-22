@@ -29,7 +29,7 @@ public static class SharedMaps
     /// <summary>Unpacks a map and shows it in a new window.</summary>
     public static string OpenBeside(string file)
     {
-        var (folder, title) = MapFile.Unpack(file, Folder);
+        var (folder, title) = MapFile.Unpack(file, Folder, LibraryStore.SettingsIn(LibraryStore.DefaultFolder));
         var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
         start.Environment[Variable] = folder;
         Process.Start(start)?.Dispose();
@@ -41,7 +41,7 @@ public static class SharedMaps
     {
         try
         {
-            Environment.SetEnvironmentVariable(Variable, MapFile.Unpack(file, Folder).Folder);
+            Environment.SetEnvironmentVariable(Variable, MapFile.Unpack(file, Folder, LibraryStore.SettingsIn(LibraryStore.DefaultFolder)).Folder);
         }
         catch (Exception e) when (e is MapFile.UnreadableException or IOException or UnauthorizedAccessException)
         {
