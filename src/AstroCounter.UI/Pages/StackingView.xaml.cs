@@ -23,7 +23,7 @@ using Microsoft.Win32;
 public partial class StackingView : UserControl
 {
     private static readonly string[] Extensions = [".dng", ".fits", ".fit", ".fts", ".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp"];
-    private static readonly Brush Good = Frozen("#4ADE80"), Skipped = Frozen("#FBBF24"), Neutral = Frozen("#7DD3FC");
+    private static readonly Brush Good = Frozen("#86D3B4"), Skipped = Frozen("#F3BC74"), Neutral = Frozen("#B9BBC0");
 
     private readonly ObservableCollection<Photo> _photos = [];
     private string[] _darks = [], _flats = [];
@@ -99,7 +99,11 @@ public partial class StackingView : UserControl
         if (_result != null)
         {
             ShowFrames(_result);
-            StatusText.Text = Summary(_result);
+            Say(Summary(_result));
+        }
+        else if (_said is { } said)
+        {
+            Say(said.Tr, said.En);
         }
 
         Refresh();
@@ -110,7 +114,7 @@ public partial class StackingView : UserControl
     {
         if (_running != null)
         {
-            if (frames.Count > 0) StatusText.Text = T("Bir birleştirme sürüyor. Bitince bu kareleri yeniden ekleyin.", "Photos are being combined right now. Add these frames again when that is done.");
+            if (frames.Count > 0) Say("Bir birleştirme sürüyor. Bitince bu kareleri yeniden ekleyin.", "Photos are being combined right now. Add these frames again when that is done.");
             return;
         }
 
@@ -132,7 +136,7 @@ public partial class StackingView : UserControl
         SigmaSlider.Value = recipe.RejectionSigma;
         SkipBox.IsChecked = recipe.SkipBadFrames;
         GradientBox.IsChecked = recipe.ReduceGradient;
-        StatusText.Text = "";
+        Say("");
         _target = NewTarget(_renews && Path.GetDirectoryName(photo!.FilePath) is { } folder && Directory.Exists(folder) ? folder : DefaultFolder);
         _isFilling = false;
 
@@ -141,20 +145,43 @@ public partial class StackingView : UserControl
             var there = photo!.SourceFrames.Where(File.Exists).ToList();
             foreach (string f in there) _photos.Add(new Photo(f));
             int gone = photo.SourceFrames.Count - there.Count + recipe.Darks.Count + recipe.Flats.Count - _darks.Length - _flats.Length;
-            if (gone > 0) StatusText.Text = T($"{gone} karenin dosyası yerinde değil; listeye alınmadı.", $"The files of {gone} frames are gone; they were left out.");
+            if (gone > 0) Say($"{gone} karenin dosyası yerinde değil; listeye alınmadı.", $"The files of {gone} frames are gone; they were left out.");
         }
         else if (photo?.FilePath is { } path)
         {
             _photos.Add(new Photo(path));
-            StatusText.Text = T("Bu fotoğrafla birleştirmek için aynı yerin başka karelerini ekleyin.", "To combine this photo, add more frames of the same sky.");
+            Say("Bu fotoğrafla birleştirmek için aynı yerin başka karelerini ekleyin.", "To combine this photo, add more frames of the same sky.");
         }
 
         Refresh();
     }
 
+    private void Say(string tr, string en)
+    {
+        Say(T(tr, en));
+        _said = (tr, en);
+    }
+
+    private void Say(string text)
+    {
+        _said = null;
+        Motion.SetText(StatusText, text);
+        Motion.SetText(WorkText, text);
+        StatusArea.Open = _running == null && text.Length > 0;
+        if (Vm != null) Vm.App.StackingText = text;
+    }
+
+    private void ShowPercent(double percent)
+    {
+        Vm!.App.StackingPercent = percent;
+        WorkStars.Percent = percent;
+        WorkPercent.Text = Tr ? $"%{percent:0}" : $"{percent:0}%";
+    }
+
     /// <summary>Stops a running stack, at closing.</summary>
     public void Stop() => _running?.Cancel();
 
+    private (string Tr, string En)? _said;
     private bool Tr => Vm?.App.IsTurkish ?? true;
     private string T(string tr, string en) => Tr ? tr : en;
 
@@ -174,19 +201,20 @@ public partial class StackingView : UserControl
         AddButton.IsEnabled = FolderButton.IsEnabled = Advanced.IsEnabled = TargetButton.IsEnabled = !busy;
         ClearButton.IsEnabled = !busy && _photos.Count > 0;
         StartButton.IsEnabled = !busy && _photos.Count >= 2;
-        StartButton.Visibility = busy || _result != null ? Visibility.Collapsed : Visibility.Visible;
-        CancelButton.Visibility = busy && !_isTaking ? Visibility.Visible : Visibility.Collapsed;
-        Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        MapButton.Visibility = LightButton.Visibility = ShowButton.Visibility = !busy && _result != null ? Visibility.Visible : Visibility.Collapsed;
+        StartSlot.Open = !busy && _result == null;
+        CancelSlot.Open = busy && !_isTaking;
+        ResultSlot.Open = !busy && _result != null;
+        Motion.SetShown(WorkArea, busy);
+        Motion.SetShown(ListArea, !busy);
+        StatusArea.Open = !busy && StatusText.Text.Length > 0;
         StartButton.Content = _renews ? T("Yeniden birleştir", "Combine again") : T("Birleştir", "Combine");
         if (_result == null)
         {
-            PreviewPanel.Visibility = Visibility.Collapsed;
-            PreviewImage.Source = null;
+            PreviewPanel.Open = false;
         }
 
-        EmptyText.Visibility = _photos.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        CountText.Text = _photos.Count == 0 ? "" : T($"{_photos.Count} fotoğraf", $"{_photos.Count} photos");
+        Motion.SetShown(EmptyArea, _photos.Count == 0);
+        CountText.Text = _photos.Count == 0 ? "" : T($"{_photos.Count} fotoğraf", _photos.Count == 1 ? "1 photo" : $"{_photos.Count} photos");
         TargetText.Text = _target;
         TargetText.ToolTip = _target;
         DarkText.Text = _darks.Length == 0
@@ -287,7 +315,7 @@ public partial class StackingView : UserControl
         var known = _photos.Select(p => p.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         ForgetResult();
         foreach (string file in files.Where(known.Add)) _photos.Add(new Photo(file));
-        StatusText.Text = note ?? "";
+        Say(note ?? "");
         Refresh();
     }
 
@@ -305,7 +333,7 @@ public partial class StackingView : UserControl
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
         ForgetResult();
-        StatusText.Text = "";
+        Say("");
         _photos.Clear();
         Refresh();
     }
@@ -331,7 +359,7 @@ public partial class StackingView : UserControl
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         if (_photos.Any(p => string.Equals(p.Path, dialog.FileName, StringComparison.OrdinalIgnoreCase)))
         {
-            StatusText.Text = T("Sonuç, listedeki bir fotoğrafın üzerine kaydedilemez.", "The result cannot replace a photo in the list.");
+            Say("Sonuç, listedeki bir fotoğrafın üzerine kaydedilemez.", "The result cannot replace a photo in the list.");
             return;
         }
 
@@ -348,15 +376,14 @@ public partial class StackingView : UserControl
         foreach (var p in _photos) p.Set("", Neutral);
         _running = new CancellationTokenSource();
         vm.IsStacking = true;
-        Progress.Value = 0;
-        vm.App.StackingPercent = 0;
+        ShowPercent(0);
+        Say($"Fotoğraflar okunuyor (0/{_photos.Count})", $"Reading the photos (0/{_photos.Count})");
         Refresh();
         var progress = new Progress<StackingProgress>(p =>
         {
             if (_running == null || _isTaking) return;
-            Progress.Value = Math.Max(Progress.Value, p.Fraction);
-            vm.App.StackingPercent = Progress.Value * 100.0;
-            StatusText.Text = p.Message;
+            ShowPercent(Math.Max(vm.App.StackingPercent, p.Fraction * 100.0));
+            Say(p.Message);
         });
 
         string message;
@@ -370,7 +397,7 @@ public partial class StackingView : UserControl
             var result = await ImageStacker.StackAsync(options, progress, _running.Token);
 
             _isTaking = true;
-            StatusText.Text = T("Fotoğraflarım'a ekleniyor…", "Adding it to My photos…");
+            Say("Fotoğraflarım'a ekleniyor…", "Adding it to My photos…");
             Refresh();
             var made = await vm.StackFinishedAsync(_renews ? _photoId : null, result.PreviewPath, frames, recipe);
             if (made != null) (_photoId, _renews) = (made.Id, true);
@@ -394,7 +421,7 @@ public partial class StackingView : UserControl
         _running = null;
         _isTaking = false;
         vm.IsStacking = false;
-        StatusText.Text = message;
+        Say(message);
         if (_result == null && !(vm.App.IsPhotoPage && vm.IsCombineStep)) vm.App.StatusMessage = message;
         Refresh();
     }
@@ -410,7 +437,7 @@ public partial class StackingView : UserControl
         picture.UriSource = new Uri(result.PreviewPath);
         picture.EndInit();
         PreviewImage.Source = picture;
-        PreviewPanel.Visibility = Visibility.Visible;
+        PreviewPanel.Open = true;
     }
 
     private void ShowFrames(StackingResult result)
@@ -428,9 +455,10 @@ public partial class StackingView : UserControl
     private string Summary(StackingResult r)
     {
         int used = r.Frames.Count(f => f.Used), darks = r.Frames.Count(f => f.IsDark), left = r.Frames.Count - used - darks;
-        string text = T(
-            $"Hazır: {used} fotoğraf birleştirildi, kumlanma {r.NoiseReduction:0.0} kat azaldı.",
-            $"Done: {used} photos combined, {r.NoiseReduction:0.0} times less grain.");
+        string text = r.NoiseReduction >= 1.05
+            ? T($"Hazır: {used} fotoğraf birleştirildi, kumlanma {r.NoiseReduction:0.0} kat azaldı.",
+                $"Done: {used} photos combined, {r.NoiseReduction:0.0} times less grain.")
+            : T($"Hazır: {used} fotoğraf birleştirildi.", $"Done: {used} photos combined.");
         if (darks > 0) text += T($" {darks} dark kare tanındı.", $" {darks} dark frames recognised.");
         if (left > 0) text += T($" {left} fotoğraf atlandı, nedeni listede.", $" {left} photos were left out; the list says why.");
         return text;
@@ -438,7 +466,7 @@ public partial class StackingView : UserControl
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
-        StatusText.Text = T("Durduruluyor…", "Stopping…");
+        Say("Durduruluyor…", "Stopping…");
         _running?.Cancel();
     }
 

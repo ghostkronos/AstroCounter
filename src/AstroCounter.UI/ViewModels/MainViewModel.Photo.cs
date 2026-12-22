@@ -185,6 +185,7 @@ public partial class MainViewModel
         {
             CurrentWcs = ResolveCanvasWcs();
             SolvedCoordinatesText = SolvedCenterText();
+            await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
             RefreshMosaicProperties();
             if (IsSkyPage) await ExecuteAnalyzeAsync();
             else _mapCountIsStale = true;

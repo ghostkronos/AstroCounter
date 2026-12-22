@@ -25,9 +25,10 @@ public sealed class PhotoCard(PhotoItem photo, bool isOnMap)
     public MosaicPanel Panel => Photo.Panel;
     public string Name => Photo.Name;
     public string? Path => Photo.FilePath;
+    /// <summary>The photo as it is. On the map its sky is matched to the other photos, which would make it look different here.</summary>
     public ImageSource? Picture =>
-        (IsOnMap ? Photo.Panel.CachedBitmap as ImageSource : null)
-        ?? (Photo.Thumbnail is { } jpeg ? Thumbnails.GetValue(jpeg, Decode) : null);
+        (Photo.Thumbnail is { } jpeg ? Thumbnails.GetValue(jpeg, Decode) : null)
+        ?? (IsOnMap ? Photo.Panel.CachedBitmap as ImageSource : null);
 
     private static ImageSource Decode(byte[] jpeg)
     {
@@ -85,6 +86,7 @@ public partial class MainViewModel
     public string L_StartAddDesc => IsTurkish
         ? "Yıldızları sayılır ve gökyüzündeki yeri aranır."
         : "Counts the stars and looks for the photo's place in the sky.";
+    public string L_DropHere => IsTurkish ? "İlk fotoğrafınızı buraya bırakın" : "Drop your first photo here";
     public string L_StartStack => IsTurkish ? "Kareleri birleştir" : "Combine frames";
     public string L_StartStackDesc => IsTurkish
         ? "Aynı yerin birçok karesinden tek, daha temiz bir fotoğraf yapın."
@@ -97,7 +99,7 @@ public partial class MainViewModel
     public string L_StartSkyDesc => IsTurkish
         ? "Fotoğraflarınızı takımyıldızlarla birlikte gök haritasında görün."
         : "See your photos on the sky map, among the constellations.";
-    public string L_StartRecent => IsTurkish ? "Son eklenenler" : "Recently added";
+    public string L_StartRecent => IsTurkish ? "Önceki fotoğraflar" : "Earlier photos";
 
     public string L_ShowOnSky => IsTurkish ? "Haritada göster" : "Show on map";
     public string L_AddToMap => IsTurkish ? "Haritaya ekle" : "Add to map";
@@ -112,12 +114,17 @@ public partial class MainViewModel
         : "Takes the photo off the list and the map. The file on disk is not deleted.";
 
     public IReadOnlyList<PhotoCard> PhotoCards => Library.Photos.Select(NewCard).ToList();
-    public IReadOnlyList<PhotoCard> RecentPhotoCards => Library.Photos.Where(p => !p.IsMissing).Reverse().Take(4).Select(NewCard).ToList();
+    /// <summary>The photo added last is shown large on the start page, the ones before it below.</summary>
+    public IReadOnlyList<PhotoCard> LatestPhotoCards => Library.Photos.Where(p => !p.IsMissing).Reverse().Take(1).Select(NewCard).ToList();
+    public IReadOnlyList<PhotoCard> RecentPhotoCards => Library.Photos.Where(p => !p.IsMissing).Reverse().Skip(1).Take(5).Select(NewCard).ToList();
     private PhotoCard NewCard(PhotoItem photo) => new(photo, Library.IsOnMap(photo));
     private List<PhotoItem> PhotosOffMap => Library.Photos.Where(p => !p.IsMissing && !Library.IsOnMap(p)).ToList();
     public bool HasSeveralOffMap => PhotosOffMap.Count > 1;
     public string L_AddAllToMap => IsTurkish ? $"{PhotosOffMap.Count} fotoğrafı haritaya ekle" : $"Add {PhotosOffMap.Count} photos to the map";
     public bool HasLibraryPhotos => Library.Photos.Any(p => !p.IsMissing);
+    public bool HasNoLibraryPhotos => !HasLibraryPhotos;
+    public bool HasNoCards => Library.Photos.Count == 0;
+    public bool HasRecentPhotos => Library.Photos.Count(p => !p.IsMissing) > 1;
     public string LibrarySummary => Library.Photos.Count switch
     {
         0 => IsTurkish ? "Henüz fotoğraf yok. Ekledikleriniz burada durur ve kendiliğinden kaydedilir." : "No photos yet. The ones you add stay here and are saved by themselves.",
@@ -130,7 +137,11 @@ public partial class MainViewModel
     {
         OnPropertyChanged(nameof(PhotoCards));
         OnPropertyChanged(nameof(RecentPhotoCards));
+        OnPropertyChanged(nameof(LatestPhotoCards));
         OnPropertyChanged(nameof(HasLibraryPhotos));
+        OnPropertyChanged(nameof(HasNoLibraryPhotos));
+        OnPropertyChanged(nameof(HasNoCards));
+        OnPropertyChanged(nameof(HasRecentPhotos));
         OnPropertyChanged(nameof(LibrarySummary));
         OnPropertyChanged(nameof(HasSeveralOffMap));
         OnPropertyChanged(nameof(L_AddAllToMap));

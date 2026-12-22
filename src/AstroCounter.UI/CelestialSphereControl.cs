@@ -292,6 +292,7 @@ public class CelestialSphereControl : Grid
     private readonly TextBlock _hudTitle;
     private readonly TextBlock _hudCoordinates;
     private readonly TextBlock _hudPanelsInfo;
+    private readonly Reveal _hudDetectionsSlot, _hudObjectsSlot;
     private readonly TextBlock _hudNavHints;
     private readonly TextBlock _hudDetections;
     private readonly TextBlock _hudObjectsInFrame;
@@ -302,7 +303,7 @@ public class CelestialSphereControl : Grid
     public CelestialSphereControl()
     {
         Focusable = true;
-        Background = new SolidColorBrush(Color.FromRgb(4, 7, 16));
+        Background = new SolidColorBrush(Color.FromRgb(9, 9, 10));
         ClipToBounds = true;
 
         // 1. Setup 3D Viewport
@@ -349,23 +350,14 @@ public class CelestialSphereControl : Grid
         var topCardTransform = new TranslateTransform();
         _topCard = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(242, 8, 13, 26)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(120, 56, 189, 248)),
-            BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(Color.FromArgb(225, 30, 31, 34)),
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(14, 10, 14, 10),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             Cursor = Cursors.SizeAll,
             RenderTransform = topCardTransform,
-            ToolTip = CataloguePlateSolver.UseTurkishLanguage ? "Başlıktan tutup sürükleyebilirsiniz" : "Drag to reposition",
-            Effect = new System.Windows.Media.Effects.DropShadowEffect
-            {
-                Color = Colors.Black,
-                BlurRadius = 18,
-                ShadowDepth = 4,
-                Opacity = 0.55
-            }
+            ToolTip = CataloguePlateSolver.UseTurkishLanguage ? "Başlıktan tutup sürükleyebilirsiniz" : "Drag to reposition"
         };
 
         bool isDraggingHud = false;
@@ -403,20 +395,12 @@ public class CelestialSphereControl : Grid
 
         var topStack = new StackPanel();
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
-        titleRow.Children.Add(new TextBlock
-        {
-            Text = "⋮⋮ ",
-            Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
-            FontWeight = FontWeights.Bold,
-            FontSize = 12,
-            VerticalAlignment = VerticalAlignment.Center
-        });
         _hudTitle = new TextBlock
         {
             Text = CataloguePlateSolver.UseTurkishLanguage ? "Gök küresi: içeriden bakış" : "Sky dome: seen from inside",
-            Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248)),
-            FontWeight = FontWeights.Bold,
-            FontSize = 12.5,
+            Foreground = new SolidColorBrush(Color.FromRgb(245, 243, 238)),
+            FontWeight = FontWeights.SemiBold,
+            FontSize = 14,
             VerticalAlignment = VerticalAlignment.Center
         };
         titleRow.Children.Add(_hudTitle);
@@ -424,9 +408,9 @@ public class CelestialSphereControl : Grid
 
         _hudCoordinates = new TextBlock
         {
-            Text = CataloguePlateSolver.UseTurkishLanguage ? "Merkez: RA -- · Dec --" : "Center: RA -- · Dec --",
-            Foreground = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
-            FontSize = 11.5,
+            Text = CataloguePlateSolver.UseTurkishLanguage ? "Bakılan yer" : "Looking at",
+            Foreground = new SolidColorBrush(Color.FromRgb(185, 187, 192)),
+            FontSize = 12,
             Margin = new Thickness(0, 4, 0, 0)
         };
         topStack.Children.Add(_hudCoordinates);
@@ -434,31 +418,32 @@ public class CelestialSphereControl : Grid
         _hudPanelsInfo = new TextBlock
         {
             Text = CataloguePlateSolver.UseTurkishLanguage ? "Yeri bilinen fotoğraf yok" : "No photo with a known place",
-            Foreground = new SolidColorBrush(Color.FromRgb(168, 85, 247)),
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(185, 187, 192)),
+            FontSize = 12,
             Margin = new Thickness(0, 2, 0, 0)
         };
         topStack.Children.Add(_hudPanelsInfo);
 
         _hudDetections = new TextBlock
         {
-            Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153)),
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 2, 0, 0),
-            Visibility = Visibility.Collapsed
+            Foreground = new SolidColorBrush(Color.FromRgb(185, 187, 192)),
+            FontSize = 12,
+            Margin = new Thickness(0, 2, 0, 0)
         };
-        topStack.Children.Add(_hudDetections);
+        _hudDetectionsSlot = new Reveal { Child = _hudDetections };
+        topStack.Children.Add(_hudDetectionsSlot);
 
         _hudObjectsInFrame = new TextBlock
         {
-            Foreground = new SolidColorBrush(Color.FromRgb(250, 204, 21)),
-            FontSize = 10.5,
-            Margin = new Thickness(0, 2, 0, 0),
-            Visibility = Visibility.Collapsed
+            Foreground = new SolidColorBrush(Color.FromRgb(185, 187, 192)),
+            FontSize = 12,
+            Margin = new Thickness(0, 2, 0, 0)
         };
-        topStack.Children.Add(_hudObjectsInFrame);
+        _hudObjectsSlot = new Reveal { Child = _hudObjectsInFrame };
+        topStack.Children.Add(_hudObjectsSlot);
+        foreach (var line in new[] { _hudCoordinates, _hudPanelsInfo, _hudDetections, _hudObjectsInFrame }) line.TextWrapping = TextWrapping.Wrap;
+        // The button at the right keeps its place, however narrow the dome is.
+        SizeChanged += (_, _) => topStack.MaxWidth = Math.Clamp(ActualWidth - 220, 180, 420);
 
         _topCard.Child = topStack;
         Grid.SetRow(_topCard, 0);
@@ -475,27 +460,14 @@ public class CelestialSphereControl : Grid
         _centerPhotoBtn = new Button
         {
             Content = CataloguePlateSolver.UseTurkishLanguage ? "Fotoğrafa dön" : "Go to the photo",
-            Background = new SolidColorBrush(Color.FromArgb(225, 13, 22, 42)),
-            Foreground = new SolidColorBrush(Color.FromRgb(125, 211, 252)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(130, 56, 189, 248)),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(14, 7, 14, 7),
-            FontSize = 11.5,
-            FontWeight = FontWeights.SemiBold,
+            Background = new SolidColorBrush(Color.FromRgb(42, 43, 47)),
             Margin = new Thickness(0, 0, 4, 0),
             Cursor = Cursors.Hand,
-            ToolTip = CataloguePlateSolver.UseTurkishLanguage ? "Seçili fotoğrafın olduğu yere bakar" : "Looks at the place of the selected photo",
-            Effect = new System.Windows.Media.Effects.DropShadowEffect
-            {
-                Color = Colors.Black,
-                BlurRadius = 14,
-                ShadowDepth = 3,
-                Opacity = 0.45
-            }
+            ToolTip = CataloguePlateSolver.UseTurkishLanguage ? "Seçili fotoğrafın olduğu yere bakar" : "Looks at the place of the selected photo"
         };
-        if (Application.Current?.TryFindResource("GlassButtonStyle") is Style glassBtnStyle)
+        if (Application.Current?.TryFindResource("ModernButtonStyle") is Style buttonStyle)
         {
-            _centerPhotoBtn.Style = glassBtnStyle;
+            _centerPhotoBtn.Style = buttonStyle;
         }
         _centerPhotoBtn.Click += (s, e) =>
         {
@@ -510,26 +482,17 @@ public class CelestialSphereControl : Grid
         // Bottom navigation hints
         var bottomCard = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(205, 9, 15, 29)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(85, 56, 189, 248)),
-            BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(Color.FromArgb(205, 23, 24, 26)),
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(14, 7, 14, 7),
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect
-            {
-                Color = Colors.Black,
-                BlurRadius = 14,
-                ShadowDepth = 3,
-                Opacity = 0.45
-            }
+            VerticalAlignment = VerticalAlignment.Bottom
         };
         _hudNavHints = new TextBlock
         {
-            Text = "Sürükle: döndür   ·   Tekerlek: yakınlaş   ·   Tık: seç   ·   Çift tık: aç",
-            Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)),
-            FontSize = 11
+            Text = "Sürükle: döndür     Tekerlek: yakınlaş     Tık: seç     Çift tık: aç",
+            Foreground = new SolidColorBrush(Color.FromRgb(185, 187, 192)),
+            FontSize = 12
         };
         bottomCard.Child = _hudNavHints;
         Grid.SetRow(bottomCard, 2);
@@ -562,21 +525,42 @@ public class CelestialSphereControl : Grid
     {
         _isUserCameraActive = true;
         double span = IsGlobeView ? 90.0 : CameraFov;
+        var goal = Goal;
         double cosDec = IsGlobeView ? 1.0 : Math.Max(0.05, Math.Cos(CameraDec * (Math.PI / 180.0)));
-        CameraRa = ((CameraRa + (right * span / cosDec)) % 360.0 + 360.0) % 360.0;
-        CameraDec = Math.Clamp(CameraDec + (up * span), -89.0, 89.0);
-        UpdateCameraVectors();
-        CameraMoved?.Invoke(CameraRa, CameraDec, CameraFov);
+        GlideTo((goal.Ra + (right * span / cosDec), Math.Clamp(goal.Dec + (up * span), -89.0, 89.0), goal.Fov, goal.Distance), 220, tells: true);
+    }
+
+    private readonly Glide _glide = new();
+    private (double Ra, double Dec, double Fov, double Distance) _goal;
+
+    /// <summary>Where the camera is, or where it is just going.</summary>
+    private (double Ra, double Dec, double Fov, double Distance) Goal => _glide.IsRunning ? _goal : (CameraRa, CameraDec, CameraFov, GlobeDistance);
+
+    private void GlideTo((double Ra, double Dec, double Fov, double Distance) goal, int ms, bool tells = false)
+    {
+        _goal = goal;
+        var from = (Ra: CameraRa, Dec: CameraDec, Fov: CameraFov, Distance: GlobeDistance);
+        // the shorter way round
+        double turn = ((((goal.Ra - from.Ra) % 360.0) + 540.0) % 360.0) - 180.0;
+        _glide.Start(t =>
+        {
+            CameraRa = ((from.Ra + (turn * t)) % 360.0 + 360.0) % 360.0;
+            CameraDec = from.Dec + ((goal.Dec - from.Dec) * t);
+            CameraFov = from.Fov * Math.Pow(goal.Fov / from.Fov, t);
+            GlobeDistance = from.Distance + ((goal.Distance - from.Distance) * t);
+            UpdateCameraVectors();
+            if (tells) CameraMoved?.Invoke(CameraRa, CameraDec, CameraFov);
+        }, IsVisible ? ms : 0);
     }
 
     /// <summary>A factor below 1 comes closer.</summary>
     public void Zoom(double factor)
     {
         _isUserCameraActive = true;
-        if (IsGlobeView) GlobeDistance = Math.Clamp(GlobeDistance * factor, 110.0, 500.0);
-        else CameraFov = Math.Clamp(CameraFov * factor, 2.0, 100.0);
-        UpdateCameraVectors();
-        CameraMoved?.Invoke(CameraRa, CameraDec, CameraFov);
+        var goal = Goal;
+        if (IsGlobeView) goal.Distance = Math.Clamp(goal.Distance * factor, 110.0, 500.0);
+        else goal.Fov = Math.Clamp(goal.Fov * factor, 2.0, 100.0);
+        GlideTo(goal, 220, tells: true);
     }
 
     private static void OnWcsOrPanelsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -643,25 +627,18 @@ public class CelestialSphereControl : Grid
                 Math.Atan2(sumY, sumX),
                 Math.Asin(Math.Clamp(sumZ / norm, -1.0, 1.0)));
 
-            CameraRa = avgCoord.RaDegrees;
-            CameraDec = Math.Clamp(avgCoord.DecDegrees, -89.0, 89.0);
-            CameraFov = Math.Clamp(maxSpan * 1.45, 12.0, 85.0);
-            GlobeDistance = Math.Clamp(200.0 + (maxSpan * 3.0), 160.0, 320.0);
-            UpdateCameraVectors();
+            GlideTo((avgCoord.RaDegrees, Math.Clamp(avgCoord.DecDegrees, -89.0, 89.0), Math.Clamp(maxSpan * 1.45, 12.0, 85.0), Math.Clamp(200.0 + (maxSpan * 3.0), 160.0, 320.0)), 700);
         }
         else if (CurrentWcs != null)
         {
-            CameraRa = CurrentWcs.CenterCoordinates.RaDegrees;
-            CameraDec = CurrentWcs.CenterCoordinates.DecDegrees;
             double span = Math.Max(CurrentWcs.FovWidthDegrees, CurrentWcs.FovHeightDegrees);
-            CameraFov = Math.Clamp(span * 2.2, 12.0, 75.0);
-            GlobeDistance = 220.0;
-            UpdateCameraVectors();
+            GlideTo((CurrentWcs.CenterCoordinates.RaDegrees, CurrentWcs.CenterCoordinates.DecDegrees, Math.Clamp(span * 2.2, 12.0, 75.0), 220.0), 700);
         }
     }
 
     public void SetCamera(double raDeg, double decDeg, double fovDeg)
     {
+        _glide.Stop();
         CameraRa = ((raDeg % 360.0) + 360.0) % 360.0;
         CameraDec = Math.Clamp(decDeg, -89.0, 89.0);
         CameraFov = Math.Clamp(fovDeg, 2.0, 100.0);
@@ -695,14 +672,14 @@ public class CelestialSphereControl : Grid
             if (tr)
             {
                 _hudNavHints.Text = IsGlobeView
-                    ? "Sürükle: döndür   ·   Tekerlek: yakınlaş   ·   Tık: seç   ·   Çift tık: aç"
-                    : "Sürükle: gökyüzünde gez   ·   Tekerlek: yakınlaş   ·   Tık: seç   ·   Çift tık: aç";
+                    ? "Sürükle: döndür     Tekerlek: yakınlaş     Tık: seç     Çift tık: aç"
+                    : "Sürükle: gökyüzünde gez     Tekerlek: yakınlaş     Tık: seç     Çift tık: aç";
             }
             else
             {
                 _hudNavHints.Text = IsGlobeView
-                    ? "Drag: turn   ·   Wheel: zoom   ·   Click: select   ·   Double-click: open"
-                    : "Drag: look around   ·   Wheel: zoom   ·   Click: select   ·   Double-click: open";
+                    ? "Drag: turn     Wheel: zoom     Click: select     Double-click: open"
+                    : "Drag: look around     Wheel: zoom     Click: select     Double-click: open";
             }
         }
         if (_hudTitle != null)
@@ -750,8 +727,8 @@ public class CelestialSphereControl : Grid
             _camera.FieldOfView = 45.0;
 
             _hudCoordinates.Text = tr
-                ? $"Bakılan yer: RA {coord.FormatRa()} · Dec {coord.FormatDec()}"
-                : $"Looking at: RA {coord.FormatRa()} · Dec {coord.FormatDec()}";
+                ? $"Bakılan yer: RA {coord.FormatRa()}, Dec {coord.FormatDec()}"
+                : $"Looking at: RA {coord.FormatRa()}, Dec {coord.FormatDec()}";
         }
         else
         {
@@ -762,8 +739,8 @@ public class CelestialSphereControl : Grid
             _camera.FieldOfView = CameraFov;
 
             _hudCoordinates.Text = tr
-                ? $"Bakılan yer: RA {coord.FormatRa()} · Dec {coord.FormatDec()} · {CameraFov:F0}° genişlik"
-                : $"Looking at: RA {coord.FormatRa()} · Dec {coord.FormatDec()} · {CameraFov:F0}° wide";
+                ? $"Bakılan yer: RA {coord.FormatRa()}, Dec {coord.FormatDec()}, {CameraFov:F0}° genişlik"
+                : $"Looking at: RA {coord.FormatRa()}, Dec {coord.FormatDec()}, {CameraFov:F0}° wide";
         }
 
         UpdateProjectionTransform();
@@ -789,12 +766,12 @@ public class CelestialSphereControl : Grid
 
         if (inFrame.Count > 0)
         {
-            _hudObjectsInFrame.Visibility = Visibility.Visible;
+            _hudObjectsSlot.Open = true;
             _hudObjectsInFrame.Text = (CataloguePlateSolver.UseTurkishLanguage ? "Burada: " : "Here: ") + string.Join(", ", inFrame);
         }
         else
         {
-            _hudObjectsInFrame.Visibility = Visibility.Collapsed;
+            _hudObjectsSlot.Open = false;
         }
     }
 
@@ -803,14 +780,14 @@ public class CelestialSphereControl : Grid
         if (_hudDetections == null) return;
         if (TotalCount > 0)
         {
-            _hudDetections.Visibility = Visibility.Visible;
+            _hudDetectionsSlot.Open = true;
             _hudDetections.Text = CataloguePlateSolver.UseTurkishLanguage
-                ? $"{TotalCount:N0} yıldız sayıldı (belirgin {Tier1Count:N0} · orta {Tier2Count:N0} · sönük {Tier3Count:N0})"
-                : $"{TotalCount:N0} stars counted (clear {Tier1Count:N0} · medium {Tier2Count:N0} · faint {Tier3Count:N0})";
+                ? $"{TotalCount:N0} yıldız sayıldı (belirgin {Tier1Count:N0}, orta {Tier2Count:N0}, sönük {Tier3Count:N0})"
+                : $"{TotalCount:N0} stars counted (clear {Tier1Count:N0}, medium {Tier2Count:N0}, faint {Tier3Count:N0})";
         }
         else
         {
-            _hudDetections.Visibility = Visibility.Collapsed;
+            _hudDetectionsSlot.Open = false;
         }
     }
 
@@ -877,7 +854,7 @@ public class CelestialSphereControl : Grid
             }
         }
 
-        var darkBrush = new SolidColorBrush(Color.FromRgb(6, 10, 20));
+        var darkBrush = new SolidColorBrush(Color.FromRgb(9, 9, 10));
         darkBrush.Freeze();
         var darkMat = new EmissiveMaterial(darkBrush);
         darkMat.Freeze();
@@ -1124,6 +1101,7 @@ public class CelestialSphereControl : Grid
                 return;
             }
 
+            _glide.Stop();
             _isDragging = true;
             _lastMousePos = _pressedAt = e.GetPosition(this);
             _isClick = true;
@@ -1336,13 +1314,13 @@ public class CelestialSphereControl : Grid
     {
         private readonly CelestialSphereControl _owner;
 
-        private static readonly Brush ConstellationPenBrush = MakeBrush(56, 189, 248, 160);
-        private static readonly Brush ConstellationTextBrush = MakeBrush(125, 211, 252, 230);
-        private static readonly Brush GridBrush = MakeBrush(56, 189, 248, 75);
-        private static readonly Brush DsoBrush = MakeBrush(250, 204, 21, 220);
-        private static readonly Brush DsoTextBrush = MakeBrush(254, 240, 138, 240);
+        private static readonly Brush ConstellationPenBrush = MakeBrush(169, 196, 255, 160);
+        private static readonly Brush ConstellationTextBrush = MakeBrush(205, 220, 255, 230);
+        private static readonly Brush GridBrush = MakeBrush(169, 196, 255, 75);
+        private static readonly Brush DsoBrush = MakeBrush(243, 188, 116, 220);
+        private static readonly Brush DsoTextBrush = MakeBrush(248, 214, 168, 240);
         private static readonly Brush StarLabelBrush = MakeBrush(203, 213, 225, 210);
-        private static readonly Brush BadgeBackground = MakeBrush(15, 23, 42, 210);
+        private static readonly Brush BadgeBackground = MakeBrush(23, 24, 26, 210);
 
         private static readonly Brush StarBlue = MakeBrush(147, 197, 253);
         private static readonly Brush StarWhite = MakeBrush(248, 250, 252);
@@ -1600,10 +1578,10 @@ public class CelestialSphereControl : Grid
 
             double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             var typeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-            var purpleBrush = MakeBrush(216, 180, 254);
-            var purpleBorder = MakeBrush(168, 85, 247, 180);
-            var selectedBrush = MakeBrush(56, 189, 248);
-            var selectedBorderPen = new Pen(MakeBrush(56, 189, 248, 235), 2.2);
+            var purpleBrush = MakeBrush(245, 243, 238);
+            var purpleBorder = MakeBrush(185, 187, 192, 180);
+            var selectedBrush = MakeBrush(169, 196, 255);
+            var selectedBorderPen = new Pen(MakeBrush(169, 196, 255, 235), 2.2);
             selectedBorderPen.Freeze();
 
             foreach (var p in panels)
@@ -1700,7 +1678,7 @@ public class CelestialSphereControl : Grid
             tickPen.Freeze();
             Brush fillBrush = new SolidColorBrush(Color.FromArgb(50, 244, 63, 94));
             fillBrush.Freeze();
-            Brush textBg = new SolidColorBrush(Color.FromArgb(230, 15, 23, 42));
+            Brush textBg = new SolidColorBrush(Color.FromArgb(230, 23, 24, 26));
             textBg.Freeze();
 
             foreach (var obj in objects)
@@ -1742,7 +1720,7 @@ public class CelestialSphereControl : Grid
             double cy = h * 0.5;
             double size = 8.0;
 
-            var pen = new Pen(MakeBrush(56, 189, 248, 120), 1.0);
+            var pen = new Pen(MakeBrush(169, 196, 255, 120), 1.0);
             pen.Freeze();
 
             dc.DrawLine(pen, new Point(cx - size, cy), new Point(cx - 2, cy));

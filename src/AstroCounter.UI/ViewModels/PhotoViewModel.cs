@@ -307,6 +307,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
         if (step != PhotoStep.Count) Tool = ScanTool.Pan;
         Notify(nameof(Step), nameof(Title), nameof(IsCombineStep), nameof(IsNotCombineStep), nameof(IsLightStep), nameof(IsPlaceStep),
             nameof(IsObjectsStep), nameof(IsCountStep), nameof(IsShareStep));
+        _app.OnPhotoStepChanged();
         RefreshLayers();
         foreach (var s in Steps) s.Refresh();
     }
@@ -565,7 +566,8 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public bool HasCount => _count != null;
     public bool IsCounting { get => _isCounting; private set { if (Set(ref _isCounting, value)) RefreshCount(); } }
     public bool IsCountStale => HasCount && !_app.IsCountCurrent(Panel!);
-    public string CountNumber => _filtered == null ? "–" : $"{_filtered.TotalCount:N0}";
+    /// <summary>Not a number while nothing was counted.</summary>
+    public double CountValue => _filtered?.TotalCount ?? double.NaN;
     public string CountCaption => HasCount
         ? _mask.IsEmpty ? T("yıldız ve gök cismi", "stars and objects") : T("yıldız ve gök cismi, seçilen alanda", "stars and objects in the chosen area")
         : IsCounting ? T("Sayılıyor…", "Counting…") : T("Henüz sayılmadı", "Not counted yet");
@@ -865,7 +867,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
 
     private void RefreshCount()
     {
-        Notify(nameof(HasCount), nameof(IsCountStale), nameof(CountNumber), nameof(CountCaption), nameof(L_Count), nameof(BrightCount), nameof(MediumCount),
+        Notify(nameof(HasCount), nameof(IsCountStale), nameof(CountValue), nameof(CountCaption), nameof(L_Count), nameof(BrightCount), nameof(MediumCount),
             nameof(FaintCount), nameof(UnusualCount), nameof(HasUnusual), nameof(UnusualText), nameof(ReliabilityText), nameof(HasReliability),
             nameof(IsAutoSensitivity), nameof(Sensitivity));
         Steps[(int)PhotoStep.Count].Refresh();

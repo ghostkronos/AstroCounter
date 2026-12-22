@@ -159,27 +159,27 @@ public sealed class DetectionOverlay : FrameworkElement
     };
 
     private static readonly Brush HaloBrush = MakeBrush(0, 0, 0, 190);
-    private static readonly Brush LabelBackground = MakeBrush(10, 15, 26, 215);
+    private static readonly Brush LabelBackground = MakeBrush(23, 24, 26, 215);
     private static readonly Brush ExcludeFill = MakeBrush(220, 38, 38, 80);
     private static readonly Brush IncludeFill = MakeBrush(16, 185, 129, 28);
     private static readonly Color ExcludeColor = Color.FromRgb(248, 113, 113);
     private static readonly Color IncludeColor = Color.FromRgb(52, 211, 153);
 
-    private static readonly Brush ConstellationLineBrush = MakeBrush(56, 189, 248, 175);
-    private static readonly Brush ConstellationTextBrush = MakeBrush(125, 211, 252, 245);
-    private static readonly Brush ConstellationBackground = MakeBrush(15, 23, 42, 215);
+    private static readonly Brush ConstellationLineBrush = MakeBrush(169, 196, 255, 175);
+    private static readonly Brush ConstellationTextBrush = MakeBrush(205, 220, 255, 245);
+    private static readonly Brush ConstellationBackground = MakeBrush(23, 24, 26, 215);
 
-    private static readonly Brush DsoCircleBrush = MakeBrush(250, 204, 21, 210);
-    private static readonly Brush DsoFillBrush = MakeBrush(250, 204, 21, 30);
-    private static readonly Brush DsoTextBrush = MakeBrush(254, 240, 138, 250);
-    private static readonly Brush DsoLabelBackground = MakeBrush(15, 23, 42, 220);
+    private static readonly Brush DsoCircleBrush = MakeBrush(243, 188, 116, 210);
+    private static readonly Brush DsoFillBrush = MakeBrush(243, 188, 116, 30);
+    private static readonly Brush DsoTextBrush = MakeBrush(248, 214, 168, 250);
+    private static readonly Brush DsoLabelBackground = MakeBrush(23, 24, 26, 220);
 
     private static readonly Brush StarLabelBrush = MakeBrush(226, 232, 240, 235);
-    private static readonly Brush StarLabelBackground = MakeBrush(15, 23, 42, 205);
+    private static readonly Brush StarLabelBackground = MakeBrush(23, 24, 26, 205);
 
     private static readonly Brush StarBlueBrush = MakeBrush(147, 197, 253, 255);
     private static readonly Brush StarWhiteBrush = MakeBrush(248, 250, 252, 255);
-    private static readonly Brush StarYellowBrush = MakeBrush(254, 240, 138, 255);
+    private static readonly Brush StarYellowBrush = MakeBrush(248, 214, 168, 255);
     private static readonly Brush StarOrangeBrush = MakeBrush(253, 186, 116, 255);
     private static readonly Brush StarRedBrush = MakeBrush(248, 113, 113, 255);
 
@@ -189,9 +189,9 @@ public sealed class DetectionOverlay : FrameworkElement
     private static readonly Brush StarOrangeHaloBrush = MakeBrush(253, 186, 116, 55);
     private static readonly Brush StarRedHaloBrush = MakeBrush(248, 113, 113, 55);
 
-    private static readonly Brush MosaicBorderBrush = MakeBrush(168, 85, 247, 210);
-    private static readonly Brush MosaicFillBrush = MakeBrush(168, 85, 247, 28);
-    private static readonly Brush MosaicTextBrush = MakeBrush(216, 180, 254, 250);
+    private static readonly Brush MosaicBorderBrush = MakeBrush(185, 187, 192, 210);
+    private static readonly Brush MosaicFillBrush = MakeBrush(185, 187, 192, 28);
+    private static readonly Brush MosaicTextBrush = MakeBrush(245, 243, 238, 250);
 
     private double _zoom = 1.0;
     private Rect _viewport = Rect.Empty;
@@ -223,9 +223,9 @@ public sealed class DetectionOverlay : FrameworkElement
         var brush = new LinearGradientBrush(
             new GradientStopCollection
             {
-                new GradientStop(Color.FromRgb(4, 7, 16), 0.0),
-                new GradientStop(Color.FromRgb(8, 15, 34), 0.5),
-                new GradientStop(Color.FromRgb(4, 7, 16), 1.0)
+                new GradientStop(Color.FromRgb(9, 9, 10), 0.0),
+                new GradientStop(Color.FromRgb(16, 17, 20), 0.5),
+                new GradientStop(Color.FromRgb(9, 9, 10), 1.0)
             },
             new Point(0.5, 0.0),
             new Point(0.5, 1.0));
@@ -791,7 +791,7 @@ public sealed class DetectionOverlay : FrameworkElement
         bracketPen.Freeze();
         Brush fillBrush = new SolidColorBrush(Color.FromArgb(45, 244, 63, 94));
         fillBrush.Freeze();
-        Brush textBg = new SolidColorBrush(Color.FromArgb(230, 15, 23, 42));
+        Brush textBg = new SolidColorBrush(Color.FromArgb(230, 23, 24, 26));
         textBg.Freeze();
 
         Rect view = _viewport.IsEmpty ? new Rect(0, 0, width, height) : _viewport;
@@ -911,10 +911,10 @@ public sealed class DetectionOverlay : FrameworkElement
         var gridLines = wcs.GenerateSphericalGrid();
         if (gridLines.Count == 0) return;
 
-        var gridPen = new Pen(MakeBrush(56, 189, 248, 100), 1.2 * inv);
+        var gridPen = new Pen(MakeBrush(169, 196, 255, 100), 1.2 * inv);
         gridPen.Freeze();
 
-        var labelBrush = MakeBrush(56, 189, 248, 220);
+        var labelBrush = MakeBrush(169, 196, 255, 220);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var typeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         double fontSize = Math.Clamp(11.0 * inv, 9.0, 22.0);
@@ -957,10 +957,10 @@ public sealed class DetectionOverlay : FrameworkElement
 
     private void DrawEquirectangularGrid(DrawingContext dc, EquirectangularProjection proj, double inv, double width, double height)
     {
-        var gridPen = new Pen(MakeBrush(56, 189, 248, 85), 1.15 * inv);
+        var gridPen = new Pen(MakeBrush(169, 196, 255, 85), 1.15 * inv);
         gridPen.Freeze();
 
-        var labelBrush = MakeBrush(56, 189, 248, 215);
+        var labelBrush = MakeBrush(169, 196, 255, 215);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var typeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         double fontSize = Math.Clamp(11.0 * inv, 9.0, 22.0);
@@ -1031,9 +1031,9 @@ public sealed class DetectionOverlay : FrameworkElement
 
         var shadowPen = new Pen(MakeBrush(0, 0, 0, 210), 4.0 * inv);
         shadowPen.Freeze();
-        var cyanPen = new Pen(MakeBrush(56, 189, 248, 255), 2.2 * inv);
+        var cyanPen = new Pen(MakeBrush(169, 196, 255, 255), 2.2 * inv);
         cyanPen.Freeze();
-        var goldPen = new Pen(MakeBrush(250, 204, 21, 240), 1.6 * inv) { DashStyle = DashStyles.Dash };
+        var goldPen = new Pen(MakeBrush(243, 188, 116, 240), 1.6 * inv) { DashStyle = DashStyles.Dash };
         goldPen.Freeze();
 
         // Outer dashed ring + inner solid reticle ring
@@ -1063,7 +1063,7 @@ public sealed class DetectionOverlay : FrameworkElement
                 FlowDirection.LeftToRight,
                 typeface,
                 Math.Clamp(13.0 * inv, 11.0, 26.0),
-                MakeBrush(250, 204, 21, 255),
+                MakeBrush(243, 188, 116, 255),
                 dpi);
 
             double lx = pt.X + outerRad + (6 * inv);
@@ -1896,7 +1896,7 @@ public sealed class DetectionOverlay : FrameworkElement
         var compositeBmp = MosaicCompositeBitmap;
         var panels = MosaicPanels;
 
-        var selectedBorderPen = new Pen(MakeBrush(56, 189, 248, 250), 2.8 * inv);
+        var selectedBorderPen = new Pen(MakeBrush(169, 196, 255, 250), 2.8 * inv);
         selectedBorderPen.Freeze();
         var unsolvedBorderPen = new Pen(MakeBrush(251, 191, 36, 200), 1.8 * inv)
         {
@@ -2029,7 +2029,7 @@ public sealed class DetectionOverlay : FrameworkElement
                     : (trLang
                         ? $"{p.Name}: gökyüzündeki yeri bilinmiyor"
                         : $"{p.Name}: its place in the sky is not known");
-                var badgeBrush = p.IsSolved ? MakeBrush(56, 189, 248, 255) : MakeBrush(251, 191, 36, 255);
+                var badgeBrush = p.IsSolved ? MakeBrush(169, 196, 255, 255) : MakeBrush(251, 191, 36, 255);
                 var ft = new FormattedText(badge, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                     typeface, labelFontSize, badgeBrush, dpi);
 
@@ -2102,7 +2102,7 @@ public sealed class DetectionOverlay : FrameworkElement
 
         string badge = panel.Name;
         var ft = new FormattedText(badge, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            typeface, labelFontSize, MakeBrush(56, 189, 248, 255), dpi);
+            typeface, labelFontSize, MakeBrush(169, 196, 255, 255), dpi);
         var bgRect = new Rect(bx, by, ft.Width + (8.0 * inv), ft.Height + (4.0 * inv));
         dc.DrawRoundedRectangle(LabelBackground, null, bgRect, 3.0 * inv, 3.0 * inv);
         dc.DrawText(ft, new Point(bx + (4.0 * inv), by + (2.0 * inv)));

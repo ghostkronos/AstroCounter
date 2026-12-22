@@ -24,6 +24,9 @@ public partial class MainWindow : Window
     /// <summary>The pressed button has not moved the map so far, so letting go selects a photo.</summary>
     private bool _isClick;
     private double _currentZoom = 1.0;
+    private readonly Glide _glide = new();
+    private double _zoomGoal = 1.0;
+    private (Point Pixel, Point At) _placeGoal;
     private bool _isUpdatingZoomOrRotation;
     private Point _lastCenterPixel;
     private string? _lastFittedImagePath;
@@ -99,6 +102,20 @@ public partial class MainWindow : Window
         Loaded += (_, _) => _ = Vm?.OpenLibraryAsync(AstroCounter.Core.Library.LibraryStore.DefaultFolder);
     }
 
+    /// <summary>The frame of the window is as dark as the app. Older versions of Windows leave it as it is.</summary>
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        nint window = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        int dark = 1, ground = 0x1A1817, words = 0xC0BBB9; // colours are written as blue, green, red
+        _ = DwmSetWindowAttribute(window, 20, ref dark, sizeof(int));
+        _ = DwmSetWindowAttribute(window, 35, ref ground, sizeof(int));
+        _ = DwmSetWindowAttribute(window, 36, ref words, sizeof(int));
+    }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
+
     /// <summary>A double click opens the photo; with Ctrl or Shift it selects several, and beside the photos it clears that.</summary>
     private void OpenOrSelect(AstroCounter.Core.Astrometry.MosaicPanel? panel)
     {
@@ -126,8 +143,7 @@ public partial class MainWindow : Window
 
         double viewW = ViewerScrollViewer.ViewportWidth > 0 ? ViewerScrollViewer.ViewportWidth : ViewerScrollViewer.ActualWidth;
         double viewH = ViewerScrollViewer.ViewportHeight > 0 ? ViewerScrollViewer.ViewportHeight : ViewerScrollViewer.ActualHeight;
-        if (viewW > 0 && viewH > 0) SetZoom(Math.Min(1.5, Math.Min(viewW / a.Width, viewH / a.Height) * 0.6), updateViewport: false);
-        CenterOnPixel(a.CenterX, a.CenterY);
+        if (viewW > 0 && viewH > 0) GlideTo(Math.Min(1.5, Math.Min(viewW / a.Width, viewH / a.Height) * 0.6), new Point(a.CenterX, a.CenterY), Middle, Motion.Slow);
     }), DispatcherPriority.Loaded);
 
     private void ScrollToMosaicPanel(AstroCounter.Core.Astrometry.MosaicPanel panel)
@@ -156,6 +172,7 @@ public partial class MainWindow : Window
             if (Math.Abs(targetZoom - _currentZoom) / Math.Max(0.01, _currentZoom) < 0.01) return;
 
             Point keepCenter = _lastCenterPixel;
+            _glide.Stop();
             _isUpdatingZoomOrRotation = true;
             try
             {
@@ -182,6 +199,7 @@ public partial class MainWindow : Window
         Dispatcher.Invoke(() =>
         {
             if (Vm == null || (Vm.ImageBitmap == null && Vm.MosaicProject.Count == 0)) return;
+            _glide.Stop();
             _isUpdatingZoomOrRotation = true;
             try
             {
@@ -241,7 +259,7 @@ public partial class MainWindow : Window
                     _lastFittedImagePath = Vm.SelectedImagePath;
                     _lastFittedCanvasSize = new Size(Vm.CanvasWidth, Vm.CanvasHeight);
                     _lastFittedWasEquirectangular = Vm.ActiveEquirectangularProjection != null;
-                    Dispatcher.BeginInvoke(new Action(FitToView), DispatcherPriority.Loaded);
+                    Dispatcher.BeginInvoke(new Action(ShowNewMap), DispatcherPriority.Loaded);
                 }
                 else
                 {
@@ -286,7 +304,7 @@ public partial class MainWindow : Window
                         _lastFittedWasEquirectangular = isEq;
                         Dispatcher.BeginInvoke(new Action(() =>
                         {
-                            FitToView();
+                            ShowNewMap();
                             Overlay.InvalidateVisual();
                         }), DispatcherPriority.Loaded);
                     }
@@ -412,6 +430,50 @@ public partial class MainWindow : Window
         }
     }
 
+    private Point Middle => new(
+        (ViewerScrollViewer.ViewportWidth > 0 ? ViewerScrollViewer.ViewportWidth : ViewerScrollViewer.ActualWidth) / 2.0,
+        (ViewerScrollViewer.ViewportHeight > 0 ? ViewerScrollViewer.ViewportHeight : ViewerScrollViewer.ActualHeight) / 2.0);
+
+    /// <summary>Moves until this pixel of the map stands at this place of the viewer.</summary>
+    private void GlideTo(double zoom, Point pixel, Point at, int ms = 220, bool notifyStellarium = false)
+    {
+        zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
+        _zoomGoal = zoom;
+        _placeGoal = (pixel, at);
+        double fromZoom = _currentZoom;
+        ViewerScrollViewer.UpdateLayout();
+        Point from = Overlay.TranslatePoint(pixel, ViewerScrollViewer);
+        _glide.Start(Step, ViewerScrollViewer.IsVisible ? ms : 0);
+
+        void Step(double t)
+        {
+            Point p = from + ((at - from) * t);
+            _isUpdatingZoomOrRotation = true;
+            try
+            {
+                if (Math.Abs(zoom - _currentZoom) > 1e-9) SetZoom(fromZoom * Math.Pow(zoom / fromZoom, t), updateViewport: false);
+                ViewerScrollViewer.UpdateLayout();
+                Point now = Overlay.TranslatePoint(pixel, ViewerScrollViewer);
+                ViewerScrollViewer.ScrollToHorizontalOffset(ViewerScrollViewer.HorizontalOffset + now.X - p.X);
+                ViewerScrollViewer.ScrollToVerticalOffset(ViewerScrollViewer.VerticalOffset + now.Y - p.Y);
+                ViewerScrollViewer.UpdateLayout();
+            }
+            finally
+            {
+                _isUpdatingZoomOrRotation = false;
+            }
+
+            UpdateViewport(notifyStellarium && t >= 1);
+        }
+    }
+
+    /// <summary>A map that was put together anew fades in where it fits, because nothing on it is where it was.</summary>
+    private void ShowNewMap()
+    {
+        FitToView();
+        if (Motion.IsOn) ImageSurface.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(Motion.Slow)) { EasingFunction = Motion.Ease });
+    }
+
     private void UpdateViewport(bool notifyStellarium = false)
     {
         if (_isUpdatingZoomOrRotation) return;
@@ -444,7 +506,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void FitToView()
+    private void FitToView(bool glides = false)
     {
         var vm = Vm;
         if (vm == null) return;
@@ -457,8 +519,16 @@ public partial class MainWindow : Window
         double viewH = ViewerScrollViewer.ViewportHeight > 0 ? ViewerScrollViewer.ViewportHeight : ViewerScrollViewer.ActualHeight;
         if (viewW <= 0 || viewH <= 0) return;
 
+        double zoom = Math.Min(viewW / targetW, viewH / targetH) * 0.92;
+        if (glides)
+        {
+            GlideTo(zoom, new Point(targetW / 2.0, targetH / 2.0), Middle, Motion.Slow, notifyStellarium: true);
+            return;
+        }
+
+        _glide.Stop();
         _lastCenterPixel = new Point(targetW / 2.0, targetH / 2.0);
-        SetZoom(Math.Min(viewW / targetW, viewH / targetH) * 0.92, updateViewport: false);
+        SetZoom(zoom, updateViewport: false);
         CenterOnPixel(_lastCenterPixel.X, _lastCenterPixel.Y);
         UpdateViewport(notifyStellarium: false);
     }
@@ -474,35 +544,9 @@ public partial class MainWindow : Window
         if (Vm?.ImageBitmap == null && (Vm?.MosaicProject == null || Vm.MosaicProject.Count == 0)) return;
 
         double zoomFactor = e.Delta > 0 ? 1.18 : 1.0 / 1.18;
-        double newZoom = Math.Clamp(_currentZoom * zoomFactor, MinZoom, MaxZoom);
-        if (Math.Abs(newZoom - _currentZoom) < 1e-6)
-        {
-            e.Handled = true;
-            return;
-        }
-
-        Point mouseInViewer = e.GetPosition(ViewerScrollViewer);
-        Point pixelUnderMouse = e.GetPosition(Overlay);
-
-        _isUpdatingZoomOrRotation = true;
-        try
-        {
-            SetZoom(newZoom, updateViewport: false);
-            ViewerScrollViewer.UpdateLayout();
-
-            Point newMouseInViewer = Overlay.TranslatePoint(pixelUnderMouse, ViewerScrollViewer);
-            double deltaX = newMouseInViewer.X - mouseInViewer.X;
-            double deltaY = newMouseInViewer.Y - mouseInViewer.Y;
-
-            ViewerScrollViewer.ScrollToHorizontalOffset(ViewerScrollViewer.HorizontalOffset + deltaX);
-            ViewerScrollViewer.ScrollToVerticalOffset(ViewerScrollViewer.VerticalOffset + deltaY);
-        }
-        finally
-        {
-            _isUpdatingZoomOrRotation = false;
-        }
-
-        UpdateViewport(notifyStellarium: false);
+        // Several clicks of the wheel add up while the first one is still gliding.
+        double newZoom = Math.Clamp((_glide.IsRunning ? _zoomGoal : _currentZoom) * zoomFactor, MinZoom, MaxZoom);
+        if (Math.Abs(newZoom - _currentZoom) > 1e-6) GlideTo(newZoom, e.GetPosition(Overlay), e.GetPosition(ViewerScrollViewer));
         e.Handled = true;
     }
 
@@ -532,6 +576,7 @@ public partial class MainWindow : Window
 
         if (e.ChangedButton == MouseButton.Middle || leftPan)
         {
+            _glide.Stop();
             _lastDragPoint = e.GetPosition(ViewerScrollViewer);
             _panStart = _lastDragPoint;
             _isClick = e.ChangedButton == MouseButton.Left && vm.Tool == ScanTool.Pan && Keyboard.Modifiers != ModifierKeys.Alt;
@@ -830,8 +875,11 @@ public partial class MainWindow : Window
             if (!onMap) return false;
             if (flat)
             {
-                ViewerScrollViewer.ScrollToHorizontalOffset(ViewerScrollViewer.HorizontalOffset + (right * ViewerScrollViewer.ViewportWidth));
-                ViewerScrollViewer.ScrollToVerticalOffset(ViewerScrollViewer.VerticalOffset - (up * ViewerScrollViewer.ViewportHeight));
+                Point middle = Middle;
+                // Keys pressed quickly one after another add up: what is left of the last way is walked too.
+                System.Windows.Vector rest = _glide.IsRunning ? Overlay.TranslatePoint(_placeGoal.Pixel, ViewerScrollViewer) - _placeGoal.At : default;
+                var goal = new Point(middle.X * (1 + (2 * right)), middle.Y * (1 - (2 * up))) + rest;
+                GlideTo(_glide.IsRunning ? _zoomGoal : _currentZoom, ViewerScrollViewer.TranslatePoint(goal, Overlay), middle);
             }
             else
             {
@@ -865,28 +913,18 @@ public partial class MainWindow : Window
                 return;
             }
 
-            Point middle = _lastCenterPixel;
-            SetZoom(_currentZoom * factor, updateViewport: false);
-            CenterOnPixel(middle.X, middle.Y);
-            UpdateViewport(notifyStellarium: true);
+            GlideTo((_glide.IsRunning ? _zoomGoal : _currentZoom) * factor, _lastCenterPixel, Middle, notifyStellarium: true);
         }
     }
 
     private void ResetZoom_Click(object sender, RoutedEventArgs e)
     {
-        Point keepCenter = _lastCenterPixel;
-        SetZoom(1.0, updateViewport: false);
-        if (keepCenter.X > 0 && keepCenter.Y > 0)
-        {
-            CenterOnPixel(keepCenter.X, keepCenter.Y);
-        }
-        UpdateViewport(notifyStellarium: true);
+        GlideTo(1.0, _lastCenterPixel, Middle, Motion.Slow, notifyStellarium: true);
     }
 
     private void FitZoom_Click(object sender, RoutedEventArgs e)
     {
-        FitToView();
-        UpdateViewport(notifyStellarium: true);
+        FitToView(glides: true);
     }
 
     // ---------------------------------------------------------------- messages over the page

@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using AstroCounter.Core.Astrometry;
 using AstroCounter.Core.Library;
+using AstroCounter.Core.Models;
 using Microsoft.Win32;
 
 /// <summary>Keeps the library between two runs: opening it, saving it by itself, and finding moved files.</summary>
@@ -50,6 +51,7 @@ public partial class MainViewModel
 
         if (Library.Photos.Count > 0)
         {
+            await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
             RefreshMosaicProperties();
             await RunInTurnAsync(() => ReadLibraryPhotosAsync(Library.Photos.ToList(), changed: []));
             _ = RunInTurnAsync(ReadOffMapPhotosAsync);
@@ -199,6 +201,17 @@ public partial class MainViewModel
                 token.ThrowIfCancellationRequested();
             }
 
+            // The counts of large photos take a while to read as well.
+            var wanted = toRead.Where(p => !changed.Contains(p)).Select(p => (p.Id, p.Stamp)).ToList();
+            var counts = new System.Collections.Concurrent.ConcurrentDictionary<string, (string Key, IReadOnlyList<AstrophotographyObject> Stars)>();
+            if (_store is { } store)
+            {
+                await Task.Run(() => Parallel.ForEach(wanted, new ParallelOptions { MaxDegreeOfParallelism = 4 }, p =>
+                {
+                    if (store.LoadCount(p.Id, p.Stamp) is { } count) counts[p.Id] = count;
+                }));
+            }
+
             for (int i = 0; i < toRead.Count; i++)
             {
                 var (photo, d) = (toRead[i], decoded[i]);
@@ -219,7 +232,7 @@ public partial class MainViewModel
                 {
                     photo = ReplaceChangedPhoto(photo, d.Width, d.Height);
                 }
-                else if (_store?.LoadCount(photo.Id, photo.Stamp) is { } count)
+                else if (counts.TryGetValue(photo.Id, out var count))
                 {
                     photo.Panel.CountedStars = count.Stars;
                     photo.Panel.CountedStarsKey = count.Key;
@@ -242,6 +255,7 @@ public partial class MainViewModel
             }
 
             if (MosaicProject.Count == 1) ShowSettingsOf(MosaicProject.Panels[0]);
+            await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
             RefreshMosaicProperties();
 
             var unsearched = MosaicProject.Panels.Where(p => !p.IsSolved && p.PlaceSearch == PlaceSearch.NotStarted).ToList();
@@ -250,6 +264,7 @@ public partial class MainViewModel
 
             CurrentWcs = ResolveCanvasWcs();
             SolvedCoordinatesText = SolvedCenterText();
+            await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
             RefreshMosaicProperties();
             OnPropertyChanged(nameof(CanvasWidth));
             OnPropertyChanged(nameof(CanvasHeight));

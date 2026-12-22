@@ -145,9 +145,7 @@ public static class MosaicStarCounter
                     totalPanels,
                     Volatile.Read(ref rawDetectionsSum),
                     Volatile.Read(ref rawDetectionsSum),
-                    isTr
-                        ? $"'{panel.Name}' tam çözünürlükte yıldız sayımı yapılıyor ({panel.Width}x{panel.Height} px)"
-                        : $"Counting stars in '{panel.Name}' at full resolution ({panel.Width}x{panel.Height} px)",
+                    panel.Name,
                     Math.Max(0.05f, (float)currentDone / totalPanels * 0.80f)));
 
                 // Detection runs on the thread pool so the caller (the UI) stays responsive.
@@ -219,16 +217,18 @@ public static class MosaicStarCounter
         bool tr = CataloguePlateSolver.UseTurkishLanguage;
         progress?.Report(new MosaicCountingProgress(
             totalPanels, totalPanels, rawDetectionsSum, 0,
-            tr ? "Gök Koordinatlarında Birleştiriliyor (Küresel Tekilleştirme)..." : "Merging in Celestial Coordinates (Spherical Deduplication)...",
+            tr ? "aynı yıldızlar birleştiriliyor" : "joining the same stars",
             0.90f));
 
         var projectionWcs = targetWcs ?? masterWcs;
 
         // Same rule and same panel indexes as the viewer, so each star lands on its own photo.
-        var (deduplicatedStars, overlapCount, panelDetails) = MergeAndDeduplicate(
-            activePanels, mosaicProject.Panels, panelDetectionResults, matchToleranceArcsec,
-            mosaicProject.Count > 1 && !mosaicProject.Panels.Any(p => p.IsSolved) ? null : projectionWcs,
-            equirectangularProjection);
+        // Many stars take seconds, so the caller's thread is left free.
+        var allPanels = mosaicProject.Panels.ToList();
+        var canvasWcs = allPanels.Count > 1 && !allPanels.Any(p => p.IsSolved) ? null : projectionWcs;
+        var (deduplicatedStars, overlapCount, panelDetails) = await Task.Run(() => MergeAndDeduplicate(
+            activePanels, allPanels, panelDetectionResults, matchToleranceArcsec, canvasWcs, equirectangularProjection), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
         stopwatch.Stop();
 
