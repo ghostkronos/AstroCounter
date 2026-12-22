@@ -27,8 +27,8 @@ public sealed record SavedSettings(
     DetectionEngineMode Engine = DetectionEngineMode.HybridFusion,
     AppPage Page = AppPage.Start);
 
-/// <summary>The pages of the menu; the last one used opens again at the next start.</summary>
-public enum AppPage { Start, Photos, Sky, Learn }
+/// <summary>The pages of the menu, and the photo page, which opens from them. The last one of the menu opens again at the next start.</summary>
+public enum AppPage { Start, Photos, Sky, Learn, Photo }
 
 /// <summary>One photo as it is written to disk. <see cref="Wcs"/> is null while the place is unknown.</summary>
 public sealed record SavedPhoto(
@@ -55,7 +55,8 @@ public sealed record SavedPhoto(
     float Confidence,
     float AutoConfidence,
     bool IsAutoConfidence,
-    FileStamp? Stamp)
+    FileStamp? Stamp,
+    StackRecipe? Recipe = null)
 {
     public static SavedPhoto Capture(PhotoItem photo, int layer)
     {
@@ -72,7 +73,8 @@ public sealed record SavedPhoto(
             p.Opacity, p.IsVisible, p.Brightness, p.Exposure, p.Contrast, p.IsAutoBrightnessEnabled,
             p.UseFeatheredBlending, p.FeatherFraction,
             p.ConfidenceThreshold, p.AutoConfidenceThreshold, p.IsAutoConfidenceEnabled,
-            photo.Stamp);
+            photo.Stamp,
+            photo.Recipe);
     }
 
     public PhotoItem CreatePhoto()
@@ -84,7 +86,7 @@ public sealed record SavedPhoto(
         };
         ApplySettings(panel);
         var photo = new PhotoItem(panel) { Stamp = Stamp, OnMapWhenFound = OnMap, LayerWhenFound = Layer };
-        photo.SetSourceFrames(SourceFrames ?? []);
+        photo.SetSourceFrames(SourceFrames ?? [], Recipe);
         return photo;
     }
 

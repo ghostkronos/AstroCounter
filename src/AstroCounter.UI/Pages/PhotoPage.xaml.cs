@@ -1,0 +1,231 @@
+namespace AstroCounter.UI.Pages;
+
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Numerics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using AstroCounter.UI.ViewModels;
+
+/// <summary>One photo with the steps that can be done with it. Here: moving the picture and drawing areas on it.</summary>
+public partial class PhotoPage : UserControl
+{
+    private const double MaxZoom = 16.0;
+
+    private PhotoViewModel? _vm;
+    private object? _fittedItem;
+    private bool _isFitted = true;
+    private double _zoom = 1.0;
+    private Point _offset;
+    private Point? _panFrom, _rectangleFrom;
+    private readonly List<Vector2> _corners = [];
+
+    public PhotoPage()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is not PhotoViewModel vm || vm == _vm) return;
+            _vm = vm;
+            vm.PropertyChanged += Vm_PropertyChanged;
+            vm.CenterRequested += CenterOn;
+            FitButton.Content = vm.App.L_FitButton;
+        };
+    }
+
+    private void Vm_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName))
+        {
+            FitButton.Content = _vm!.App.L_FitButton;
+            if (!ReferenceEquals(_fittedItem, _vm.Item))
+            {
+                _fittedItem = _vm.Item;
+                CancelDrawing();
+                Fit();
+            }
+        }
+        else if (e.PropertyName == nameof(PhotoViewModel.Tool))
+        {
+            CancelDrawing();
+            Viewer.Cursor = _vm!.IsPanTool ? Cursors.Arrow : Cursors.Cross;
+        }
+    }
+
+    // ---------------------------------------------------------------- zoom and position
+
+    private double FitZoom => _vm is { Width: > 0, Height: > 0 } && Viewer.ActualWidth > 0 && Viewer.ActualHeight > 0
+        ? Math.Min(Viewer.ActualWidth / _vm.Width, Viewer.ActualHeight / _vm.Height) * 0.96 : 0;
+
+    private void Fit()
+    {
+        _isFitted = true;
+        if (FitZoom is var zoom and > 0) Show(zoom, new Point((Viewer.ActualWidth - (_vm!.Width * zoom)) / 2, (Viewer.ActualHeight - (_vm.Height * zoom)) / 2));
+    }
+
+    private void Show(double zoom, Point offset)
+    {
+        _zoom = zoom;
+        // The photo cannot be moved out of sight.
+        double w = _vm!.Width * zoom, h = _vm.Height * zoom;
+        _offset = new Point(
+            Math.Clamp(offset.X, Math.Min(0, 80 - w), Math.Max(0, Viewer.ActualWidth - 80)),
+            Math.Clamp(offset.Y, Math.Min(0, 80 - h), Math.Max(0, Viewer.ActualHeight - 80)));
+        View.Matrix = new Matrix(zoom, 0, 0, zoom, _offset.X, _offset.Y);
+        Overlay.Zoom = zoom;
+        Overlay.Viewport = new Rect(-_offset.X / zoom, -_offset.Y / zoom, Viewer.ActualWidth / zoom, Viewer.ActualHeight / zoom);
+    }
+
+    private void ZoomAt(double zoom, Point at)
+    {
+        if (FitZoom is not (var fit and > 0)) return;
+        zoom = Math.Clamp(zoom, Math.Min(fit, 1) * 0.5, MaxZoom);
+        _isFitted = false;
+        var under = ToPhoto(at);
+        Show(zoom, new Point(at.X - (under.X * zoom), at.Y - (under.Y * zoom)));
+    }
+
+    private Point ToPhoto(Point p) => new((p.X - _offset.X) / _zoom, (p.Y - _offset.Y) / _zoom);
+
+    private Point Clamped(Point p)
+    {
+        p = ToPhoto(p);
+        return new Point(Math.Clamp(p.X, 0, _vm!.Width), Math.Clamp(p.Y, 0, _vm.Height));
+    }
+
+    private void CenterOn(Point pixel)
+    {
+        _isFitted = false;
+        Show(_zoom, new Point((Viewer.ActualWidth / 2) - (pixel.X * _zoom), (Viewer.ActualHeight / 2) - (pixel.Y * _zoom)));
+    }
+
+    private void Viewer_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_vm == null) return;
+        if (_isFitted) Fit();
+        else Show(_zoom, _offset);
+    }
+
+    private void Viewer_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        ZoomAt(_zoom * (e.Delta > 0 ? 1.18 : 1 / 1.18), e.GetPosition(Viewer));
+        e.Handled = true;
+    }
+
+    private void Fit_Click(object sender, RoutedEventArgs e) => Fit();
+    private void FullSize_Click(object sender, RoutedEventArgs e) => ZoomAt(1, new Point(Viewer.ActualWidth / 2, Viewer.ActualHeight / 2));
+
+    /// <summary>A list inside the side panel would swallow the wheel; the panel scrolls instead.</summary>
+    private void Inner_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        ((UIElement)((FrameworkElement)sender).Parent).RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+    }
+
+    // ---------------------------------------------------------------- moving and drawing
+
+    private void Viewer_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is not { HasPhoto: true } vm || e.OriginalSource != Viewer) return;
+        var at = e.GetPosition(Viewer);
+        e.Handled = true;
+        if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && (vm.IsPanTool || Keyboard.Modifiers == ModifierKeys.Alt)))
+        {
+            _panFrom = at;
+            Viewer.CaptureMouse();
+        }
+        else if (vm.IsRectangleTool && e.ChangedButton == MouseButton.Left)
+        {
+            _rectangleFrom = Clamped(at);
+            Viewer.CaptureMouse();
+        }
+        else if (vm.IsPolygonTool && e.ChangedButton is MouseButton.Left or MouseButton.Right)
+        {
+            if (e.ChangedButton == MouseButton.Right || e.ClickCount > 1) FinishPolygon();
+            else
+            {
+                var p = Clamped(at);
+                _corners.Add(new Vector2((float)p.X, (float)p.Y));
+                PreviewPolygon(p);
+            }
+        }
+    }
+
+    private void Viewer_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_vm == null) return;
+        var at = e.GetPosition(Viewer);
+        if (_panFrom is { } from)
+        {
+            _isFitted = false;
+            _panFrom = at;
+            Show(_zoom, _offset + (at - from));
+        }
+        else if (_rectangleFrom is { } corner) Overlay.SetPreview(Rectangle(corner, Clamped(at)), null, _vm.RegionKind, isRectangle: true);
+        else if (_corners.Count > 0) PreviewPolygon(Clamped(at));
+    }
+
+    private void Viewer_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_rectangleFrom is { } corner && e.ChangedButton == MouseButton.Left)
+        {
+            var end = Clamped(e.GetPosition(Viewer));
+            _rectangleFrom = null;
+            Overlay.ClearPreview();
+            if (Math.Abs(end.X - corner.X) >= 3 && Math.Abs(end.Y - corner.Y) >= 3) _vm!.AddRegion(Rectangle(corner, end));
+        }
+
+        _panFrom = null;
+        Viewer.ReleaseMouseCapture();
+    }
+
+    private void Viewer_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        _panFrom = null;
+        if (_rectangleFrom != null) CancelDrawing();
+    }
+
+    private static Vector2[] Rectangle(Point a, Point b)
+    {
+        float x0 = (float)Math.Min(a.X, b.X), x1 = (float)Math.Max(a.X, b.X), y0 = (float)Math.Min(a.Y, b.Y), y1 = (float)Math.Max(a.Y, b.Y);
+        return [new(x0, y0), new(x1, y0), new(x1, y1), new(x0, y1)];
+    }
+
+    private void PreviewPolygon(Point cursor) =>
+        Overlay.SetPreview(_corners.ToArray(), new Vector2((float)cursor.X, (float)cursor.Y), _vm!.RegionKind, isRectangle: false);
+
+    private void FinishPolygon()
+    {
+        var corners = _corners.ToArray();
+        CancelDrawing();
+        _vm!.AddRegion(corners);
+    }
+
+    private void CancelDrawing()
+    {
+        _corners.Clear();
+        _rectangleFrom = null;
+        Overlay.ClearPreview();
+    }
+
+    /// <summary>Esc gives up the drawing, then the drawing tool, then goes back; Enter closes a shape.</summary>
+    public bool HandleKey(Key key)
+    {
+        if (_vm == null) return false;
+        if (key == Key.Enter && _corners.Count >= 3)
+        {
+            FinishPolygon();
+            return true;
+        }
+
+        if (key != Key.Escape) return false;
+        if (_corners.Count > 0 || _rectangleFrom != null) CancelDrawing();
+        else if (!_vm.IsPanTool) _vm.Tool = ScanTool.Pan;
+        else _vm.BackCommand.Execute(null);
+        return true;
+    }
+}

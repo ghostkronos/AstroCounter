@@ -81,6 +81,13 @@ public class MosaicCountingResult
 public static class MosaicStarCounter
 {
     /// <summary>
+    /// Says how the stars of a photo were counted. A stored count (<see cref="MosaicPanel.CountedStarsKey"/>) with
+    /// another key is out of date.
+    /// </summary>
+    public static string CountKey(AstroCounter.Core.Inference.DetectionEngineMode? mode, TilingConfig config, string? filePath) =>
+        $"{mode}|{config.MinConfidence:F3}|{filePath}";
+
+    /// <summary>
     /// Analyzes all visible panels in the mosaic project at full resolution in parallel,
     /// merges detections in celestial coordinates, and returns the unified star count.
     /// </summary>
@@ -146,7 +153,7 @@ public static class MosaicStarCounter
                 // Detection runs on the thread pool so the caller (the UI) stays responsive.
                 await Task.Run(async () =>
                 {
-                    string countKey = $"{engine?.Mode}|{config.MinConfidence:F3}|{panel.FilePath}";
+                    string countKey = CountKey(engine?.Mode, config, panel.FilePath);
                     var stars = panel.CountedStarsKey == countKey ? panel.CountedStars : null;
 
                     if (stars == null)

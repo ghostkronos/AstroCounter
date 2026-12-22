@@ -33,5 +33,20 @@ public sealed class PhotoItem
     public bool OnMapWhenFound { get; set; }
     public int LayerWhenFound { get; set; }
 
-    public void SetSourceFrames(IEnumerable<string> paths) => SourceFrames = paths.ToList();
+    /// <summary>How the frames were combined, so that it can be done again the same way; null if unknown.</summary>
+    public StackRecipe? Recipe { get; private set; }
+
+    public void SetSourceFrames(IEnumerable<string> paths, StackRecipe? recipe = null)
+    {
+        SourceFrames = paths.ToList();
+        Recipe = recipe;
+    }
 }
+
+/// <summary>The user's choices for combining frames.</summary>
+public sealed record StackRecipe(
+    IReadOnlyList<string> Darks,
+    IReadOnlyList<string> Flats,
+    float RejectionSigma = 3.0f,
+    bool SkipBadFrames = true,
+    bool ReduceGradient = true);

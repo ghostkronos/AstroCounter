@@ -367,40 +367,6 @@
         <Setter Property="Margin" Value="0,0,7,0"/>
     </Style>
 
-    <!-- Floating Panel Glass Border Style (FillBehavior=Stop keeps TranslateTransform free for mouse dragging) -->
-    <Style x:Key="FloatingPanelStyle" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource GlassSurfaceBrush}"/>
-        <Setter Property="BorderBrush" Value="#253858"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="14"/>
-        <Setter Property="Padding" Value="15,13"/>
-        <Setter Property="Effect">
-            <Setter.Value>
-                <DropShadowEffect Color="#000000" BlurRadius="28" ShadowDepth="8" Opacity="0.78"/>
-            </Setter.Value>
-        </Setter>
-        <Style.Triggers>
-            <Trigger Property="Visibility" Value="Visible">
-                <Trigger.EnterActions>
-                    <BeginStoryboard>
-                        <Storyboard Timeline.DesiredFrameRate="60">
-                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                             From="0.0" To="1.0"
-                                             Duration="0:0:0.20"
-                                             DecelerationRatio="0.35"
-                                             FillBehavior="Stop"/>
-                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
-                                             From="10.0" To="0.0"
-                                             Duration="0:0:0.20"
-                                             DecelerationRatio="0.35"
-                                             FillBehavior="Stop"/>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </Trigger.EnterActions>
-            </Trigger>
-        </Style.Triggers>
-    </Style>
-
     <!-- Custom Confidence Slider with Dynamic Color Binding -->
     <Style x:Key="ConfidenceSliderThumbStyle" TargetType="Thumb">
         <Setter Property="OverridesDefaultStyle" Value="True"/>

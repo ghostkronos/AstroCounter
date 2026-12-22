@@ -25,6 +25,8 @@
                     <DataTemplate>
                         <Border Width="282" Background="#0C1526" BorderBrush="#1E2E48" BorderThickness="1" CornerRadius="12" Padding="10" Margin="0,0,14,14">
                             <StackPanel>
+                                <Button Command="{Binding DataContext.OpenPhotoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="{Binding DataContext.L_OpenPhotoToolTip, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Style="{StaticResource CardButtonStyle}" Padding="0" AutomationProperties.Name="{Binding Name}">
                                 <Border Height="160" Background="#02040A" CornerRadius="6">
                                     <Grid>
                                         <TextBlock Text="&#xE783;" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="#FBBF24" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -32,6 +34,7 @@
                                         <Image Source="{Binding Picture}" Stretch="Uniform"/>
                                     </Grid>
                                 </Border>
+                                </Button>
                                 <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" Margin="4,10,4,0"/>
                                 <TextBlock Text="{Binding MissingText}" FontSize="12.5" Foreground="#FBBF24" Margin="4,3,4,0"
                                            Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}"/>

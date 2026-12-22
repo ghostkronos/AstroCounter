@@ -1,0 +1,324 @@
+<UserControl x:Class="AstroCounter.UI.Pages.PhotoPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:AstroCounter.UI"
+             xmlns:pages="clr-namespace:AstroCounter.UI.Pages">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="Note" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="LineHeight" Value="19"/>
+                <Setter Property="Foreground" Value="#A9B7CB"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="Head" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="#E2E8F0"/>
+                <Setter Property="Margin" Value="0,20,0,8"/>
+            </Style>
+            <Style x:Key="Tick" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Margin" Value="0,0,0,10"/>
+            </Style>
+            <Style x:Key="Wide" TargetType="Button" BasedOn="{StaticResource ModernButtonStyle}">
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Padding" Value="14,8"/>
+                <Setter Property="Margin" Value="0,10,0,0"/>
+            </Style>
+            <Style x:Key="WidePrimary" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Padding" Value="14,9"/>
+                <Setter Property="Margin" Value="0,16,0,0"/>
+            </Style>
+            <Style x:Key="Choice" TargetType="RadioButton" BasedOn="{StaticResource ChipRadioStyle}">
+                <Setter Property="FontSize" Value="12.5"/>
+                <Setter Property="Margin" Value="0,0,4,4"/>
+            </Style>
+            <Style x:Key="StepStyle" TargetType="RadioButton">
+                <Setter Property="Foreground" Value="#A9B7CB"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Bd" CornerRadius="9" Padding="14,8" Margin="2,0" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                    <TextBlock Text="{Binding Label}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="Done" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="#4ADE80" VerticalAlignment="Center" Margin="8,1,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                    <Setter TargetName="Done" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#101C31"/>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#7DD3FC"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#12304F"/>
+                                    <Setter Property="Foreground" Value="#F8FAFC"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.4"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Background="#04070E">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ==================== NAME AND WHAT TO DO WITH THE WHOLE PHOTO ==================== -->
+        <Border Background="#080E1B" BorderBrush="#162136" BorderThickness="0,0,0,1" Padding="14,10,18,10">
+            <DockPanel>
+                <Button Command="{Binding BackCommand}" Style="{StaticResource ModernButtonStyle}" Padding="12,7" Margin="0,0,16,0" ToolTip="Esc" AutomationProperties.Name="{Binding L_Back}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE72B;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding L_Back}" FontSize="13"/>
+                    </StackPanel>
+                </Button>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsNotCombineStep, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsOnMap, Converter={StaticResource BoolToVis}}">
+                        <Button Content="{Binding L_ShowOnMap}" Command="{Binding ShowOnMapCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="13" Padding="14,7" Margin="0,0,8,0"/>
+                        <Button Content="{Binding L_TakeOffMap}" Command="{Binding TakeOffMapCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="13" Padding="14,7" Margin="0,0,8,0"/>
+                    </StackPanel>
+                    <Button Content="{Binding L_AddToMap}" Command="{Binding AddToMapCommand}" Visibility="{Binding CanGoOnMap, Converter={StaticResource BoolToVis}}"
+                            Style="{StaticResource PrimaryButtonStyle}" FontSize="13" Padding="16,7" Margin="0,0,8,0"/>
+                    <Button Content="&#xE74D;" FontFamily="{StaticResource IconFont}" Command="{Binding RemoveCommand}" ToolTip="{Binding L_RemoveToolTip}" AutomationProperties.Name="{Binding L_Remove}"
+                            Style="{StaticResource ModernButtonStyle}" FontSize="14" Padding="9,7"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Foreground="#F8FAFC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding FilePath}" Margin="0,0,14,0"/>
+            </DockPanel>
+        </Border>
+
+        <!-- ==================== COMBINE: ITS OWN VIEW ==================== -->
+        <pages:StackingView x:Name="Stacking" Grid.Row="1" Visibility="{Binding IsCombineStep, Converter={StaticResource BoolToVis}}"/>
+
+        <!-- ==================== THE PHOTO AND THE SETTINGS OF THE STEP ==================== -->
+        <Grid Grid.Row="1" Visibility="{Binding IsNotCombineStep, Converter={StaticResource BoolToVis}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="330"/>
+            </Grid.ColumnDefinitions>
+
+            <Grid x:Name="Viewer" Background="#02040A" ClipToBounds="True"
+                  SizeChanged="Viewer_SizeChanged" MouseWheel="Viewer_MouseWheel" MouseDown="Viewer_MouseDown" MouseMove="Viewer_MouseMove" MouseUp="Viewer_MouseUp" LostMouseCapture="Viewer_LostMouseCapture">
+                <Canvas IsHitTestVisible="False">
+                    <Grid Width="{Binding Width}" Height="{Binding Height}" ClipToBounds="True">
+                        <Grid.RenderTransform>
+                            <MatrixTransform x:Name="View"/>
+                        </Grid.RenderTransform>
+                        <Image Source="{Binding Picture}" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <local:DetectionOverlay x:Name="Overlay"
+                                                Objects="{Binding Marks}" Regions="{Binding Regions}" ShowBoxes="{Binding ShowMarks}" ShowLabels="False"
+                                                Wcs="{Binding Wcs}" ShowSphericalGrid="{Binding ShowGrid}" ShowHipparcosStars="{Binding ShowStarNames}"
+                                                ShowConstellations="{Binding ShowConstellations}" ShowDsoMarkers="{Binding ShowDeepSky}"
+                                                TargetMarkerPixel="{Binding MarkerPixel}" TargetMarkerLabel="{Binding MarkerLabel}"/>
+                    </Grid>
+                </Canvas>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" MaxWidth="420">
+                    <TextBlock Text="{Binding L_Reading}" FontSize="14" Foreground="#A9B7CB" Visibility="{Binding IsReading, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{Binding Problem}" FontSize="14" Foreground="#FBBF24" TextWrapping="Wrap" TextAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14">
+                    <Button x:Name="FitButton" Click="Fit_Click" Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="10,5" Margin="0,0,6,0"/>
+                    <Button Content="100%" Click="FullSize_Click" Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="10,5"/>
+                </StackPanel>
+            </Grid>
+
+            <Border Grid.Column="1" Background="#080E1B" BorderBrush="#162136" BorderThickness="1,0,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <Grid Margin="20,18,18,18">
+
+                        <!-- Light -->
+                        <StackPanel Visibility="{Binding IsLightStep, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding L_LightIntro}" Style="{StaticResource Note}"/>
+                            <DockPanel Margin="0,20,0,4">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding BrightnessText}" FontSize="13" Foreground="#7DD3FC"/>
+                                <TextBlock Text="{Binding L_Brightness}" FontSize="13" Foreground="#E2E8F0"/>
+                            </DockPanel>
+                            <Slider Minimum="-100" Maximum="100" Value="{Binding Brightness}" SmallChange="1" LargeChange="10" AutomationProperties.Name="{Binding L_Brightness}"/>
+                            <DockPanel Margin="0,16,0,4">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding ExposureText}" FontSize="13" Foreground="#7DD3FC"/>
+                                <TextBlock Text="{Binding L_Exposure}" FontSize="13" Foreground="#E2E8F0"/>
+                            </DockPanel>
+                            <Slider Minimum="0.2" Maximum="3.0" Value="{Binding Exposure}" SmallChange="0.05" LargeChange="0.2" AutomationProperties.Name="{Binding L_Exposure}"/>
+                            <DockPanel Margin="0,16,0,4">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding ContrastText}" FontSize="13" Foreground="#7DD3FC"/>
+                                <TextBlock Text="{Binding L_Contrast}" FontSize="13" Foreground="#E2E8F0"/>
+                            </DockPanel>
+                            <Slider Minimum="0.5" Maximum="2.5" Value="{Binding Contrast}" SmallChange="0.05" LargeChange="0.2" AutomationProperties.Name="{Binding L_Contrast}"/>
+                            <CheckBox Content="{Binding L_ShowOriginal}" IsChecked="{Binding ShowOriginal}" Style="{StaticResource Tick}" Margin="0,20,0,4"/>
+                            <Button Content="{Binding L_ResetLight}" Command="{Binding ResetLightCommand}" Style="{StaticResource Wide}"/>
+                            <Button Content="{Binding L_LightToMap}" Command="{Binding LightToMapCommand}" Style="{StaticResource Wide}"
+                                    Visibility="{Binding CanGiveLightToMap, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+
+                        <!-- Place -->
+                        <StackPanel Visibility="{Binding IsPlaceStep, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding PlaceStatus}" FontSize="18" FontWeight="SemiBold" Foreground="#F8FAFC" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding PlaceNote}" Style="{StaticResource Note}" Margin="0,8,0,0"/>
+                            <StackPanel Visibility="{Binding IsSolved, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0">
+                                <TextBlock Text="{Binding L_Center}" Style="{StaticResource Head}" Margin="0,16,0,2"/>
+                                <TextBlock Text="{Binding CenterText}" Style="{StaticResource Note}"/>
+                                <TextBlock Text="{Binding L_Field}" Style="{StaticResource Head}" Margin="0,12,0,2"/>
+                                <TextBlock Text="{Binding FieldText}" Style="{StaticResource Note}"/>
+                                <TextBlock Text="{Binding L_Scale}" Style="{StaticResource Head}" Margin="0,12,0,2"/>
+                                <TextBlock Text="{Binding ScaleText}" Style="{StaticResource Note}"/>
+                                <Button Content="{Binding L_FindPlace}" Command="{Binding FindPlaceCommand}" Style="{StaticResource Wide}" Margin="0,20,0,0"/>
+                            </StackPanel>
+                            <Button Content="{Binding L_FindPlace}" Command="{Binding FindPlaceCommand}" Style="{StaticResource WidePrimary}"
+                                    Visibility="{Binding IsNotSolved, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+
+                        <!-- Objects -->
+                        <StackPanel Visibility="{Binding IsObjectsStep, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding ObjectsText}" Style="{StaticResource Note}"/>
+                            <Button Content="{Binding L_FindPlace}" Command="{Binding GoToPlaceCommand}" Style="{StaticResource WidePrimary}"
+                                    Visibility="{Binding IsNotSolved, Converter={StaticResource BoolToVis}}"/>
+                            <StackPanel Visibility="{Binding IsSolved, Converter={StaticResource BoolToVis}}" Margin="0,18,0,0">
+                                <CheckBox Content="{Binding L_Constellations}" IsChecked="{Binding WantsConstellations}" Style="{StaticResource Tick}"/>
+                                <CheckBox Content="{Binding L_StarNames}" IsChecked="{Binding WantsStarNames}" Style="{StaticResource Tick}"/>
+                                <CheckBox Content="{Binding L_DeepSky}" IsChecked="{Binding WantsDeepSky}" Style="{StaticResource Tick}"/>
+                                <CheckBox Content="{Binding L_Grid}" IsChecked="{Binding WantsGrid}" Style="{StaticResource Tick}"/>
+                                <ListBox ItemsSource="{Binding Objects}" SelectedItem="{Binding SelectedObject}" Background="Transparent" BorderThickness="0" Foreground="#E2E8F0" Margin="-4,10,0,0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="Inner_PreviewMouseWheel">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Cursor" Value="Hand"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="Bd" CornerRadius="6" Padding="10,7" Background="Transparent">
+                                                            <TextBlock Text="{Binding CommonName}" FontSize="13" TextWrapping="Wrap"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#101C31"/></Trigger>
+                                                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="#12304F"/></Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                </ListBox>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Count -->
+                        <StackPanel Visibility="{Binding IsCountStep, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding CountNumber}" FontSize="34" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                            <TextBlock Text="{Binding CountCaption}" Style="{StaticResource Note}"/>
+                            <TextBlock Text="{Binding StaleText}" Style="{StaticResource Note}" Foreground="#FBBF24" Margin="0,8,0,0" Visibility="{Binding IsCountStale, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock Text="{Binding ReliabilityText}" ToolTip="{Binding ReliabilityToolTip}" Style="{StaticResource Note}" Foreground="#7DD3FC" Margin="0,8,0,0"
+                                       Visibility="{Binding HasReliability, Converter={StaticResource BoolToVis}}"/>
+                            <Button Content="{Binding L_Count}" Command="{Binding CountCommand}" Style="{StaticResource WidePrimary}"/>
+                            <StackPanel Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}" Margin="0,18,0,0">
+                                <UniformGrid Columns="3">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding BrightCount, StringFormat=N0}" FontSize="17" FontWeight="SemiBold" Foreground="#34D399"/>
+                                        <TextBlock Text="{Binding L_Bright}" Style="{StaticResource Note}"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding MediumCount, StringFormat=N0}" FontSize="17" FontWeight="SemiBold" Foreground="#FBBF24"/>
+                                        <TextBlock Text="{Binding L_Medium}" Style="{StaticResource Note}"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding FaintCount, StringFormat=N0}" FontSize="17" FontWeight="SemiBold" Foreground="#FB923C"/>
+                                        <TextBlock Text="{Binding L_Faint}" Style="{StaticResource Note}"/>
+                                    </StackPanel>
+                                </UniformGrid>
+                                <TextBlock Text="{Binding UnusualText}" Style="{StaticResource Note}" Foreground="#FDA4AF" Margin="0,12,0,0" Visibility="{Binding HasUnusual, Converter={StaticResource BoolToVis}}"/>
+                                <CheckBox Content="{Binding L_ShowMarks}" IsChecked="{Binding WantsMarks}" Style="{StaticResource Tick}" Margin="0,16,0,0"/>
+
+                                <TextBlock Text="{Binding L_Sensitivity}" Style="{StaticResource Head}"/>
+                                <CheckBox Content="{Binding L_AutoSensitivity}" IsChecked="{Binding IsAutoSensitivity}" Style="{StaticResource Tick}"/>
+                                <Slider Minimum="0.02" Maximum="0.98" Value="{Binding Sensitivity}" SmallChange="0.01" LargeChange="0.05" AutomationProperties.Name="{Binding L_Sensitivity}"/>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding L_More}" FontSize="12" Foreground="#8395AF"/>
+                                    <TextBlock Text="{Binding L_Fewer}" FontSize="12" Foreground="#8395AF"/>
+                                </DockPanel>
+
+                                <TextBlock Text="{Binding L_Area}" Style="{StaticResource Head}"/>
+                                <TextBlock Text="{Binding L_AreaNote}" Style="{StaticResource Note}" Margin="0,0,0,8"/>
+                                <WrapPanel>
+                                    <RadioButton GroupName="PhotoRegionKind" Content="{Binding L_Exclude}" IsChecked="{Binding IsExclude}" Tag="{StaticResource RedBrush}" Style="{StaticResource Choice}"/>
+                                    <RadioButton GroupName="PhotoRegionKind" Content="{Binding L_Include}" IsChecked="{Binding IsInclude}" Tag="{StaticResource GreenBrush}" Style="{StaticResource Choice}"/>
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <RadioButton GroupName="PhotoTool" Content="{Binding App.L_Pan}" IsChecked="{Binding IsPanTool}" Style="{StaticResource Choice}"/>
+                                    <RadioButton GroupName="PhotoTool" Content="{Binding App.L_Rectangle}" IsChecked="{Binding IsRectangleTool}" Style="{StaticResource Choice}"/>
+                                    <RadioButton GroupName="PhotoTool" Content="{Binding App.L_Polygon}" IsChecked="{Binding IsPolygonTool}" Style="{StaticResource Choice}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding ToolHint}" Style="{StaticResource Note}" Foreground="#7DD3FC"/>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <Button Content="{Binding L_UndoRegion}" Command="{Binding UndoRegionCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="10,6" Margin="0,0,6,0"/>
+                                    <Button Content="{Binding L_ClearRegions}" Command="{Binding ClearRegionsCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="10,6"/>
+                                </WrapPanel>
+                            </StackPanel>
+                            <TextBlock Text="{Binding L_Method}" Style="{StaticResource Head}"/>
+                            <WrapPanel>
+                                <RadioButton GroupName="PhotoEngine" Content="{Binding App.L_HybridFusion}" IsChecked="{Binding App.IsHybridFusionMode}" Style="{StaticResource Choice}"/>
+                                <RadioButton GroupName="PhotoEngine" Content="{Binding App.L_Photometry}" IsChecked="{Binding App.IsPhotometricMode}" Style="{StaticResource Choice}"/>
+                                <RadioButton GroupName="PhotoEngine" Content="{Binding App.L_Yolo}" IsChecked="{Binding App.IsYoloMode}" Style="{StaticResource Choice}"/>
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <!-- Share -->
+                        <StackPanel Visibility="{Binding IsShareStep, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding L_ShareIntro}" Style="{StaticResource Note}"/>
+                            <TextBlock Text="{Binding L_ShareDraw}" Style="{StaticResource Head}"/>
+                            <CheckBox Content="{Binding L_ShareMarks}" IsChecked="{Binding SharesMarks}" IsEnabled="{Binding HasCount}" Style="{StaticResource Tick}"/>
+                            <CheckBox Content="{Binding L_Constellations}" IsChecked="{Binding SharesConstellations}" IsEnabled="{Binding IsSolved}" Style="{StaticResource Tick}"/>
+                            <CheckBox Content="{Binding L_DeepSky}" IsChecked="{Binding SharesDeepSky}" IsEnabled="{Binding IsSolved}" Style="{StaticResource Tick}"/>
+                            <CheckBox Content="{Binding L_Grid}" IsChecked="{Binding SharesGrid}" IsEnabled="{Binding IsSolved}" Style="{StaticResource Tick}"/>
+                            <TextBlock Text="{Binding L_ShareSize}" Style="{StaticResource Head}" Margin="0,10,0,8"/>
+                            <RadioButton GroupName="PhotoShareSize" Content="{Binding L_ShareFull}" IsChecked="{Binding IsFullSize}" Style="{StaticResource Choice}" HorizontalAlignment="Left"/>
+                            <RadioButton GroupName="PhotoShareSize" Content="{Binding L_ShareSmall}" IsChecked="{Binding IsSmallSize}" Style="{StaticResource Choice}" HorizontalAlignment="Left"/>
+                            <TextBlock Text="{Binding L_ShareFormat}" Style="{StaticResource Head}" Margin="0,14,0,8"/>
+                            <WrapPanel>
+                                <RadioButton GroupName="PhotoShareFormat" Content="JPG" IsChecked="{Binding IsJpg}" Style="{StaticResource Choice}"/>
+                                <RadioButton GroupName="PhotoShareFormat" Content="PNG" IsChecked="{Binding IsPng}" Style="{StaticResource Choice}"/>
+                                <RadioButton GroupName="PhotoShareFormat" Content="TIFF" IsChecked="{Binding IsTiff}" Style="{StaticResource Choice}"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding ShareFormatNote}" Style="{StaticResource Note}" Margin="0,4,0,0"/>
+                            <Button Content="{Binding L_SavePicture}" Command="{Binding SavePictureCommand}" Style="{StaticResource WidePrimary}"/>
+                            <StackPanel Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}" Margin="0,26,0,0">
+                                <TextBlock Text="{Binding L_SaveListNote}" Style="{StaticResource Note}"/>
+                                <Button Content="{Binding L_SaveList}" Command="{Binding SaveListCommand}" Style="{StaticResource Wide}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ==================== STEPS ==================== -->
+        <Border Grid.Row="2" Background="#080E1B" BorderBrush="#162136" BorderThickness="0,1,0,0" Padding="10,8">
+            <ItemsControl ItemsSource="{Binding Steps}" Focusable="False" HorizontalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton GroupName="PhotoSteps" IsChecked="{Binding IsCurrent, Mode=TwoWay}" IsEnabled="{Binding IsAvailable}" Style="{StaticResource StepStyle}" AutomationProperties.Name="{Binding Label}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+    </Grid>
+</UserControl>

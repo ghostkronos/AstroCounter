@@ -54,7 +54,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Command="{Binding DataContext.ShowPhotoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                            <Button Command="{Binding DataContext.OpenPhotoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                     Style="{StaticResource CardButtonStyle}" Padding="8" Margin="0,0,14,14" AutomationProperties.Name="{Binding Name}">
                                 <StackPanel>
                                     <Border Height="110" Background="#02040A" CornerRadius="6">

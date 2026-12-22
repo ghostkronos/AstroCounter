@@ -171,4 +171,29 @@ public class PhotoLibraryTests
         var result = await new CataloguePlateSolver().SolveAsync(file, 1000, 800);
         Assert.Equal(guess, result.EstimatedTarget != null);
     }
+
+    [Fact]
+    public void Renewed_KeepsItsPlaceInTheList_ComesOffTheMap_AndTheOldPictureStaysAway()
+    {
+        var (library, photos) = Three();
+        var panel = new MosaicPanel(photos[1].Id, "b2", 1200, 900, new WcsMatrix(new CelestialCoordinates(180, 30), 600, 450, 2.5, 0, 1200, 900),
+            Path.Combine(Path.GetTempPath(), "b2.png"));
+
+        var made = library.Renew(photos[1], panel);
+        Assert.Equal(photos[1].Id, made.Id);
+        Assert.Equal(new[] { "a", "b2", "c" }, library.Photos.Select(p => p.Name));
+        Assert.Equal("ac", Layers(library));
+
+        library.Undo();
+        Assert.DoesNotContain(photos[1], library.Photos);
+    }
+
+    [Fact]
+    public void Renewed_OntoTheFileOfAnotherEntry_LeavesOneOfThem()
+    {
+        var (library, photos) = Three();
+        var made = library.Renew(photos[0], Panel("c"));
+        Assert.Equal(new[] { "c", "b" }, library.Photos.Select(p => p.Name));
+        Assert.Same(made, library.Find(photos[2].FilePath));
+    }
 }

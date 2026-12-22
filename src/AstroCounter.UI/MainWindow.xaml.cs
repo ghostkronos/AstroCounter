@@ -31,42 +31,15 @@ public partial class MainWindow : Window
     private bool _isDrawingRect;
     private readonly List<Vector2> _polygonPoints = new();
 
-    // Floating panel drag state
-    private Border? _draggingPanel;
-    private UIElement? _draggingHeader;
-    private Point _panelDragStartMouse;
-    private double _panelDragStartX;
-    private double _panelDragStartY;
-    private int _topFloatingZIndex = 130;
-
     // Drag-and-drop photo layer reordering state
     private Point _photoCardDragStart;
     private AstroCounter.Core.Astrometry.MosaicPanel? _draggedPhotoPanel;
 
-    private StackingWindow? _stackingWindow;
-
     private MainViewModel? Vm => DataContext as MainViewModel;
-
-    private void StackButton_Click(object sender, RoutedEventArgs e) => OpenStackingWindow([]);
 
     private void OfferOverlay_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (OfferOverlay.IsVisible) OfferOverlay.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-    }
-
-    private void OpenStackingWindow(IReadOnlyList<string> frames)
-    {
-        if (Vm is not { } vm) return;
-        if (_stackingWindow == null)
-        {
-            _stackingWindow = new StackingWindow(this, vm.IsTurkish, vm.OpenStackResultAsync);
-            _stackingWindow.Closed += (_, _) => _stackingWindow = null;
-            _stackingWindow.Show();
-        }
-
-        if (frames.Count > 0) _stackingWindow.AddFrames(frames);
-
-        _stackingWindow.Activate();
     }
 
     public MainWindow()
@@ -74,13 +47,16 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         PreviewKeyDown += Window_PreviewKeyDown;
-        Closed += (s, e) => Vm?.Dispose();
+        Closed += (s, e) =>
+        {
+            PhotoPage.Stacking.Stop();
+            Vm?.Dispose();
+        };
 
         if (Vm != null)
         {
             Vm.PropertyChanged += Vm_PropertyChanged;
             Vm.RequestCenterOnPixel += CenterOnPixel;
-            Vm.RequestOpenStacking += OpenStackingWindow;
             Vm.RequestSetVisiblePixelsHeight += SetVisiblePixelsHeightFromStellarium;
             Vm.RequestSet3DCamera += (ra, dec, fov) => Dispatcher.Invoke(() => SphereControl.SetCamera(ra, dec, fov));
             Vm.RequestScrollToMosaicPanel += ScrollToMosaicPanel;
@@ -105,19 +81,19 @@ public partial class MainWindow : Window
         SphereControl.CameraMoved += (ra, dec, fov) => Vm?.OnSphereCameraMoved(ra, dec, fov);
         SphereControl.PanelDoubleClicked += panel =>
         {
-            if (panel != null)
-            {
-                bool multi = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0;
-                Vm?.SelectAndHighlightPanel(panel, openDrawer: true, toggleMultiSelect: multi);
-            }
-            else
-            {
-                Vm?.ClearPanelSelection();
-            }
+            OpenOrSelect(panel);
         };
 
         ApplyToolCursor();
         Loaded += (_, _) => _ = Vm?.OpenLibraryAsync(AstroCounter.Core.Library.LibraryStore.DefaultFolder);
+    }
+
+    /// <summary>A double click opens the photo; with Ctrl or Shift it selects several, and beside the photos it clears that.</summary>
+    private void OpenOrSelect(AstroCounter.Core.Astrometry.MosaicPanel? panel)
+    {
+        if (panel == null) Vm?.ClearPanelSelection();
+        else if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0) Vm?.SelectAndHighlightPanel(panel, openDrawer: true, toggleMultiSelect: true);
+        else Vm?.OpenPhoto(panel);
     }
 
     private void ScrollToMosaicPanel(AstroCounter.Core.Astrometry.MosaicPanel panel)
@@ -323,7 +299,12 @@ public partial class MainWindow : Window
         if (e.Data.GetDataPresent(DataFormats.FileDrop))
         {
             var files = (string[]?)e.Data.GetData(DataFormats.FileDrop);
-            if (files != null && files.Length > 0)
+            if (files is { Length: > 0 } && Vm is { IsPhotoPage: true, Photo.IsCombineStep: true })
+            {
+                // Here they can only be frames; the list looks into folders itself.
+                PhotoPage.Stacking.Add(files);
+            }
+            else if (files != null && files.Length > 0)
             {
                 static bool IsSupportedImage(string path)
                 {
@@ -357,7 +338,7 @@ public partial class MainWindow : Window
                     if (DataContext is MainViewModel vm)
                     {
                         // On the photo list and the map the place says what is wanted; elsewhere it is asked.
-                        _ = vm.OfferPhotosAsync(validFiles, askWhatToDo: vm.IsStartPage || vm.IsLearnPage);
+                        _ = vm.OfferPhotosAsync(validFiles, askWhatToDo: vm.IsStartPage || vm.IsLearnPage || vm.IsPhotoPage);
                     }
                 }
                 else
@@ -496,20 +477,9 @@ public partial class MainWindow : Window
 
         bool overImage = Overlay.IsMouseOver;
 
-        // Double-click in Pan mode selects/toggles photo in the Photos drawer, or clears selection when double-clicking empty space
         if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2 && vm.Tool == ScanTool.Pan)
         {
-            Point canvasPt = e.GetPosition(Overlay);
-            var hitPanel = Overlay.HitTestPanelAtCanvasPoint(canvasPt);
-            if (hitPanel != null)
-            {
-                bool multi = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0;
-                vm.SelectAndHighlightPanel(hitPanel, openDrawer: true, toggleMultiSelect: multi);
-            }
-            else
-            {
-                vm.ClearPanelSelection();
-            }
+            OpenOrSelect(Overlay.HitTestPanelAtCanvasPoint(e.GetPosition(Overlay)));
             e.Handled = true;
             return;
         }
@@ -702,14 +672,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Escape)
+        if (Vm is { IsExporting: true }) return;
+
+        if (Vm is { IsPhotoPage: true } && PhotoPage.HandleKey(e.Key))
         {
-            if (Vm != null && Vm.IsExportPanelOpen)
-            {
-                Vm.IsExportPanelOpen = false;
-                e.Handled = true;
-                return;
-            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
             CancelDrawing();
             e.Handled = true;
         }
@@ -738,7 +708,7 @@ public partial class MainWindow : Window
         {
             if (Vm is { IsSkyPage: true })
             {
-                Vm.ToggleInspectorCommand.Execute(null);
+                Vm.ToggleSkyPanelCommand.Execute(null);
                 e.Handled = true;
             }
         }
@@ -752,9 +722,9 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.E && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
-            if (Vm is { IsSkyPage: true } && Vm.ToggleExportPanelCommand.CanExecute(null))
+            if (Vm is { IsSkyPage: true })
             {
-                Vm.ToggleExportPanelCommand.Execute(null);
+                Vm.OpenSkyTab(SkyTab.Export);
                 e.Handled = true;
             }
         }
@@ -788,104 +758,6 @@ public partial class MainWindow : Window
     {
         FitToView();
         UpdateViewport(notifyStellarium: true);
-    }
-
-    // ---------------------------------------------------------------- draggable floating panels
-
-    private static Border? FindParentFloatingBorder(DependencyObject? element)
-    {
-        while (element != null)
-        {
-            if (element is Border b && b.RenderTransform is System.Windows.Media.TranslateTransform)
-            {
-                return b;
-            }
-            element = System.Windows.Media.VisualTreeHelper.GetParent(element);
-        }
-        return null;
-    }
-
-    private void FloatingPanel_PreviewMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is Border panelBorder)
-        {
-            Panel.SetZIndex(panelBorder, ++_topFloatingZIndex);
-        }
-    }
-
-    private void FloatingPanelHeader_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is not UIElement header) return;
-        var panelBorder = FindParentFloatingBorder(header);
-        if (panelBorder == null || panelBorder.RenderTransform is not System.Windows.Media.TranslateTransform tt) return;
-
-        Panel.SetZIndex(panelBorder, ++_topFloatingZIndex);
-        _draggingPanel = panelBorder;
-        _draggingHeader = header;
-        _panelDragStartMouse = e.GetPosition(this);
-        _panelDragStartX = tt.X;
-        _panelDragStartY = tt.Y;
-        header.CaptureMouse();
-        e.Handled = true;
-    }
-
-    private void FloatingPanelHeader_MouseMove(object sender, MouseEventArgs e)
-    {
-        if (_draggingPanel == null || _draggingHeader == null || e.LeftButton != MouseButtonState.Pressed)
-            return;
-
-        if (_draggingPanel.RenderTransform is not System.Windows.Media.TranslateTransform tt)
-            return;
-
-        Point currentMouse = e.GetPosition(this);
-        double deltaX = currentMouse.X - _panelDragStartMouse.X;
-        double deltaY = currentMouse.Y - _panelDragStartMouse.Y;
-
-        double newX = _panelDragStartX + deltaX;
-        double newY = _panelDragStartY + deltaY;
-
-        if (_draggingPanel.Parent is FrameworkElement parentContainer && parentContainer.ActualWidth > 50 && parentContainer.ActualHeight > 50)
-        {
-            double panelW = _draggingPanel.ActualWidth > 10 ? _draggingPanel.ActualWidth : _draggingPanel.Width;
-            double panelH = _draggingPanel.ActualHeight > 10 ? _draggingPanel.ActualHeight : 260;
-
-            double baseLeft = _draggingPanel.HorizontalAlignment switch
-            {
-                HorizontalAlignment.Right => parentContainer.ActualWidth - panelW - _draggingPanel.Margin.Right,
-                HorizontalAlignment.Center => (parentContainer.ActualWidth - panelW) / 2.0,
-                _ => _draggingPanel.Margin.Left
-            };
-
-            double baseTop = _draggingPanel.VerticalAlignment switch
-            {
-                VerticalAlignment.Bottom => parentContainer.ActualHeight - panelH - _draggingPanel.Margin.Bottom,
-                VerticalAlignment.Center => (parentContainer.ActualHeight - panelH) / 2.0,
-                _ => _draggingPanel.Margin.Top
-            };
-
-            double minX = -baseLeft + 6;
-            double maxX = Math.Max(minX, parentContainer.ActualWidth - panelW - baseLeft - 6);
-            double minY = -baseTop + 6;
-            double maxY = Math.Max(minY, parentContainer.ActualHeight - Math.Min(panelH, parentContainer.ActualHeight - 12) - baseTop - 6);
-
-            newX = Math.Clamp(newX, minX, maxX);
-            newY = Math.Clamp(newY, minY, maxY);
-        }
-
-        tt.X = newX;
-        tt.Y = newY;
-        e.Handled = true;
-    }
-
-    private void FloatingPanelHeader_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        if (_draggingHeader != null)
-        {
-            _draggingHeader.ReleaseMouseCapture();
-            _draggingHeader = null;
-            _draggingPanel = null;
-            e.Handled = true;
-        }
     }
 
     // ---------------------------------------------------------------- drag-and-drop photo layer reordering

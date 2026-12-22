@@ -31,14 +31,6 @@ public enum ScanTool
     Polygon
 }
 
-public enum InspectorTab
-{
-    TelemetryEngine,
-    Astrometry,
-    ImageAdjustments,
-    Mosaic
-}
-
 public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 {
     private string? _selectedImagePath;
@@ -71,9 +63,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private double _displayBrightness = 0.0;
     private double _displayExposure = 1.0;
     private double _displayContrast = 1.0;
-    private bool _isLightPanelOpen = false;
-    private bool _isMosaicDrawerOpen = false;
-    private bool _isExportPanelOpen = false;
     private string _exportFormat = "PNG";
     private string _exportProjectionMode = "Canvas2D";
     private bool _exportIncludeBoxes = true;
@@ -96,7 +85,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private CancellationTokenSource? _exportCts;
     private MosaicPanel? _selectedMosaicPanel;
     private bool _suppressConfidenceSync;
-    private bool _suppressDisplaySync;
     private double _sphereCameraRa = 310.0;
     private double _sphereCameraDec = 45.0;
     private double _sphereCameraFov = 50.0;
@@ -470,22 +458,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         Select2DViewCommand = new RelayCommand(() => IsSphereModeActive = false);
         Select3DViewCommand = new RelayCommand(() => IsSphereModeActive = true);
         ToggleLanguageCommand = new RelayCommand(ExecuteToggleLanguage);
-        ToggleInspectorCommand = new RelayCommand(() => IsInspectorOpen = !IsInspectorOpen);
-        SelectInspectorTabCommand = new RelayCommand(p =>
-        {
-            if (p is InspectorTab t)
-            {
-                CurrentInspectorTab = t;
-                IsInspectorOpen = true;
-            }
-            else if (p is string s && Enum.TryParse<InspectorTab>(s, true, out var parsed))
-            {
-                CurrentInspectorTab = parsed;
-                IsInspectorOpen = true;
-            }
-        });
-        ToggleLabelsPanelCommand = new RelayCommand(() => IsLabelsPanelOpen = !IsLabelsPanelOpen);
-        CloseLabelsPanelCommand = new RelayCommand(() => IsLabelsPanelOpen = false);
         CheckAllOverlaysCommand = new RelayCommand(() =>
         {
             ShowBoundingBoxes = true;
@@ -504,29 +476,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             ShowDsoMarkers = false;
             ShowSphericalGrid = false;
         });
-        ToggleConfidencePanelCommand = new RelayCommand(() => IsConfidencePanelOpen = !IsConfidencePanelOpen);
-        CloseConfidencePanelCommand = new RelayCommand(() => IsConfidencePanelOpen = false);
-        PresetConfidenceCommand = new RelayCommand(p =>
-        {
-            if (p is string s && float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float val))
-            {
-                IsAutoConfidenceEnabled = false;
-                ConfidenceThreshold = val;
-            }
-            else if (p is double d)
-            {
-                IsAutoConfidenceEnabled = false;
-                ConfidenceThreshold = (float)d;
-            }
-        });
-        ToggleLightPanelCommand = new RelayCommand(() => IsLightPanelOpen = !IsLightPanelOpen);
-        ToggleMosaicDrawerCommand = new RelayCommand(() => IsMosaicDrawerOpen = !IsMosaicDrawerOpen);
         ApplyAutoConfidenceCommand = new RelayCommand(ExecuteApplyAutoConfidence, () => _lastDetectionResult != null);
-        ToggleExportPanelCommand = new RelayCommand(() => IsExportPanelOpen = !IsExportPanelOpen, () => (HasLoadedImage || MosaicProject.Count > 0 || _lastDetectionResult != null) && !IsExporting);
-        CloseExportPanelCommand = new RelayCommand(() => IsExportPanelOpen = false);
         PerformExportCommand = new RelayCommand(async () => await ExecutePerformExportAsync(), () => (HasLoadedImage || MosaicProject.Count > 0 || _lastDetectionResult != null) && !IsExporting);
         CancelExportCommand = new RelayCommand(() => _exportCts?.Cancel(), () => IsExporting);
-        CloseMosaicDrawerCommand = new RelayCommand(() => IsMosaicDrawerOpen = false);
         RemoveMosaicPanelCommand = new RelayCommand(p => ExecuteTakeAway(p as MosaicPanel, fromLibrary: true), _ => !IsExporting);
         TakeOffMapCommand = new RelayCommand(p => ExecuteTakeAway(p as MosaicPanel, fromLibrary: false), _ => !IsExporting);
         MoveMosaicPanelUpCommand = new RelayCommand(p => ExecuteMoveMosaicPanelUp(p as MosaicPanel));
@@ -539,8 +491,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ClearAllPanelsCommand = new RelayCommand(ExecuteClearMosaic, () => !IsExporting);
         PlateSolveAllPanelsCommand = new RelayCommand(async () => await ExecutePlateSolveAllPanelsAsync(), () => MosaicProject.Count > 0 && !IsLoading);
         ToggleFeatheredBlendingCommand = new RelayCommand(() => UseFeatheredBlending = !UseFeatheredBlending);
-        CloseLightPanelCommand = new RelayCommand(() => IsLightPanelOpen = false);
-        ResetDisplayAdjustmentsCommand = new RelayCommand(ResetDisplayAdjustments);
         SelectAllPanelsCommand = new RelayCommand(SelectAllPanels, () => MosaicProject.Count > 0);
         ClearPanelSelectionCommand = new RelayCommand(ClearPanelSelection, () => MosaicProject.Panels.Any(p => p.IsSelected));
     }
@@ -632,10 +582,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     _engine.Mode = value;
                     HardwareInfo = _engine.ExecutionProviderName;
                 }
-                if (!string.IsNullOrEmpty(SelectedImagePath))
-                {
-                    _ = ExecuteAnalyzeAsync();
-                }
+                if (!IsSkyPage) _mapCountIsStale = MosaicProject.Count > 0;
+                else if (!string.IsNullOrEmpty(SelectedImagePath)) _ = ExecuteAnalyzeAsync();
             }
         }
     }
@@ -1044,7 +992,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string StatusMessage
     {
         get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
+        internal set => SetProperty(ref _statusMessage, value);
     }
 
     public string HardwareInfo
@@ -1392,19 +1340,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public bool IsExportPanelOpen
-    {
-        get => _isExportPanelOpen;
-        set
-        {
-            if (SetProperty(ref _isExportPanelOpen, value) && value)
-            {
-                SyncDefaultCustomDimensions();
-                RefreshExportPreviewProperties();
-            }
-        }
-    }
-
     public string ExportFormat
     {
         get => _exportFormat;
@@ -1726,19 +1661,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand SelectAllPanelsCommand { get; }
     public ICommand ClearPanelSelectionCommand { get; }
 
-    public ICommand ToggleExportPanelCommand { get; }
-    public ICommand CloseExportPanelCommand { get; }
     public ICommand PerformExportCommand { get; }
     public ICommand CancelExportCommand { get; }
 
-    public bool IsMosaicDrawerOpen
-    {
-        get => _isMosaicDrawerOpen;
-        set => SetProperty(ref _isMosaicDrawerOpen, value);
-    }
-
-    public ICommand ToggleMosaicDrawerCommand { get; }
-    public ICommand CloseMosaicDrawerCommand { get; }
     public ICommand RemoveMosaicPanelCommand { get; }
     public ICommand TakeOffMapCommand { get; }
     public ICommand MoveMosaicPanelUpCommand { get; }
@@ -1838,7 +1763,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     OnPropertyChanged(nameof(ConfidenceButtonText));
                     _suppressConfidenceSync = false;
                 }
-                ApplyLiveFilter();
+                if (IsSkyPage) ApplyLiveFilter();
+                else _mapFilterIsStale = true;
+                return;
+            }
+
+            if (e.PropertyName is nameof(MosaicPanel.Brightness) or nameof(MosaicPanel.Exposure) or nameof(MosaicPanel.Contrast))
+            {
+                if (p == GetActiveMosaicPanel()) (_displayBrightness, _displayExposure, _displayContrast) = (p.Brightness, p.Exposure, p.Contrast);
+                if (IsSkyPage) ScheduleMosaicDisplayRefresh(immediate: false);
+                else _mapLightIsStale = true;
                 return;
             }
 
@@ -2032,19 +1966,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(ConfidenceButtonText));
         _suppressConfidenceSync = false;
 
-        _suppressDisplaySync = true;
         _displayBrightness = syncPanel.Brightness;
         _displayExposure = syncPanel.Exposure;
         _displayContrast = syncPanel.Contrast;
         syncPanel.IsAutoBrightnessEnabled = false;
-        OnPropertyChanged(nameof(DisplayBrightness));
-        OnPropertyChanged(nameof(DisplayExposure));
-        OnPropertyChanged(nameof(DisplayContrast));
-        OnPropertyChanged(nameof(DisplayBrightnessText));
-        OnPropertyChanged(nameof(DisplayExposureText));
-        OnPropertyChanged(nameof(DisplayContrastText));
-        OnPropertyChanged(nameof(LightTargetScopeText));
-        _suppressDisplaySync = false;
 
         if (!string.IsNullOrEmpty(syncPanel.FilePath) && File.Exists(syncPanel.FilePath))
         {
@@ -2071,7 +1996,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (openDrawer)
         {
-            IsMosaicDrawerOpen = true;
+            OpenSkyTab(SkyTab.Photos);
             if (panel.IsSelected)
             {
                 RequestScrollToMosaicPanel?.Invoke(panel);
@@ -2127,7 +2052,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(HasMultipleMosaicPanels));
         OnPropertyChanged(nameof(MosaicPanelCountText));
         OnPropertyChanged(nameof(L_PhotosButtonText));
-        OnPropertyChanged(nameof(LightTargetScopeText));
         OnPropertyChanged(nameof(CanvasWidth));
         OnPropertyChanged(nameof(CanvasHeight));
         OnPropertyChanged(nameof(IsSingleImageActive));
@@ -2296,20 +2220,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _ = AnalyzeAndSayAsync(message);
     }
 
-    /// <summary>Adds a stacking result to the list and remembers its frames. The map is the user's own choice.</summary>
-    public async Task OpenStackResultAsync(string path, IReadOnlyList<string> sourceFrames)
-    {
-        await LoadImagesAsync([path], toMap: false);
-        if (Library.Find(path) is not { } photo) return;
-        photo.SetSourceFrames(sourceFrames);
-        if (!Library.IsOnMap(photo))
-        {
-            StatusMessage = IsTurkish
-                ? $"'{photo.Name}' Fotoğraflarım'a eklendi. Gökyüzündeki yerini bulmak için 'Haritaya ekle'ye basın."
-                : $"'{photo.Name}' is in My photos. Press 'Add to map' to find its place in the sky.";
-        }
-    }
-
     /// <summary>Ends every running place search; after a cancel the photos count as not searched yet.</summary>
     private void EndPlaceSearch(bool cancelled = false)
     {
@@ -2460,74 +2370,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         RequestInvalidateOverlay?.Invoke();
     }
     public ICommand ToggleLanguageCommand { get; }
-    private bool _isInspectorOpen = true;
-    public bool IsInspectorOpen
-    {
-        get => _isInspectorOpen;
-        set => SetProperty(ref _isInspectorOpen, value);
-    }
-
-    private InspectorTab _currentInspectorTab = InspectorTab.TelemetryEngine;
-    public InspectorTab CurrentInspectorTab
-    {
-        get => _currentInspectorTab;
-        set
-        {
-            if (SetProperty(ref _currentInspectorTab, value))
-            {
-                OnPropertyChanged(nameof(IsTabTelemetryEngine));
-                OnPropertyChanged(nameof(IsTabAstrometry));
-                OnPropertyChanged(nameof(IsTabImageAdjustments));
-                OnPropertyChanged(nameof(IsTabMosaic));
-            }
-        }
-    }
-
-    public bool IsTabTelemetryEngine
-    {
-        get => _currentInspectorTab == InspectorTab.TelemetryEngine;
-        set { if (value) CurrentInspectorTab = InspectorTab.TelemetryEngine; }
-    }
-
-    public bool IsTabAstrometry
-    {
-        get => _currentInspectorTab == InspectorTab.Astrometry;
-        set { if (value) CurrentInspectorTab = InspectorTab.Astrometry; }
-    }
-
-    public bool IsTabImageAdjustments
-    {
-        get => _currentInspectorTab == InspectorTab.ImageAdjustments;
-        set { if (value) CurrentInspectorTab = InspectorTab.ImageAdjustments; }
-    }
-
-    public bool IsTabMosaic
-    {
-        get => _currentInspectorTab == InspectorTab.Mosaic;
-        set { if (value) CurrentInspectorTab = InspectorTab.Mosaic; }
-    }
-
-    public string L_InspectorTitle => IsTurkish ? "Denetçi Paneli" : "Inspector";
-    public string L_ToggleInspectorToolTip => IsTurkish ? "Denetçi Panelini Aç/Kapat (Ctrl+B)" : "Toggle Inspector Sidebar (Ctrl+B)";
-
-    public ICommand ToggleInspectorCommand { get; }
-    public ICommand SelectInspectorTabCommand { get; }
-
-
-    public ICommand ToggleLabelsPanelCommand { get; }
-    public ICommand CloseLabelsPanelCommand { get; }
     public ICommand CheckAllOverlaysCommand { get; }
     public ICommand UncheckAllOverlaysCommand { get; }
-    public ICommand ToggleLightPanelCommand { get; }
-    public ICommand CloseLightPanelCommand { get; }
-    public ICommand ResetDisplayAdjustmentsCommand { get; }
-
-    private bool _isConfidencePanelOpen;
-    public bool IsConfidencePanelOpen
-    {
-        get => _isConfidencePanelOpen;
-        set => SetProperty(ref _isConfidencePanelOpen, value);
-    }
 
     private bool _isAutoConfidenceEnabled = true;
     public bool IsAutoConfidenceEnabled
@@ -2552,66 +2396,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
     }
-
-    public ICommand ToggleConfidencePanelCommand { get; }
-    public ICommand CloseConfidencePanelCommand { get; }
-    public ICommand PresetConfidenceCommand { get; }
-
-    private bool _isLabelsPanelOpen = false;
-    public bool IsLabelsPanelOpen
-    {
-        get => _isLabelsPanelOpen;
-        set => SetProperty(ref _isLabelsPanelOpen, value);
-    }
-
-    public bool IsLightPanelOpen
-    {
-        get => _isLightPanelOpen;
-        set => SetProperty(ref _isLightPanelOpen, value);
-    }
-
-    public double DisplayBrightness
-    {
-        get => _displayBrightness;
-        set
-        {
-            if (SetProperty(ref _displayBrightness, value))
-            {
-                OnPropertyChanged(nameof(DisplayBrightnessText));
-                ApplyDisplayAdjustments();
-            }
-        }
-    }
-
-    public double DisplayExposure
-    {
-        get => _displayExposure;
-        set
-        {
-            if (SetProperty(ref _displayExposure, value))
-            {
-                OnPropertyChanged(nameof(DisplayExposureText));
-                ApplyDisplayAdjustments();
-            }
-        }
-    }
-
-    public double DisplayContrast
-    {
-        get => _displayContrast;
-        set
-        {
-            if (SetProperty(ref _displayContrast, value))
-            {
-                OnPropertyChanged(nameof(DisplayContrastText));
-                ApplyDisplayAdjustments();
-            }
-        }
-    }
-
-    public string DisplayBrightnessText => $"{_displayBrightness:+#0;-#0;0}";
-    public string DisplayExposureText => $"{_displayExposure:F2}x";
-    public string DisplayContrastText => $"{_displayContrast:F2}x";
 
     public bool IsHarmonizeSkyToneEnabled
     {
@@ -2641,30 +2425,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         private set => SetProperty(ref _harmonizeSkyStatusText, value);
     }
 
-    public string LightTargetScopeText
-    {
-        get
-        {
-            var selected = MosaicProject.Panels.Where(p => p.IsSelected).ToList();
-            if (selected.Count == 1)
-            {
-                return IsTurkish
-                    ? $"🎯 Hedef: {selected[0].Name} (Seçili Panel)"
-                    : $"🎯 Target: {selected[0].Name} (Selected Panel)";
-            }
-            if (selected.Count > 1)
-            {
-                return IsTurkish
-                    ? $"🎯 Hedef: {selected.Count} Seçili Panel"
-                    : $"🎯 Target: {selected.Count} Selected Panels";
-            }
-            int count = Math.Max(1, MosaicProject.Count);
-            return IsTurkish
-                ? $"🌌 Hedef: Tüm Paneller ({count})"
-                : $"🌌 Target: All Panels ({count})";
-        }
-    }
-
     private void UpdateHarmonizeStatusText(MosaicHarmonizationResult? lastResult = null)
     {
         if (!_isHarmonizeSkyToneEnabled)
@@ -2689,43 +2449,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private void ResetDisplayAdjustments()
-    {
-        _displayBrightness = 0.0;
-        _displayExposure = 1.0;
-        _displayContrast = 1.0;
-        OnPropertyChanged(nameof(DisplayBrightness));
-        OnPropertyChanged(nameof(DisplayExposure));
-        OnPropertyChanged(nameof(DisplayContrast));
-        OnPropertyChanged(nameof(DisplayBrightnessText));
-        OnPropertyChanged(nameof(DisplayExposureText));
-        OnPropertyChanged(nameof(DisplayContrastText));
-        ApplyDisplayAdjustments();
-    }
-
     private void ApplyDisplayAdjustments()
     {
-        if (_originalSkBitmap == null && MosaicProject.Count == 0) return;
-
         try
         {
-            var selectedPanels = MosaicProject.Panels.Where(p => p.IsSelected).ToList();
-            var targetPanels = selectedPanels.Count > 0 ? selectedPanels : MosaicProject.Panels.ToList();
-
-            if (!_suppressDisplaySync && targetPanels.Count > 0)
-            {
-                foreach (var tp in targetPanels)
-                {
-                    tp.Brightness = _displayBrightness;
-                    tp.Exposure = _displayExposure;
-                    tp.Contrast = _displayContrast;
-                    tp.IsAutoBrightnessEnabled = false;
-                }
-
-                ScheduleMosaicDisplayRefresh(immediate: false);
-                return;
-            }
-
             if (_originalSkBitmap == null) return;
 
             using var adjusted = ImagePreprocessor.ApplyDisplayToneAdjustment(
@@ -3044,7 +2771,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         return copy;
     }
 
-    private static SKBitmap CreateDownscaledSkiaProxy(SKBitmap skBitmap, int maxDimension = 1600)
+    internal static SKBitmap CreateDownscaledSkiaProxy(SKBitmap skBitmap, int maxDimension = 1600)
     {
         if (skBitmap.Width <= maxDimension && skBitmap.Height <= maxDimension)
         {
@@ -3113,15 +2840,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(FormatBadgeForeground));
     }
 
-    /// <summary>Displays the freshly loaded photo without pushing the slider values onto the mosaic panels.</summary>
-    private void ShowOriginalBitmap()
-    {
-        bool wasSuppressed = _suppressDisplaySync;
-        _suppressDisplaySync = true;
-        ApplyDisplayAdjustments();
-        _suppressDisplaySync = wasSuppressed;
-    }
-
     private void LoadBitmapPreview(string filePath)
     {
         try
@@ -3132,7 +2850,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
             UpdateFormatAccuracyBadge(filePath);
 
-            ShowOriginalBitmap();
+            ApplyDisplayAdjustments();
 
             StatusMessage = IsTurkish
                 ? $"Görsel yüklendi: {Path.GetFileName(filePath)} ({ImageWidth}x{ImageHeight})"
@@ -3144,7 +2862,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private static BitmapSource ConvertToWpfBitmap(SKBitmap skBitmap)
+    internal static BitmapSource ConvertToWpfBitmap(SKBitmap skBitmap)
     {
         using var converted = skBitmap.ColorType == SKColorType.Bgra8888
             ? skBitmap.Copy()
@@ -3261,7 +2979,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 OnPropertyChanged(nameof(CanvasHeight));
 
                 // Same floor as single-photo analysis; the sliders filter afterwards without re-running detection.
-                var mosaicConfig = new TilingConfig(DefaultConfidenceThreshold: 0.25f, MinConfidence: 0.02f);
+                var mosaicConfig = CountConfig;
                 var eqProj = EquirectangularProjection.CreateForPanels(MosaicProject.Panels, masterWcs ?? _currentWcs, targetMaxDim: 3200);
                 ActiveEquirectangularProjection = eqProj;
 
@@ -3339,10 +3057,15 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        var config = new TilingConfig(DefaultConfidenceThreshold: 0.25f, MinConfidence: 0.02f);
-        var result = await _engine!.ProcessImageAsync(SelectedImagePath, config, progress, token);
+        string countedPath = SelectedImagePath;
+        string countKey = MosaicStarCounter.CountKey(_engine!.Mode, CountConfig, countedPath);
+        var result = await _engine.ProcessImageAsync(countedPath, CountConfig, progress, token);
 
             if (token.IsCancellationRequested) return;
+            if (GetActiveMosaicPanel() is { } counted && string.Equals(counted.FilePath, countedPath, StringComparison.OrdinalIgnoreCase))
+            {
+                KeepCount(counted, result, countKey);
+            }
 
             var allObjects = result.AllObjects;
             if (_currentWcs != null)
@@ -3573,7 +3296,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             _originalSkBitmap = item.KeptSkBmp;
             UpdateFormatAccuracyBadge(item.Path);
-            ShowOriginalBitmap();
+            ApplyDisplayAdjustments();
         }
         else
         {
@@ -3646,12 +3369,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 _displayBrightness = 0.0;
                 _displayExposure = 1.0;
                 _displayContrast = 1.0;
-                OnPropertyChanged(nameof(DisplayBrightness));
-                OnPropertyChanged(nameof(DisplayExposure));
-                OnPropertyChanged(nameof(DisplayContrast));
-                OnPropertyChanged(nameof(DisplayBrightnessText));
-                OnPropertyChanged(nameof(DisplayExposureText));
-                OnPropertyChanged(nameof(DisplayContrastText));
             }
 
             int existingCount = MosaicProject.Count;
@@ -4188,7 +3905,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     StatusMessage = IsTurkish ? $"⚠️ CSV kaydedilemedi: {ex.Message}" : $"⚠️ Could not save CSV: {ex.Message}";
                     return;
                 }
-                IsExportPanelOpen = false;
                 StatusMessage = IsTurkish ? $"CSV kaydedildi: {Path.GetFileName(sfd.FileName)}" : $"CSV saved: {Path.GetFileName(sfd.FileName)}";
             }
             return;
@@ -4213,7 +3929,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     StatusMessage = IsTurkish ? $"⚠️ JSON kaydedilemedi: {ex.Message}" : $"⚠️ Could not save JSON: {ex.Message}";
                     return;
                 }
-                IsExportPanelOpen = false;
                 StatusMessage = IsTurkish ? $"JSON kaydedildi: {Path.GetFileName(sfd.FileName)}" : $"JSON saved: {Path.GetFileName(sfd.FileName)}";
             }
             return;
@@ -4243,7 +3958,19 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         var activeMask = _activeEquirectangularProjection == null ? _mask : null;
         var activeProject = MosaicProject;
 
-        IsExportPanelOpen = false;
+        string kind = IsExportPanorama360 ? (IsTurkish ? "360° Panoramik" : "360° Panorama") : (IsTurkish ? "2D Mozaik" : "2D Mosaic");
+        await RunImageExportAsync(fmt, ExportTargetResolutionText,
+            (progress, ct) => ResultExporter.ExportAdvancedImage(sourceImg, filtered, targetPath, cfg, activeWcs, activeMask, activeProject, progress, ct),
+            IsTurkish
+                ? $"✅ {fmt} ({kind} • {ExportTargetResolutionText}) kaydedildi: {Path.GetFileName(targetPath)}"
+                : $"✅ {fmt} ({kind} • {ExportTargetResolutionText}) saved: {Path.GetFileName(targetPath)}");
+    }
+
+    /// <summary>Writes a picture in the background behind the progress screen, where it can be cancelled.</summary>
+    internal async Task RunImageExportAsync(
+        string fmt, string detail, Action<IProgress<AstroCounter.Core.Export.ExportProgress>, CancellationToken> write, string savedMessage)
+    {
+        if (IsExporting) return;
         _exportCts?.Dispose();
         _exportCts = new CancellationTokenSource();
         var ct = _exportCts.Token;
@@ -4251,7 +3978,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         IsExporting = true;
         ExportProgressValue = 3;
         ExportProgressStage = IsTurkish ? "Dışa aktarma başlatılıyor..." : "Starting export...";
-        ExportProgressDetail = ExportTargetResolutionText;
+        ExportProgressDetail = detail;
 
         var progress = new Progress<AstroCounter.Core.Export.ExportProgress>(p =>
         {
@@ -4274,23 +4001,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
         try
         {
-            await Task.Run(() =>
-            {
-                AstroCounter.Core.Export.ResultExporter.ExportAdvancedImage(
-                    sourceImg,
-                    filtered,
-                    targetPath,
-                    cfg,
-                    activeWcs,
-                    activeMask,
-                    activeProject,
-                    progress,
-                    ct);
-            }, ct);
-
-            StatusMessage = IsTurkish
-                ? $"✅ {fmt} ({(IsExportPanorama360 ? "360° Panoramik" : "2D Mozaik")} • {ExportTargetResolutionText}) kaydedildi: {Path.GetFileName(targetPath)}"
-                : $"✅ {fmt} ({(IsExportPanorama360 ? "360° Panorama" : "2D Mosaic")} • {ExportTargetResolutionText}) saved: {Path.GetFileName(targetPath)}";
+            await Task.Run(() => write(progress, ct), ct);
+            StatusMessage = savedMessage;
         }
         catch (OperationCanceledException)
         {

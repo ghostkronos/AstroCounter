@@ -62,6 +62,7 @@
             <pages:StartPage Grid.Column="1" Visibility="{Binding IsStartPage, Converter={StaticResource BoolToVis}}"/>
             <pages:PhotosPage Grid.Column="1" Visibility="{Binding IsPhotosPage, Converter={StaticResource BoolToVis}}"/>
             <pages:LearnPage Grid.Column="1" Visibility="{Binding IsLearnPage, Converter={StaticResource BoolToVis}}"/>
+            <pages:PhotoPage x:Name="PhotoPage" Grid.Column="1" DataContext="{Binding Photo}" Visibility="{Binding App.IsPhotoPage, Converter={StaticResource BoolToVis}}"/>
 
             <!-- ==================== SKY PAGE: hidden, not collapsed, so that zoom and position stay ==================== -->
             <Grid x:Name="SkyPage" Grid.Column="1">
@@ -76,23 +77,18 @@
                 </Style>
             </Grid.Style>
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/> <!-- Row 0: Observatory Header Bar -->
-                <RowDefinition Height="Auto"/> <!-- Row 1: Unified Minimalist Control Bar -->
-                <RowDefinition Height="Auto"/> <!-- Row 2: Telemetry Pill Strip -->
-                <RowDefinition Height="*"/>    <!-- Row 3: 2D / 3D Viewport + Welcome State + Floating Panels -->
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- ==================== ROW 0: OBSERVATORY GLASS HEADER ==================== -->
-            <Border Grid.Row="0" Background="#080E1B" BorderBrush="#162136" BorderThickness="0,0,0,1" Padding="18,9">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Center: Segmented 2D Canvas | 3D Celestial Dome Switcher -->
-                    <Border Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center"
+            <!-- ==================== HEADER ==================== -->
+            <Border Grid.ColumnSpan="2" Background="#080E1B" BorderBrush="#162136" BorderThickness="0,0,0,1" Padding="18,9">
+                <DockPanel LastChildFill="False">
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Center"
                             Background="#050811" BorderBrush="#1B2942" BorderThickness="1" CornerRadius="9" Padding="3">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Content="{Binding L_Mode2D}"
@@ -107,168 +103,6 @@
                                          Style="{StaticResource ChipRadioStyle}" Margin="1,0"/>
                         </StackPanel>
                     </Border>
-
-                    <!-- Right: Primary Workspace Actions -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ToggleButton IsChecked="{Binding IsMosaicDrawerOpen, Mode=TwoWay}"
-                                      Style="{StaticResource ModernToggleButtonStyle}"
-                                      Margin="0,0,7,0"
-                                      Padding="10,5.5"
-                                      ToolTip="{Binding L_PhotosButtonToolTip}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="🧩" FontSize="11.5" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_PhotosButtonText}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </ToggleButton>
-
-                        <Button Content="{Binding L_StackButton}"
-                                Click="StackButton_Click"
-                                ToolTip="{Binding L_StackToolTip}"
-                                Style="{StaticResource ModernButtonStyle}"
-                                Padding="11,5.5" Margin="0,0,7,0"/>
-
-                        <Button Content="{Binding L_StartAdd}"
-                                Command="{Binding AddPhotosCommand}"
-                                ToolTip="{Binding L_AddPhotosToolTip}"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                Padding="13,5.5" Margin="0,0,7,0"/>
-
-                        <Button Content="{Binding L_ExportButton}"
-                                Command="{Binding ToggleExportPanelCommand}"
-                                ToolTip="{Binding L_ExportButtonToolTip}"
-                                Style="{StaticResource ModernButtonStyle}"
-                                Padding="11,5.5"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- ==================== ROW 1: UNIFIED MINIMALIST TOOLBAR ==================== -->
-            <Border Grid.Row="1" Background="#060B15" BorderBrush="#131D30" BorderThickness="0,0,0,1" Padding="18,6">
-                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-
-                    <!-- 1. Detection Engine Segment -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,12,2">
-                        <TextBlock Text="{Binding L_EngineGroup}" Style="{StaticResource GroupLabelStyle}"/>
-                        <Border Background="#0A1120" BorderBrush="#1B2942" BorderThickness="1" CornerRadius="8" Padding="2">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton GroupName="EngineMode" Content="{Binding L_HybridFusion}"
-                                             IsChecked="{Binding IsHybridFusionMode}"
-                                             Style="{StaticResource ChipRadioStyle}"/>
-                                <RadioButton GroupName="EngineMode" Content="{Binding L_Photometry}"
-                                             IsChecked="{Binding IsPhotometricMode}"
-                                             Style="{StaticResource ChipRadioStyle}"/>
-                                <RadioButton GroupName="EngineMode" Content="{Binding L_Yolo}"
-                                             IsChecked="{Binding IsYoloMode}"
-                                             Style="{StaticResource ChipRadioStyle}" Margin="0"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Background="#0C172B" BorderBrush="#1D3D63" BorderThickness="1" CornerRadius="7" Padding="8,3.5" Margin="6,0,0,0" VerticalAlignment="Center"
-                                ToolTip="{Binding L_AiModelBadgeToolTip}">
-                            <TextBlock Text="{Binding L_AiModelBadge}" FontSize="10" FontWeight="SemiBold" Foreground="#38BDF8" VerticalAlignment="Center"/>
-                        </Border>
-                        <Button Content="{Binding L_SelectModel}"
-                                Command="{Binding SelectCustomModelCommand}"
-                                Style="{StaticResource ModernButtonStyle}"
-                                FontSize="10.5" Padding="8,4" Margin="6,0,0,0"
-                                Visibility="{Binding IsYoloMode, Converter={StaticResource BoolToVis}}"/>
-                    </StackPanel>
-
-                    <Border Width="1" Height="20" Background="#18243A" Margin="0,0,12,0" VerticalAlignment="Center"/>
-
-                    <!-- 2. Floating Inspector Popups (Light, Sensitivity, Layers) -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,12,2">
-                        <ToggleButton x:Name="LightPanelToggle"
-                                      IsChecked="{Binding IsLightPanelOpen, Mode=TwoWay}"
-                                      Style="{StaticResource ModernToggleButtonStyle}"
-                                      ToolTip="{Binding L_LightPanelToolTip}"
-                                      Margin="0,0,6,0"
-                                      Padding="9,4.5">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="&#9728;" Foreground="#FBBF24" FontSize="12.5" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_LightPanelButton}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </ToggleButton>
-
-                        <ToggleButton x:Name="ConfidencePanelToggle"
-                                      IsChecked="{Binding IsConfidencePanelOpen, Mode=TwoWay}"
-                                      Style="{StaticResource ModernToggleButtonStyle}"
-                                      ToolTip="{Binding L_ConfidencePanelToolTip}"
-                                      Margin="0,0,6,0"
-                                      Padding="9,4.5">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding ConfidenceButtonText}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{Binding ConfidenceBrush}"/>
-                            </StackPanel>
-                        </ToggleButton>
-
-                        <ToggleButton x:Name="LabelsPanelToggle"
-                                      IsChecked="{Binding IsLabelsPanelOpen, Mode=TwoWay}"
-                                      Style="{StaticResource ModernToggleButtonStyle}"
-                                      ToolTip="{Binding L_LabelsPanelToolTip}"
-                                      Padding="9,4.5">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="🏷️" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_LabelsPanelButton}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#38BDF8"/>
-                            </StackPanel>
-                        </ToggleButton>
-                    </StackPanel>
-
-                    <!-- 3. 2D ROI Scan Tools (Only shown in 2D view to keep 3D Dome extra clean) -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,12,2"
-                                Visibility="{Binding Is2DViewActive, Converter={StaticResource BoolToVis}}">
-                        <Border Width="1" Height="20" Background="#18243A" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding L_ScanAreaGroup}" Style="{StaticResource GroupLabelStyle}"/>
-                        <Border Background="#0A1120" BorderBrush="#1B2942" BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,6,0">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton GroupName="ScanTool" Content="{Binding L_Pan}"
-                                             IsChecked="{Binding IsToolPan}"
-                                             ToolTip="{Binding ToolHint}"
-                                             Style="{StaticResource ChipRadioStyle}"/>
-                                <RadioButton GroupName="ScanTool" Content="{Binding L_Rectangle}"
-                                             IsChecked="{Binding IsToolRectangle}"
-                                             ToolTip="{Binding ToolHint}"
-                                             Style="{StaticResource ChipRadioStyle}"/>
-                                <RadioButton GroupName="ScanTool" Content="{Binding L_Polygon}"
-                                             IsChecked="{Binding IsToolPolygon}"
-                                             ToolTip="{Binding ToolHint}"
-                                             Style="{StaticResource ChipRadioStyle}" Margin="0"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Background="#0A1120" BorderBrush="#1B2942" BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,6,0">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton GroupName="RegionMode" Content="{Binding L_Exclude}"
-                                             IsChecked="{Binding IsExcludeMode}"
-                                             Tag="{StaticResource RedBrush}"
-                                             Style="{StaticResource ChipRadioStyle}"/>
-                                <RadioButton GroupName="RegionMode" Content="{Binding L_Include}"
-                                             IsChecked="{Binding IsIncludeMode}"
-                                             Tag="{StaticResource GreenBrush}"
-                                             Style="{StaticResource ChipRadioStyle}" Margin="0"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Button Content="↩" Command="{Binding UndoRegionCommand}"
-                                ToolTip="{Binding L_Undo}"
-                                Style="{StaticResource ModernButtonStyle}"
-                                FontSize="11" Padding="8,4" Margin="0,0,4,0"/>
-                        <Button Content="✕" Command="{Binding ClearRegionsCommand}"
-                                ToolTip="{Binding L_Clear}"
-                                Style="{StaticResource ModernButtonStyle}"
-                                FontSize="11" Padding="8,4"/>
-                    </StackPanel>
-
-                    <!-- 4. Astrometry & Planetarium Controls -->
-                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
-                        <Button Command="{Binding PlateSolveCommand}"
-                                Style="{StaticResource ModernButtonStyle}"
-                                ToolTip="{Binding L_PlateSolveToolTip}"
-                                Padding="10,4.5" Margin="0,0,6,0">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="🔭 " FontSize="11" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_PlateSolveButton}" FontSize="11" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-
                         <ComboBox ItemsSource="{Binding AvailableTargetsInPhoto}"
                                   SelectedItem="{Binding SelectedCatalogueTarget, Mode=TwoWay}"
                                   IsEnabled="{Binding HasTargetsInPhoto}"
@@ -279,143 +113,19 @@
                                   Height="27"
                                   MaxDropDownHeight="320"
                                   VerticalAlignment="Center"
-                                  Margin="0,0,6,0"
+                                  Margin="12,0,0,0"
                                   ToolTip="{Binding L_TargetComboToolTip}"/>
-
-                        <Button Command="{Binding ToggleStellariumCommand}"
-                                Style="{StaticResource ModernButtonStyle}"
-                                Padding="10,4.5" Margin="0,0,6,0">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
-                                    <Ellipse.Style>
-                                        <Style TargetType="Ellipse">
-                                            <Setter Property="Fill" Value="#EF4444"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsStellariumConnected}" Value="True">
-                                                    <Setter Property="Fill" Value="#10B981"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Ellipse.Style>
-                                </Ellipse>
-                                <TextBlock Text="{Binding StellariumStatusText}" FontSize="11"/>
-                            </StackPanel>
-                        </Button>
-
-                        <CheckBox IsChecked="{Binding IsStellariumSyncEnabled, Mode=TwoWay}"
-                                  Visibility="{Binding IsStellariumConnected, Converter={StaticResource BoolToVis}}"
-                                  Content="{Binding L_TwoWaySync}"
-                                  Foreground="#94A3B8"
-                                  FontSize="11"
-                                  VerticalAlignment="Center"
-                                  Margin="2,0,8,0"
-                                  ToolTip="{Binding L_TwoWaySyncToolTip}"/>
-                    </WrapPanel>
-                </WrapPanel>
+                    <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsSkyPanelOpen, Mode=TwoWay}" Style="{StaticResource ModernToggleButtonStyle}" Padding="10,6"
+                                  ToolTip="{Binding L_SkyPanel}" AutomationProperties.Name="{Binding L_SkyPanel}">
+                        <TextBlock Text="&#xE8A0;" FontFamily="{StaticResource IconFont}" FontSize="15"/>
+                    </ToggleButton>
+                    <Button DockPanel.Dock="Right" Content="{Binding L_StartAdd}" Command="{Binding AddPhotosCommand}" ToolTip="{Binding L_AddPhotosToolTip}"
+                            Style="{StaticResource PrimaryButtonStyle}" FontSize="12.5" Padding="14,6" Margin="0,0,8,0"/>
+                </DockPanel>
             </Border>
 
-            <!-- ==================== ROW 2: TELEMETRY & DISCOVERY STRIP ==================== -->
-            <Border Grid.Row="2" Background="#050810" BorderBrush="#111A2B" BorderThickness="0,0,0,1" Padding="18,5">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Disabled"
-                              Focusable="False">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Total Objects Capsule -->
-                        <Border Style="{StaticResource MetricCardStyle}" BorderBrush="#1C3454">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding L_TotalObjects}" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="{Binding TotalCount}" FontSize="13.5" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- How far the count can be trusted -->
-                        <Border Style="{StaticResource MetricCardStyle}" ToolTip="{Binding L_CountReliabilityToolTip}"
-                                Visibility="{Binding HasCountReliability, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="{Binding CountReliabilityText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                        </Border>
-
-                        <!-- Tier 1: Bright (>10σ) -->
-                        <Border Style="{StaticResource MetricCardStyle}" ToolTip="{Binding L_Tier1ToolTip}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="6.5" Height="6.5" Fill="#10B981" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding L_Tier1Label}" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding Tier1Count}" FontSize="12.5" FontWeight="Bold" Foreground="#34D399" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Tier 2: Medium (5-10σ) -->
-                        <Border Style="{StaticResource MetricCardStyle}" ToolTip="{Binding L_Tier2ToolTip}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="6.5" Height="6.5" Fill="#FBBF24" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding L_Tier2Label}" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding Tier2Count}" FontSize="12.5" FontWeight="Bold" Foreground="#FBBF24" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Tier 3: Faint (3-5σ) -->
-                        <Border Style="{StaticResource MetricCardStyle}" ToolTip="{Binding L_Tier3ToolTip}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="6.5" Height="6.5" Fill="#FB923C" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding L_Tier3Label}" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding Tier3Count}" FontSize="12.5" FontWeight="Bold" Foreground="#FB923C" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Candidate (<3σ) -->
-                        <Border Style="{StaticResource MetricCardStyle}"
-                                Visibility="{Binding HasSpeculativeObjects, Converter={StaticResource BoolToVis}}"
-                                BorderBrush="#9F1239"
-                                ToolTip="{Binding L_SpeculativeToolTip}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding L_Speculative}" FontSize="9.5" FontWeight="Bold" Foreground="#FDA4AF" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding SpeculativeCount}" FontSize="12.5" FontWeight="Bold" Foreground="#FB7185" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Processing Time & Panels -->
-                        <Border Style="{StaticResource MetricCardStyle}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="⏱" FontSize="10" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                <TextBlock Text="{Binding ProcessingTimeText}" FontSize="12" FontWeight="Bold" Foreground="#E2E8F0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding TileCountText, StringFormat=' ({0})'}" FontSize="10" Foreground="#64748B" VerticalAlignment="Center" Margin="3,0,0,0"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Solved Target Coordinates Pill -->
-                        <Border Background="#0B1E33" BorderBrush="#1D416B" BorderThickness="1" CornerRadius="9" Padding="10,4" Margin="0,0,6,0" VerticalAlignment="Center"
-                                Visibility="{Binding IsWcsAvailable, Converter={StaticResource BoolToVis}}"
-                                ToolTip="{Binding TargetDetailsText}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="🧭 " FontSize="10" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding SolvedCoordinatesText}" Foreground="#38BDF8" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Anomaly Hunter Alert Badge -->
-                        <Border Background="#3B101A" BorderBrush="#E11D48" BorderThickness="1" CornerRadius="9" Padding="10,4" Margin="0,0,6,0" VerticalAlignment="Center"
-                                Visibility="{Binding HasAnomalies, Converter={StaticResource BoolToVis}}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="🎯 " FontSize="10.5" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_AnomaliesBadgeLabel}" Foreground="#FDA4AF" FontWeight="SemiBold" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                <TextBlock Text="{Binding AnomalyCount}" Foreground="#FDA4AF" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Diagnostic Warning Badge -->
-                        <Border Background="#2D1B04" BorderBrush="#D97706" BorderThickness="1" CornerRadius="9" Padding="10,4" VerticalAlignment="Center"
-                                Visibility="{Binding HasDiagnosticWarning, Converter={StaticResource BoolToVis}}"
-                                ToolTip="{Binding DiagnosticWarningText}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="⚠️ " FontSize="10.5" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding DiagnosticWarningText}" Foreground="#FBBF24" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="340" TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </Border>
-
-            <!-- ==================== ROW 3: MAIN INTERACTIVE VIEWPORT & FLOATING WINDOWS ==================== -->
-            <ScrollViewer Grid.Row="3"
+            <!-- ==================== THE MAP ==================== -->
+            <ScrollViewer Grid.Row="1"
                           x:Name="ViewerScrollViewer"
                           Visibility="{Binding Is2DViewActive, Converter={StaticResource BoolToVis}}"
                           HorizontalScrollBarVisibility="Hidden"
@@ -490,7 +200,7 @@
             </ScrollViewer>
 
             <!-- Crisp 1:1 DPI Empty State Welcome Card (Only in 2D view when empty) -->
-            <Grid Grid.Row="3"
+            <Grid Grid.Row="1"
                   Visibility="{Binding Is2DViewActive, Converter={StaticResource BoolToVis}}"
                   HorizontalAlignment="Center" VerticalAlignment="Center"
                   Panel.ZIndex="40">
@@ -543,7 +253,7 @@
 
             <!-- 3D NAVIGABLE CELESTIAL SPHERE PLANETARIUM -->
             <local:CelestialSphereControl x:Name="SphereControl"
-                                          Grid.Row="3"
+                                          Grid.Row="1"
                                           CurrentWcs="{Binding CurrentWcs}"
                                           MosaicPanels="{Binding MosaicPanels}"
                                           MosaicTextureRevision="{Binding MosaicTextureRevision}"
@@ -582,401 +292,67 @@
                 </local:CelestialSphereControl.Style>
             </local:CelestialSphereControl>
 
-            <!-- ==================== DRAGGABLE FLOATING WINDOW 1: LAYERS & LABELS ==================== -->
-            <Border x:Name="LabelsPanelBorder"
-                    Grid.Row="3"
-                    HorizontalAlignment="Left" VerticalAlignment="Top"
-                    Margin="18,14,0,0"
-                    Width="312"
-                    Panel.ZIndex="106"
-                    Style="{StaticResource FloatingPanelStyle}"
-                    PreviewMouseDown="FloatingPanel_PreviewMouseDown"
-                    Visibility="{Binding IsLabelsPanelOpen, Converter={StaticResource BoolToVis}}">
-                <Border.RenderTransform>
-                    <TranslateTransform X="0" Y="0"/>
-                </Border.RenderTransform>
-                <StackPanel>
-                    <Border Background="Transparent"
-                            Cursor="SizeAll"
-                            Margin="0,0,0,10"
-                            ToolTip="{Binding L_PanelDragHint}"
-                            MouseLeftButtonDown="FloatingPanelHeader_MouseLeftButtonDown"
-                            MouseMove="FloatingPanelHeader_MouseMove"
-                            MouseLeftButtonUp="FloatingPanelHeader_MouseLeftButtonUp">
-                        <DockPanel LastChildFill="True">
-                            <Button DockPanel.Dock="Right" Content="✕"
-                                    Command="{Binding CloseLabelsPanelCommand}"
-                                    Style="{StaticResource ModernButtonStyle}"
-                                    Padding="4,0" FontSize="11" Width="24" Height="24"/>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="⋮⋮" Foreground="#64748B" FontWeight="Bold" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="🏷️" FontSize="12.5" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_LabelsPanelTitle}" Foreground="#F8FAFC" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </DockPanel>
+            <!-- ==================== THE PANEL BESIDE THE MAP ==================== -->
+            <Border x:Name="SkyPanel" Grid.Row="1" Grid.Column="1" Width="366" Background="#080E1B" BorderBrush="#162136" BorderThickness="1,0,0,0"
+                    Visibility="{Binding IsSkyPanelOpen, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" BorderBrush="#162136" BorderThickness="0,0,0,1" Padding="10,8">
+                        <UniformGrid Rows="1">
+                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabPhotos}" IsChecked="{Binding IsSkyPhotosTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12.5"/>
+                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabLayers}" IsChecked="{Binding IsSkyLayersTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12.5"/>
+                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabCount}" IsChecked="{Binding IsSkyCountTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12.5"/>
+                            <RadioButton GroupName="SkyTab" Content="{Binding L_SkyTabExport}" IsChecked="{Binding IsSkyExportTab}" Style="{StaticResource ChipRadioStyle}" FontSize="12.5"/>
+                        </UniformGrid>
                     </Border>
+                    <Grid Margin="14,14,10,12">
 
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="{Binding L_CheckAll}" Command="{Binding CheckAllOverlaysCommand}"
-                                Style="{StaticResource ModernButtonStyle}" FontSize="10.5" Padding="4,4.5" Margin="0,0,4,0"/>
-                        <Button Grid.Column="1" Content="{Binding L_UncheckAll}" Command="{Binding UncheckAllOverlaysCommand}"
-                                Style="{StaticResource ModernButtonStyle}" FontSize="10.5" Padding="4,4.5" Margin="4,0,0,0"/>
-                    </Grid>
-
-                    <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="0,0,0,8">
-                        <StackPanel>
-                            <TextBlock Text="{Binding L_DetectionsCategory}" Foreground="#38BDF8" FontWeight="Bold" FontSize="11" Margin="0,0,0,7"/>
-                            <CheckBox IsChecked="{Binding ShowBoundingBoxes, Mode=TwoWay}"
-                                      Content="{Binding L_Boxes}"
-                                      Foreground="#E2E8F0" FontSize="11" Margin="0,0,0,6"/>
-                            <CheckBox IsChecked="{Binding ShowLabels, Mode=TwoWay}"
-                                      Content="{Binding L_Labels}"
-                                      Foreground="#E2E8F0" FontSize="11"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="11,9">
-                        <StackPanel>
-                            <TextBlock Text="{Binding L_AtlasCategory}" Foreground="#C084FC" FontWeight="Bold" FontSize="11" Margin="0,0,0,7"/>
-                            <CheckBox IsChecked="{Binding ShowHipparcosStars, Mode=TwoWay}"
-                                      Content="{Binding L_HipparcosStars}"
-                                      ToolTip="{Binding L_HipparcosStarsToolTip}"
-                                      Foreground="#E2E8F0" FontSize="11" Margin="0,0,0,6"/>
-                            <CheckBox IsChecked="{Binding ShowConstellations, Mode=TwoWay}"
-                                      Content="{Binding L_Constellations}"
-                                      ToolTip="{Binding L_ConstellationsToolTip}"
-                                      Foreground="#E2E8F0" FontSize="11" Margin="0,0,0,6"/>
-                            <CheckBox IsChecked="{Binding ShowDsoMarkers, Mode=TwoWay}"
-                                      Content="{Binding L_DsoMarkers}"
-                                      ToolTip="{Binding L_DsoMarkersToolTip}"
-                                      Foreground="#E2E8F0" FontSize="11" Margin="0,0,0,6"/>
-                            <CheckBox IsChecked="{Binding ShowSphericalGrid, Mode=TwoWay}"
-                                      Content="{Binding L_SphericalGrid}"
-                                      ToolTip="{Binding L_SphericalGridToolTip}"
-                                      Foreground="#E2E8F0" FontSize="11"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Border>
-
-            <!-- ==================== DRAGGABLE FLOATING WINDOW 2: CONFIDENCE & SENSITIVITY ==================== -->
-            <Border x:Name="ConfidencePanelBorder"
-                    Grid.Row="3"
-                    HorizontalAlignment="Left" VerticalAlignment="Top"
-                    Margin="48,34,0,0"
-                    Width="356"
-                    Panel.ZIndex="105"
-                    Style="{StaticResource FloatingPanelStyle}"
-                    PreviewMouseDown="FloatingPanel_PreviewMouseDown"
-                    Visibility="{Binding IsConfidencePanelOpen, Converter={StaticResource BoolToVis}}">
-                <Border.RenderTransform>
-                    <TranslateTransform X="0" Y="0"/>
-                </Border.RenderTransform>
-                <StackPanel>
-                    <Border Background="Transparent"
-                            Cursor="SizeAll"
-                            Margin="0,0,0,10"
-                            ToolTip="{Binding L_PanelDragHint}"
-                            MouseLeftButtonDown="FloatingPanelHeader_MouseLeftButtonDown"
-                            MouseMove="FloatingPanelHeader_MouseMove"
-                            MouseLeftButtonUp="FloatingPanelHeader_MouseLeftButtonUp">
-                        <DockPanel LastChildFill="True">
-                            <Button DockPanel.Dock="Right" Content="✕"
-                                    Command="{Binding CloseConfidencePanelCommand}"
-                                    Style="{StaticResource ModernButtonStyle}"
-                                    Padding="4,0" FontSize="11" Width="24" Height="24"/>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="⋮⋮" Foreground="#64748B" FontWeight="Bold" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="⚡" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#F59E0B"/>
-                                <TextBlock Text="{Binding L_ConfidencePanelTitle}" Foreground="#F8FAFC" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
-
-                    <Border Background="#0B1528" BorderBrush="#1C3960" BorderThickness="1" CornerRadius="8" Padding="9,5.5" Margin="0,0,0,8"
-                            Visibility="{Binding HasLoadedImage, Converter={StaticResource BoolToVis}}">
-                        <DockPanel LastChildFill="True">
-                            <TextBlock Text="{Binding L_ActivePhotoLabel}" Foreground="#64748B" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="{Binding ActivePanelDisplayName}" Foreground="#38BDF8" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                        </DockPanel>
-                    </Border>
-
-                    <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="0,0,0,10">
-                        <StackPanel>
-                            <CheckBox IsChecked="{Binding IsAutoConfidenceEnabled, Mode=TwoWay}"
-                                      Content="{Binding L_AutoConfidenceToggle}"
-                                      Foreground="#38BDF8" FontWeight="SemiBold" FontSize="11"/>
-                            <TextBlock Text="{Binding L_AutoConfidenceDesc}" Foreground="#94A3B8" FontSize="10" Margin="22,5,0,7" TextWrapping="Wrap" LineHeight="14"/>
-                            <Button Content="{Binding L_RecalculateAuto}"
-                                    Command="{Binding ApplyAutoConfidenceCommand}"
-                                    ToolTip="{Binding L_AutoConfidenceToolTip}"
-                                    Style="{StaticResource ModernButtonStyle}"
-                                    HorizontalAlignment="Left" Margin="22,0,0,0"
-                                    FontSize="10.5" Padding="9,4"/>
-                        </StackPanel>
-                    </Border>
-
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,4">
-                        <TextBlock Text="{Binding L_ConfidenceLabel}" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding ConfidencePercentText}" FontSize="12" FontWeight="Bold" Foreground="{Binding ConfidenceBrush}" Margin="4,0,0,0" VerticalAlignment="Center"/>
-                        <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="6,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding ConfidenceStatusText}" Foreground="{Binding ConfidenceBrush}" FontSize="10" FontWeight="SemiBold"/>
-                        </Border>
-                    </StackPanel>
-
-                    <Slider Style="{StaticResource ConfidenceSliderStyle}"
-                            Minimum="0.02" Maximum="0.99"
-                            Value="{Binding ConfidenceThreshold, Mode=TwoWay}"
-                            SmallChange="0.01" LargeChange="0.05"
-                            TickFrequency="0.05" IsSnapToTickEnabled="False"
-                            Margin="0,4,0,10"/>
-
-                    <TextBlock Text="{Binding L_QuickPresets}" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,5"/>
-                    <UniformGrid Columns="4" Margin="0,0,0,9">
-                        <Button Content="18%" Command="{Binding PresetConfidenceCommand}" CommandParameter="0.18" Style="{StaticResource ModernButtonStyle}" FontSize="10.5" Padding="4,4.5" Margin="0,0,3,0"/>
-                        <Button Content="25%" Command="{Binding PresetConfidenceCommand}" CommandParameter="0.25" Style="{StaticResource ModernButtonStyle}" FontSize="10.5" Padding="4,4.5" Margin="2,0"/>
-                        <Button Content="50%" Command="{Binding PresetConfidenceCommand}" CommandParameter="0.50" Style="{StaticResource ModernButtonStyle}" FontSize="10.5" Padding="4,4.5" Margin="2,0"/>
-                        <Button Content="80%" Command="{Binding PresetConfidenceCommand}" CommandParameter="0.80" Style="{StaticResource ModernButtonStyle}" FontSize="10.5" Padding="4,4.5" Margin="3,0,0,0"/>
-                    </UniformGrid>
-
-                    <Border Background="#0A1120" BorderBrush="#1B2942" BorderThickness="1" CornerRadius="10" Padding="9,7"
-                            Visibility="{Binding HasPanels, Converter={StaticResource BoolToVis}}">
-                        <StackPanel>
-                            <TextBlock Text="{Binding L_PerPhotoConfidenceHeader}" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,5"/>
-                            <ScrollViewer MaxHeight="145" VerticalScrollBarVisibility="Auto">
-                                <ItemsControl ItemsSource="{Binding MosaicPanels}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Background="{Binding CardBackground}" BorderBrush="{Binding CardBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="8,5" Margin="0,0,0,4">
-                                                <Grid>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto"/>
-                                                        <RowDefinition Height="Auto"/>
-                                                    </Grid.RowDefinitions>
-                                                    <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,2">
-                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ConfidencePercentText}" Foreground="#38BDF8" FontWeight="Bold" FontSize="10" VerticalAlignment="Center"/>
-                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}" Foreground="#E2E8F0" FontWeight="SemiBold" FontSize="10" MaxWidth="150" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                            <Border Background="{Binding FormatBadgeBackground}" BorderBrush="{Binding FormatBadgeBorder}" BorderThickness="1" CornerRadius="4" Padding="4,0.5" Margin="5,0,0,0" VerticalAlignment="Center" ToolTip="{Binding FormatBadgeTooltip}">
-                                                                <TextBlock Text="{Binding FormatBadgeText}" Foreground="{Binding FormatBadgeForeground}" FontSize="8" FontWeight="SemiBold"/>
-                                                            </Border>
-                                                        </StackPanel>
-                                                    </DockPanel>
-                                                    <Slider Grid.Row="1" Minimum="0.02" Maximum="0.99" Value="{Binding ConfidenceThreshold, Mode=TwoWay}" SmallChange="0.01" LargeChange="0.05"/>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Border>
-
-            <!-- ==================== DRAGGABLE FLOATING WINDOW 3: DISPLAY, LIGHT & OPACITY ==================== -->
-            <Border x:Name="LightPanelBorder"
-                    Grid.Row="3"
-                    HorizontalAlignment="Left" VerticalAlignment="Top"
-                    Margin="18,14,0,0"
-                    Width="332"
-                    Panel.ZIndex="104"
-                    Style="{StaticResource FloatingPanelStyle}"
-                    PreviewMouseDown="FloatingPanel_PreviewMouseDown"
-                    Visibility="{Binding IsLightPanelOpen, Converter={StaticResource BoolToVis}}">
-                <Border.RenderTransform>
-                    <TranslateTransform X="0" Y="0"/>
-                </Border.RenderTransform>
-                <StackPanel>
-                    <Border Background="Transparent"
-                            Cursor="SizeAll"
-                            Margin="0,0,0,10"
-                            ToolTip="{Binding L_PanelDragHint}"
-                            MouseLeftButtonDown="FloatingPanelHeader_MouseLeftButtonDown"
-                            MouseMove="FloatingPanelHeader_MouseMove"
-                            MouseLeftButtonUp="FloatingPanelHeader_MouseLeftButtonUp">
-                        <DockPanel LastChildFill="True">
-                            <Button DockPanel.Dock="Right" Content="✕"
-                                    Command="{Binding CloseLightPanelCommand}"
-                                    Style="{StaticResource ModernButtonStyle}"
-                                    Padding="4,0" FontSize="11" Width="24" Height="24"/>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="⋮⋮" Foreground="#64748B" FontWeight="Bold" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="&#9728;" Foreground="#FBBF24" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_LightPanelTitle}" Foreground="#F8FAFC" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
-
-                    <Border Background="#0B1528" BorderBrush="#1C3960" BorderThickness="1" CornerRadius="8" Padding="9,5.5" Margin="0,0,0,8"
-                            Visibility="{Binding HasLoadedImage, Converter={StaticResource BoolToVis}}">
-                        <StackPanel>
-                            <DockPanel LastChildFill="True">
-                                <TextBlock Text="{Binding L_ActivePhotoLabel}" Foreground="#64748B" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding ActivePanelDisplayName}" Foreground="#38BDF8" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                            </DockPanel>
-                            <TextBlock Text="{Binding LightTargetScopeText}" Foreground="#7DD3FC" FontSize="9.5" FontWeight="SemiBold" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="0,0,0,10">
-                        <StackPanel>
-                            <CheckBox IsChecked="{Binding IsHarmonizeSkyToneEnabled, Mode=TwoWay}"
-                                      Content="{Binding L_HarmonizeSkyToneLabel}"
-                                      ToolTip="{Binding L_HarmonizeSkyToneToolTip}"
-                                      Foreground="#38BDF8" FontWeight="SemiBold" FontSize="11"/>
-                            <TextBlock Text="{Binding HarmonizeSkyStatusText}" Foreground="#94A3B8" FontSize="10" Margin="22,5,0,0" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Grid Margin="0,2,0,5" ToolTip="{Binding L_PhotoOpacityToolTip}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="102"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="45"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding L_PhotoOpacityLabel}" Foreground="#94A3B8" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Slider Grid.Column="1" Minimum="0.05" Maximum="1.0" Value="{Binding PhotoOpacity, Mode=TwoWay}" VerticalAlignment="Center" SmallChange="0.05" LargeChange="0.2"/>
-                        <TextBlock Grid.Column="2" Text="{Binding PhotoOpacityPercentText}" Foreground="#38BDF8" FontWeight="Bold" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <Grid Margin="0,4,0,5">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="102"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="45"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding L_BrightnessLabel}" Foreground="#94A3B8" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Slider Grid.Column="1" Minimum="-100" Maximum="100" Value="{Binding DisplayBrightness, Mode=TwoWay}" VerticalAlignment="Center" SmallChange="1" LargeChange="10"/>
-                        <TextBlock Grid.Column="2" Text="{Binding DisplayBrightnessText}" Foreground="#38BDF8" FontWeight="Bold" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <Grid Margin="0,4,0,5">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="102"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="45"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding L_ExposureLabel}" Foreground="#94A3B8" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Slider Grid.Column="1" Minimum="0.2" Maximum="3.0" Value="{Binding DisplayExposure, Mode=TwoWay}" VerticalAlignment="Center" SmallChange="0.05" LargeChange="0.2"/>
-                        <TextBlock Grid.Column="2" Text="{Binding DisplayExposureText}" Foreground="#38BDF8" FontWeight="Bold" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <Grid Margin="0,4,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="102"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="45"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding L_ContrastLabel}" Foreground="#94A3B8" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Slider Grid.Column="1" Minimum="0.5" Maximum="2.5" Value="{Binding DisplayContrast, Mode=TwoWay}" VerticalAlignment="Center" SmallChange="0.05" LargeChange="0.2"/>
-                        <TextBlock Grid.Column="2" Text="{Binding DisplayContrastText}" Foreground="#38BDF8" FontWeight="Bold" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <Button Content="{Binding L_ResetAdjustments}"
-                            Command="{Binding ResetDisplayAdjustmentsCommand}"
-                            Style="{StaticResource ModernButtonStyle}"
-                            HorizontalAlignment="Right"
-                            FontSize="10.5" Padding="11,4.5"/>
-                </StackPanel>
-            </Border>
-
-            <!-- ==================== DRAGGABLE FLOATING WINDOW 4: PHOTOS & MOSAIC MANAGER ==================== -->
-            <Border x:Name="MosaicDrawerBorder"
-                    Grid.Row="3"
-                    HorizontalAlignment="Right" VerticalAlignment="Top"
-                    Margin="0,58,18,0"
-                    Width="366" MaxHeight="550"
-                    Panel.ZIndex="108"
-                    Style="{StaticResource FloatingPanelStyle}"
-                    PreviewMouseDown="FloatingPanel_PreviewMouseDown"
-                    Visibility="{Binding IsMosaicDrawerOpen, Converter={StaticResource BoolToVis}}">
-                <Border.RenderTransform>
-                    <TranslateTransform X="0" Y="0"/>
-                </Border.RenderTransform>
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <Border Grid.Row="0"
-                            Background="Transparent"
-                            Cursor="SizeAll"
-                            Margin="0,0,0,10"
-                            ToolTip="{Binding L_PanelDragHint}"
-                            MouseLeftButtonDown="FloatingPanelHeader_MouseLeftButtonDown"
-                            MouseMove="FloatingPanelHeader_MouseMove"
-                            MouseLeftButtonUp="FloatingPanelHeader_MouseLeftButtonUp">
-                        <DockPanel LastChildFill="True">
-                            <Button DockPanel.Dock="Right" Content="✕"
-                                    Command="{Binding CloseMosaicDrawerCommand}"
-                                    Style="{StaticResource ModernButtonStyle}"
-                                    Padding="4,0" FontSize="11" Width="24" Height="24"/>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="⋮⋮" Foreground="#64748B" FontWeight="Bold" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="🧩" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_MosaicDrawerTitle}" Foreground="#F8FAFC" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
-
+                        <!-- Photos on the map -->
+                        <Grid Visibility="{Binding IsSkyPhotosTab, Converter={StaticResource BoolToVis}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="0"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
                     <StackPanel Grid.Row="1" Margin="0,0,0,8">
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Button Grid.Column="0" Content="{Binding L_AddPhotosButton}"
-                                    Command="{Binding AddPhotosCommand}"
-                                    Style="{StaticResource PrimaryButtonStyle}"
-                                    Padding="6,5.5" FontSize="10.5" Margin="0,0,4,0"
-                                    ToolTip="{Binding L_AddPhotosToolTip}"/>
-                            <Button Grid.Column="1" Content="{Binding L_AlignAllButton}"
+                            <Button Grid.Column="0" Content="{Binding L_AlignAllButton}"
                                     Command="{Binding PlateSolveAllPanelsCommand}"
                                     Style="{StaticResource ModernButtonStyle}"
-                                    Padding="6,5.5" FontSize="10.5" Margin="2,0,4,0"
+                                    Padding="6,5.5" FontSize="12" Margin="0,0,6,0"
                                     ToolTip="{Binding L_AlignAllToolTip}"/>
-                            <Button Grid.Column="2" Content="{Binding L_ClearAllButton}"
+                            <Button Grid.Column="1" Content="{Binding L_ClearAllButton}"
                                     Command="{Binding ClearAllPanelsCommand}"
                                     Style="{StaticResource ModernButtonStyle}"
-                                    Padding="9,5.5" FontSize="10.5"
+                                    Padding="9,5.5" FontSize="12"
                                     ToolTip="{Binding L_ClearAllToolTip}"/>
                         </Grid>
 
-                        <CheckBox Content="{Binding L_FeatheredBlending}"
-                                  IsChecked="{Binding UseFeatheredBlending, Mode=TwoWay}"
-                                  Margin="2,0,0,6" Foreground="#CBD5E1" FontSize="11"
-                                  ToolTip="{Binding L_FeatheredBlending}"/>
-
                         <DockPanel LastChildFill="True" Margin="0,0,0,6">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
-                                <Button Content="{Binding L_SelectAllPhotosButton}" Command="{Binding SelectAllPanelsCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="9.5" Padding="6,2.5" Margin="0,0,4,0"/>
-                                <Button Content="{Binding L_ClearSelectionButton}" Command="{Binding ClearPanelSelectionCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="9.5" Padding="6,2.5"/>
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="{Binding L_SelectAllPhotosButton}" Command="{Binding SelectAllPanelsCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="6,2.5" Margin="0,0,4,0"/>
+                                <Button Content="{Binding L_ClearSelectionButton}" Command="{Binding ClearPanelSelectionCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="6,2.5"/>
                             </StackPanel>
-                            <TextBlock Text="{Binding L_DragReorderHint}" Foreground="#64748B" FontSize="9.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding L_DragReorderHint}" Foreground="#8395AF" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </DockPanel>
 
                         <Border Background="#0B162C" BorderBrush="#1C3A60" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,2"
                                 Visibility="{Binding HasMosaicCountResult, Converter={StaticResource BoolToVis}}">
                             <DockPanel LastChildFill="True">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding MosaicOverlapStarsCount, StringFormat='{}↔ {0:N0}'}" FontSize="10" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding MosaicUniqueStarsCount, StringFormat='{}🌌 {0:N0}'}" FontSize="11" FontWeight="Bold" Foreground="#34D399" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding MosaicOverlapStarsCount, StringFormat='{}↔ {0:N0}'}" FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding MosaicUniqueStarsCount, StringFormat='{}🌌 {0:N0}'}" FontSize="12" FontWeight="Bold" Foreground="#34D399" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Border>
                     </StackPanel>
 
-                    <ScrollViewer x:Name="MosaicCardsScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto" MaxHeight="390">
+                    <ScrollViewer x:Name="MosaicCardsScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MissingPhotosNotice}" Focusable="False"/>
                             <TextBlock Text="{Binding L_EmptyMosaic}"
-                                       Foreground="#64748B" FontSize="11" FontStyle="Italic" Margin="8,18"
+                                       Foreground="#64748B" FontSize="12" FontStyle="Italic" Margin="8,18"
                                        HorizontalAlignment="Center"
                                        Visibility="{Binding IsMosaicEmpty, Converter={StaticResource BoolToVis}}"/>
 
@@ -1003,21 +379,26 @@
 
                                                 <DockPanel Grid.Row="0" LastChildFill="True">
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Button Content="{Binding DataContext.L_OpenPhoto, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                Command="{Binding DataContext.OpenPanelCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Style="{StaticResource ModernButtonStyle}"
+                                                                Padding="8,2" FontSize="12" Margin="0,0,4,0" ToolTip="{Binding DataContext.L_OpenPhotoToolTip, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                         <Button Content="▲"
                                                                 Command="{Binding DataContext.MoveMosaicPanelUpCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}"
                                                                 Style="{StaticResource ModernButtonStyle}"
-                                                                Padding="5,1" FontSize="9" Margin="0,0,2,0" ToolTip="{Binding DataContext.L_MoveUp, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                                Padding="5,1" FontSize="12" Margin="0,0,2,0" ToolTip="{Binding DataContext.L_MoveUp, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                         <Button Content="▼"
                                                                 Command="{Binding DataContext.MoveMosaicPanelDownCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}"
                                                                 Style="{StaticResource ModernButtonStyle}"
-                                                                Padding="5,1" FontSize="9" Margin="0,0,4,0" ToolTip="{Binding DataContext.L_MoveDown, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                                Padding="5,1" FontSize="12" Margin="0,0,4,0" ToolTip="{Binding DataContext.L_MoveDown, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                         <Button Content="✕"
                                                                 Command="{Binding DataContext.TakeOffMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}"
                                                                 Style="{StaticResource ModernButtonStyle}"
-                                                                Padding="5,1" FontSize="10"
+                                                                Padding="5,1" FontSize="12"
                                                                 ToolTip="{Binding DataContext.L_RemovePanel, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                     </StackPanel>
                                                     <CheckBox IsChecked="{Binding IsVisible, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,7,0"/>
@@ -1027,10 +408,10 @@
                                                             Background="Transparent" BorderBrush="Transparent"
                                                             Padding="2,0" HorizontalAlignment="Left">
                                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <TextBlock Text="⋮⋮ " Foreground="#64748B" FontWeight="Bold" FontSize="10" VerticalAlignment="Center"/>
-                                                            <TextBlock Text="{Binding Name}" Foreground="#38BDF8" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" MaxWidth="132" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="⋮⋮ " Foreground="#64748B" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding Name}" Foreground="#38BDF8" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center" MaxWidth="104" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                                                             <Border Background="{Binding FormatBadgeBackground}" BorderBrush="{Binding FormatBadgeBorder}" BorderThickness="1" CornerRadius="4" Padding="4,1" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="{Binding FormatBadgeTooltip}">
-                                                                <TextBlock Text="{Binding FormatBadgeText}" Foreground="{Binding FormatBadgeForeground}" FontSize="8.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="{Binding FormatBadgeText}" Foreground="{Binding FormatBadgeForeground}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                             </Border>
                                                         </StackPanel>
                                                     </Button>
@@ -1038,10 +419,10 @@
 
                                                 <StackPanel Grid.Row="1" Margin="22,4,0,5">
                                                     <DockPanel LastChildFill="True">
-                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Foreground="{Binding StatusBrush}" FontSize="9.5" FontWeight="SemiBold" MaxWidth="135" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}"/>
-                                                        <TextBlock Text="{Binding CenterCoordinatesText}" Foreground="#94A3B8" FontSize="10"/>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold" MaxWidth="135" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}"/>
+                                                        <TextBlock Text="{Binding CenterCoordinatesText}" Foreground="#94A3B8" FontSize="12"/>
                                                     </DockPanel>
-                                                    <TextBlock Text="{Binding ResolutionText}" Foreground="#64748B" FontSize="9"/>
+                                                    <TextBlock Text="{Binding ResolutionText}" Foreground="#64748B" FontSize="12"/>
                                                 </StackPanel>
 
                                                 <Grid Grid.Row="2" Margin="22,0,0,0">
@@ -1050,9 +431,9 @@
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="34"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding L_OpacityLabel}" Foreground="#94A3B8" FontSize="10" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="{Binding L_OpacityLabel}" Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                                     <Slider Grid.Column="1" Minimum="0.05" Maximum="1.0" Value="{Binding Opacity, Mode=TwoWay}" SmallChange="0.05" LargeChange="0.2" VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="2" Text="{Binding Opacity, StringFormat='{}{0:P0}'}" Foreground="#CBD5E1" FontSize="10" TextAlignment="Right" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Opacity, StringFormat='{}{0:P0}'}" Foreground="#CBD5E1" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"/>
                                                 </Grid>
                                             </Grid>
                                         </Border>
@@ -1061,64 +442,255 @@
                             </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
-                </Grid>
-            </Border>
+                        </Grid>
 
-            <!-- ==================== DRAGGABLE FLOATING WINDOW 5: ADVANCED EXPORT ==================== -->
-            <Border x:Name="ExportPanelBorder"
-                    Grid.Row="3"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Width="500" MaxHeight="660"
-                    Panel.ZIndex="120"
-                    Style="{StaticResource FloatingPanelStyle}"
-                    BorderBrush="#38BDF8"
-                    PreviewMouseDown="FloatingPanel_PreviewMouseDown"
-                    Visibility="{Binding IsExportPanelOpen, Converter={StaticResource BoolToVis}}">
-                <Border.RenderTransform>
-                    <TranslateTransform X="0" Y="0"/>
-                </Border.RenderTransform>
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
+                        <!-- What is drawn, and how the photos are blended -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsSkyLayersTab, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Margin="0,0,6,0">
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Content="{Binding L_CheckAll}" Command="{Binding CheckAllOverlaysCommand}"
+                                Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="4,4.5" Margin="0,0,4,0"/>
+                        <Button Grid.Column="1" Content="{Binding L_UncheckAll}" Command="{Binding UncheckAllOverlaysCommand}"
+                                Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="4,4.5" Margin="4,0,0,0"/>
+                    </Grid>
 
-                    <!-- Draggable Header -->
-                    <Border Grid.Row="0"
-                            Background="Transparent"
-                            Cursor="SizeAll"
-                            Margin="0,0,0,10"
-                            ToolTip="{Binding L_PanelDragHint}"
-                            MouseLeftButtonDown="FloatingPanelHeader_MouseLeftButtonDown"
-                            MouseMove="FloatingPanelHeader_MouseMove"
-                            MouseLeftButtonUp="FloatingPanelHeader_MouseLeftButtonUp">
-                        <DockPanel LastChildFill="True">
-                            <Button DockPanel.Dock="Right" Content="✕"
-                                    Command="{Binding CloseExportPanelCommand}"
-                                    Style="{StaticResource ModernButtonStyle}"
-                                    Padding="4,0" FontSize="11" Width="24" Height="24"/>
+                    <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L_DetectionsCategory}" Foreground="#38BDF8" FontWeight="Bold" FontSize="12" Margin="0,0,0,7"/>
+                            <CheckBox IsChecked="{Binding ShowBoundingBoxes, Mode=TwoWay}"
+                                      Content="{Binding L_Boxes}"
+                                      Foreground="#E2E8F0" FontSize="12" Margin="0,0,0,6"/>
+                            <CheckBox IsChecked="{Binding ShowLabels, Mode=TwoWay}"
+                                      Content="{Binding L_Labels}"
+                                      Foreground="#E2E8F0" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="11,9">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L_AtlasCategory}" Foreground="#C084FC" FontWeight="Bold" FontSize="12" Margin="0,0,0,7"/>
+                            <CheckBox IsChecked="{Binding ShowHipparcosStars, Mode=TwoWay}"
+                                      Content="{Binding L_HipparcosStars}"
+                                      ToolTip="{Binding L_HipparcosStarsToolTip}"
+                                      Foreground="#E2E8F0" FontSize="12" Margin="0,0,0,6"/>
+                            <CheckBox IsChecked="{Binding ShowConstellations, Mode=TwoWay}"
+                                      Content="{Binding L_Constellations}"
+                                      ToolTip="{Binding L_ConstellationsToolTip}"
+                                      Foreground="#E2E8F0" FontSize="12" Margin="0,0,0,6"/>
+                            <CheckBox IsChecked="{Binding ShowDsoMarkers, Mode=TwoWay}"
+                                      Content="{Binding L_DsoMarkers}"
+                                      ToolTip="{Binding L_DsoMarkersToolTip}"
+                                      Foreground="#E2E8F0" FontSize="12" Margin="0,0,0,6"/>
+                            <CheckBox IsChecked="{Binding ShowSphericalGrid, Mode=TwoWay}"
+                                      Content="{Binding L_SphericalGrid}"
+                                      ToolTip="{Binding L_SphericalGridToolTip}"
+                                      Foreground="#E2E8F0" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Height="10"/>
+                    <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="0,0,0,10">
+                        <StackPanel>
+                            <CheckBox IsChecked="{Binding IsHarmonizeSkyToneEnabled, Mode=TwoWay}"
+                                      Content="{Binding L_HarmonizeSkyToneLabel}"
+                                      ToolTip="{Binding L_HarmonizeSkyToneToolTip}"
+                                      Foreground="#38BDF8" FontWeight="SemiBold" FontSize="12"/>
+                            <TextBlock Text="{Binding HarmonizeSkyStatusText}" Foreground="#94A3B8" FontSize="12" Margin="22,5,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Margin="0,2,0,5" ToolTip="{Binding L_PhotoOpacityToolTip}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="102"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="45"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding L_PhotoOpacityLabel}" Foreground="#94A3B8" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Slider Grid.Column="1" Minimum="0.05" Maximum="1.0" Value="{Binding PhotoOpacity, Mode=TwoWay}" VerticalAlignment="Center" SmallChange="0.05" LargeChange="0.2"/>
+                        <TextBlock Grid.Column="2" Text="{Binding PhotoOpacityPercentText}" Foreground="#38BDF8" FontWeight="Bold" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+
+                        <CheckBox Content="{Binding L_FeatheredBlending}"
+                                  IsChecked="{Binding UseFeatheredBlending, Mode=TwoWay}"
+                                  Margin="2,0,0,6" Foreground="#CBD5E1" FontSize="12"
+                                  ToolTip="{Binding L_FeatheredBlending}"/>
+
+                        <WrapPanel Margin="0,12,0,0">
+                        <Button Command="{Binding ToggleStellariumCommand}"
+                                Style="{StaticResource ModernButtonStyle}"
+                                Padding="10,4.5" Margin="0,0,6,0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="⋮⋮" Foreground="#64748B" FontWeight="Bold" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="🚀" FontSize="14" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding L_ExportPanelTitle}" Foreground="#F8FAFC" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
+                                <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="#EF4444"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsStellariumConnected}" Value="True">
+                                                    <Setter Property="Fill" Value="#10B981"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="{Binding StellariumStatusText}" FontSize="12"/>
                             </StackPanel>
+                        </Button>
+
+                        <CheckBox IsChecked="{Binding IsStellariumSyncEnabled, Mode=TwoWay}"
+                                  Visibility="{Binding IsStellariumConnected, Converter={StaticResource BoolToVis}}"
+                                  Content="{Binding L_TwoWaySync}"
+                                  Foreground="#94A3B8"
+                                  FontSize="12"
+                                  VerticalAlignment="Center"
+                                  Margin="2,0,8,0"
+                                  ToolTip="{Binding L_TwoWaySyncToolTip}"/>
+                        </WrapPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Count of the whole map -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsSkyCountTab, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{Binding TotalCount, StringFormat=N0}" FontSize="32" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                                <TextBlock Text="{Binding L_TotalObjects}" FontSize="12.5" Foreground="#A9B7CB"/>
+                                <TextBlock Text="{Binding CountReliabilityText}" ToolTip="{Binding L_CountReliabilityToolTip}" FontSize="12.5" Foreground="#7DD3FC" TextWrapping="Wrap" Margin="0,8,0,0"
+                                           Visibility="{Binding HasCountReliability, Converter={StaticResource BoolToVis}}"/>
+                                <UniformGrid Rows="1" Margin="0,14,0,0">
+                                <StackPanel ToolTip="{Binding L_Tier1ToolTip}" Background="Transparent">
+                                    <TextBlock Text="{Binding Tier1Count, StringFormat=N0}" FontSize="16" FontWeight="SemiBold" Foreground="#34D399"/>
+                                    <TextBlock Text="{Binding L_Tier1Label}" FontSize="12" Foreground="#A9B7CB"/>
+                                </StackPanel>
+                                <StackPanel ToolTip="{Binding L_Tier2ToolTip}" Background="Transparent">
+                                    <TextBlock Text="{Binding Tier2Count, StringFormat=N0}" FontSize="16" FontWeight="SemiBold" Foreground="#FBBF24"/>
+                                    <TextBlock Text="{Binding L_Tier2Label}" FontSize="12" Foreground="#A9B7CB"/>
+                                </StackPanel>
+                                <StackPanel ToolTip="{Binding L_Tier3ToolTip}" Background="Transparent">
+                                    <TextBlock Text="{Binding Tier3Count, StringFormat=N0}" FontSize="16" FontWeight="SemiBold" Foreground="#FB923C"/>
+                                    <TextBlock Text="{Binding L_Tier3Label}" FontSize="12" Foreground="#A9B7CB"/>
+                                </StackPanel>
+                                </UniformGrid>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0" ToolTip="{Binding L_SpeculativeToolTip}" Visibility="{Binding HasSpeculativeObjects, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding L_Speculative}" FontSize="12.5" Foreground="#FDA4AF" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding SpeculativeCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FB7185"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0" Visibility="{Binding HasAnomalies, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding L_AnomaliesBadgeLabel}" FontSize="12.5" Foreground="#FDA4AF" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding AnomalyCount}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FDA4AF"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding DiagnosticWarningText}" FontSize="12.5" Foreground="#FBBF24" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding HasDiagnosticWarning, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock FontSize="12" Foreground="#8395AF" Margin="0,10,0,0"><Run Text="{Binding ProcessingTimeText, Mode=OneWay}"/> · <Run Text="{Binding TileCountText, Mode=OneWay}"/></TextBlock>
+
+                                <TextBlock Text="{Binding Photo.L_Sensitivity}" FontSize="13" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="0,18,0,8"/>
+                    <Border Background="#0B1528" BorderBrush="#1C3960" BorderThickness="1" CornerRadius="8" Padding="9,5.5" Margin="0,0,0,8"
+                            Visibility="{Binding HasLoadedImage, Converter={StaticResource BoolToVis}}">
+                        <DockPanel LastChildFill="True">
+                            <TextBlock Text="{Binding L_ActivePhotoLabel}" Foreground="#64748B" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding ActivePanelDisplayName}" Foreground="#38BDF8" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                         </DockPanel>
                     </Border>
 
-                    <!-- Scrollable Options Body -->
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="490" Padding="0,0,4,0">
+                    <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="0,0,0,10">
+                        <StackPanel>
+                            <CheckBox IsChecked="{Binding IsAutoConfidenceEnabled, Mode=TwoWay}"
+                                      Content="{Binding L_AutoConfidenceToggle}"
+                                      Foreground="#38BDF8" FontWeight="SemiBold" FontSize="12"/>
+                            <TextBlock Text="{Binding L_AutoConfidenceDesc}" Foreground="#94A3B8" FontSize="12" Margin="22,5,0,7" TextWrapping="Wrap" LineHeight="14"/>
+                            <Button Content="{Binding L_RecalculateAuto}"
+                                    Command="{Binding ApplyAutoConfidenceCommand}"
+                                    ToolTip="{Binding L_AutoConfidenceToolTip}"
+                                    Style="{StaticResource ModernButtonStyle}"
+                                    HorizontalAlignment="Left" Margin="22,0,0,0"
+                                    FontSize="12" Padding="9,4"/>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,4">
+                        <TextBlock Text="{Binding L_ConfidenceLabel}" FontSize="12" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding ConfidencePercentText}" FontSize="12" FontWeight="Bold" Foreground="{Binding ConfidenceBrush}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                        <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ConfidenceStatusText}" Foreground="{Binding ConfidenceBrush}" FontSize="12" FontWeight="SemiBold"/>
+                        </Border>
+                    </StackPanel>
+
+                    <Slider Style="{StaticResource ConfidenceSliderStyle}"
+                            Minimum="0.02" Maximum="0.99"
+                            Value="{Binding ConfidenceThreshold, Mode=TwoWay}"
+                            SmallChange="0.01" LargeChange="0.05"
+                            TickFrequency="0.05" IsSnapToTickEnabled="False"
+                            Margin="0,4,0,10"/>
+
+
+                                <TextBlock Text="{Binding Photo.L_Method}" FontSize="13" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="0,18,0,8"/>
+                                <WrapPanel>
+                                <RadioButton GroupName="EngineMode" Content="{Binding L_HybridFusion}"
+                                             IsChecked="{Binding IsHybridFusionMode}"
+                                             Style="{StaticResource ChipRadioStyle}"/>
+                                <RadioButton GroupName="EngineMode" Content="{Binding L_Photometry}"
+                                             IsChecked="{Binding IsPhotometricMode}"
+                                             Style="{StaticResource ChipRadioStyle}"/>
+                                <RadioButton GroupName="EngineMode" Content="{Binding L_Yolo}"
+                                             IsChecked="{Binding IsYoloMode}"
+                                             Style="{StaticResource ChipRadioStyle}" Margin="0"/>
+                                </WrapPanel>
+                        <Button Content="{Binding L_SelectModel}"
+                                Command="{Binding SelectCustomModelCommand}"
+                                Style="{StaticResource ModernButtonStyle}"
+                                FontSize="12" Padding="8,4" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                Visibility="{Binding IsYoloMode, Converter={StaticResource BoolToVis}}"/>
+
+                                <StackPanel Visibility="{Binding Is2DViewActive, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding Photo.L_Area}" FontSize="13" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="0,18,0,8"/>
+                                <WrapPanel>
+                                <RadioButton GroupName="RegionMode" Content="{Binding L_Exclude}"
+                                             IsChecked="{Binding IsExcludeMode}"
+                                             Tag="{StaticResource RedBrush}"
+                                             Style="{StaticResource ChipRadioStyle}"/>
+                                <RadioButton GroupName="RegionMode" Content="{Binding L_Include}"
+                                             IsChecked="{Binding IsIncludeMode}"
+                                             Tag="{StaticResource GreenBrush}"
+                                             Style="{StaticResource ChipRadioStyle}" Margin="0"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,6,0,0">
+                                <RadioButton GroupName="ScanTool" Content="{Binding L_Pan}"
+                                             IsChecked="{Binding IsToolPan}"
+                                             ToolTip="{Binding ToolHint}"
+                                             Style="{StaticResource ChipRadioStyle}"/>
+                                <RadioButton GroupName="ScanTool" Content="{Binding L_Rectangle}"
+                                             IsChecked="{Binding IsToolRectangle}"
+                                             ToolTip="{Binding ToolHint}"
+                                             Style="{StaticResource ChipRadioStyle}"/>
+                                <RadioButton GroupName="ScanTool" Content="{Binding L_Polygon}"
+                                             IsChecked="{Binding IsToolPolygon}"
+                                             ToolTip="{Binding ToolHint}"
+                                             Style="{StaticResource ChipRadioStyle}" Margin="0"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding ToolHint}" FontSize="12.5" Foreground="#7DD3FC" TextWrapping="Wrap" Margin="0,8,0,8"/>
+                                <WrapPanel>
+                                    <Button Content="{Binding Photo.L_UndoRegion}" Command="{Binding UndoRegionCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="10,6" Margin="0,0,6,0"/>
+                                    <Button Content="{Binding Photo.L_ClearRegions}" Command="{Binding ClearRegionsCommand}" Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="10,6"/>
+                                </WrapPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Saving the map -->
+                        <DockPanel Visibility="{Binding IsSkyExportTab, Converter={StaticResource BoolToVis}}">
+                            <Button DockPanel.Dock="Bottom" Content="{Binding L_PerformExport}" Command="{Binding PerformExportCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="18,9" FontSize="13" Margin="0,12,4,0"/>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <!-- Card 1: Projection Mode + Live Mosaic Area -->
                             <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,9">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding L_ExportProjectionLabel}" Foreground="#94A3B8" FontWeight="SemiBold" FontSize="11" Margin="0,0,0,7"/>
+                                    <TextBlock Text="{Binding L_ExportProjectionLabel}" Foreground="#94A3B8" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,7"/>
                                     <WrapPanel Orientation="Horizontal">
                                         <RadioButton Content="{Binding L_ExportProj2D}" IsChecked="{Binding IsExportCanvas2D, Mode=TwoWay}" GroupName="ProjGroup" Style="{StaticResource ChipRadioStyle}" Margin="0,0,6,4"/>
                                         <RadioButton Content="{Binding L_ExportProj360}" IsChecked="{Binding IsExportPanorama360, Mode=TwoWay}" GroupName="ProjGroup" Style="{StaticResource ChipRadioStyle}" Margin="0,0,0,4"/>
                                     </WrapPanel>
                                     <Border Background="#091122" BorderBrush="#1B3356" BorderThickness="1" CornerRadius="7" Padding="9,5" Margin="0,5,0,0">
-                                        <TextBlock Text="{Binding ExportMosaicNativeAreaText}" Foreground="#38BDF8" FontSize="10.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding ExportMosaicNativeAreaText}" Foreground="#38BDF8" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                     </Border>
                                 </StackPanel>
                             </Border>
@@ -1126,7 +698,7 @@
                             <!-- Card 2: Format + Optional JPG Quality -->
                             <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,9">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding L_ExportFormatLabel}" Foreground="#94A3B8" FontWeight="SemiBold" FontSize="11" Margin="0,0,0,7"/>
+                                    <TextBlock Text="{Binding L_ExportFormatLabel}" Foreground="#94A3B8" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,7"/>
                                     <WrapPanel Orientation="Horizontal">
                                         <RadioButton Content="PNG" IsChecked="{Binding IsFormatPng, Mode=TwoWay}" GroupName="FmtGroup" Style="{StaticResource ChipRadioStyle}" Margin="0,0,6,4"/>
                                         <RadioButton Content="{Binding L_FormatTiffLossless}" IsChecked="{Binding IsFormatTiff, Mode=TwoWay}" GroupName="FmtGroup" Style="{StaticResource ChipRadioStyle}" Margin="0,0,6,4"/>
@@ -1140,9 +712,9 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="40"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{Binding L_ExportJpgQuality}" Foreground="#94A3B8" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="0" Text="{Binding L_ExportJpgQuality}" Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                         <Slider Grid.Column="1" Minimum="50" Maximum="100" Value="{Binding ExportJpegQuality, Mode=TwoWay}" VerticalAlignment="Center" SmallChange="1" LargeChange="5"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding ExportJpegQualityText}" Foreground="#38BDF8" FontSize="10.5" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding ExportJpegQualityText}" Foreground="#38BDF8" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                     </Grid>
                                 </StackPanel>
                             </Border>
@@ -1152,8 +724,8 @@
                                     Visibility="{Binding IsImageExportFormat, Converter={StaticResource BoolToVis}}">
                                 <StackPanel>
                                     <DockPanel LastChildFill="False" Margin="0,0,0,7">
-                                        <TextBlock DockPanel.Dock="Left" Text="{Binding L_ExportScaleLabel}" Foreground="#94A3B8" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ExportTargetResolutionText}" Foreground="#34D399" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding L_ExportScaleLabel}" Foreground="#94A3B8" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ExportTargetResolutionText}" Foreground="#34D399" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
                                     </DockPanel>
                                     <WrapPanel Orientation="Horizontal">
                                         <RadioButton Content="{Binding L_ResNative}" IsChecked="{Binding IsResNative, Mode=TwoWay}" GroupName="ResGroup" Style="{StaticResource ChipRadioStyle}" Margin="0,0,5,5"/>
@@ -1175,12 +747,12 @@
                                                 <ColumnDefinition Width="74"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding L_ExportCustomWidth}" Foreground="#94A3B8" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                            <TextBox Grid.Column="1" Text="{Binding ExportCustomWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Background="#060C18" Foreground="#F8FAFC" BorderBrush="#263B5E" BorderThickness="1" Padding="6,3" FontSize="11" CaretBrush="#38BDF8" VerticalContentAlignment="Center"/>
+                                            <TextBlock Grid.Column="0" Text="{Binding L_ExportCustomWidth}" Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBox Grid.Column="1" Text="{Binding ExportCustomWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Background="#060C18" Foreground="#F8FAFC" BorderBrush="#263B5E" BorderThickness="1" Padding="6,3" FontSize="12" CaretBrush="#38BDF8" VerticalContentAlignment="Center"/>
                                             <TextBlock Grid.Column="2" Text="×" Foreground="#64748B" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="7,0,7,0"/>
-                                            <TextBlock Grid.Column="3" Text="{Binding L_ExportCustomHeight}" Foreground="#94A3B8" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                            <TextBox Grid.Column="4" Text="{Binding ExportCustomHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Background="#060C18" Foreground="#F8FAFC" BorderBrush="#263B5E" BorderThickness="1" Padding="6,3" FontSize="11" CaretBrush="#38BDF8" VerticalContentAlignment="Center"/>
-                                            <CheckBox Grid.Column="5" Content="{Binding L_ExportLockAspect}" IsChecked="{Binding ExportLockAspectRatio, Mode=TwoWay}" Foreground="#CBD5E1" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding L_ExportCustomHeight}" Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBox Grid.Column="4" Text="{Binding ExportCustomHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Background="#060C18" Foreground="#F8FAFC" BorderBrush="#263B5E" BorderThickness="1" Padding="6,3" FontSize="12" CaretBrush="#38BDF8" VerticalContentAlignment="Center"/>
+                                            <CheckBox Grid.Column="5" Content="{Binding L_ExportLockAspect}" IsChecked="{Binding ExportLockAspectRatio, Mode=TwoWay}" Foreground="#CBD5E1" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                         </Grid>
                                     </Border>
                                 </StackPanel>
@@ -1190,14 +762,14 @@
                             <Border Background="#0E1729" BorderBrush="#1C2C47" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,9"
                                     Visibility="{Binding IsImageExportFormat, Converter={StaticResource BoolToVis}}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding L_ExportLayersLabel}" Foreground="#94A3B8" FontWeight="SemiBold" FontSize="11" Margin="0,0,0,7"/>
-                                    <UniformGrid Columns="2">
-                                        <CheckBox Content="{Binding L_ExportBoxes}" IsChecked="{Binding ExportIncludeBoxes, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="11" Margin="0,0,0,6"/>
-                                        <CheckBox Content="{Binding L_ExportLabels}" IsChecked="{Binding ExportIncludeLabels, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="11" Margin="0,0,0,6"/>
-                                        <CheckBox Content="{Binding L_ExportGrid}" IsChecked="{Binding ExportIncludeGrid, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="11" Margin="0,0,0,6"/>
-                                        <CheckBox Content="{Binding L_ExportConstellations}" IsChecked="{Binding ExportIncludeConstellations, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="11" Margin="0,0,0,6"/>
-                                        <CheckBox Content="{Binding L_ExportDso}" IsChecked="{Binding ExportIncludeDsoMarkers, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="11" Margin="0,0,0,2"/>
-                                        <CheckBox Content="{Binding L_ExportHarmonize}" IsChecked="{Binding ExportHarmonizeMosaic, Mode=TwoWay}" Foreground="#38BDF8" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBlock Text="{Binding L_ExportLayersLabel}" Foreground="#94A3B8" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,7"/>
+                                    <UniformGrid Columns="1">
+                                        <CheckBox Content="{Binding L_ExportBoxes}" IsChecked="{Binding ExportIncludeBoxes, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="12" Margin="0,0,0,6"/>
+                                        <CheckBox Content="{Binding L_ExportLabels}" IsChecked="{Binding ExportIncludeLabels, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="12" Margin="0,0,0,6"/>
+                                        <CheckBox Content="{Binding L_ExportGrid}" IsChecked="{Binding ExportIncludeGrid, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="12" Margin="0,0,0,6"/>
+                                        <CheckBox Content="{Binding L_ExportConstellations}" IsChecked="{Binding ExportIncludeConstellations, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="12" Margin="0,0,0,6"/>
+                                        <CheckBox Content="{Binding L_ExportDso}" IsChecked="{Binding ExportIncludeDsoMarkers, Mode=TwoWay}" Foreground="#F1F5F9" FontSize="12" Margin="0,0,0,2"/>
+                                        <CheckBox Content="{Binding L_ExportHarmonize}" IsChecked="{Binding ExportHarmonizeMosaic, Mode=TwoWay}" Foreground="#38BDF8" FontSize="12" Margin="0,0,0,2"/>
                                     </UniformGrid>
                                 </StackPanel>
                             </Border>
@@ -1205,17 +777,13 @@
                             <!-- Card 5: Always-On Smart Empty-Corner Watermark Info -->
                             <Border Background="#0A192E" BorderBrush="#1D436F" BorderThickness="1" CornerRadius="9" Padding="11,7" Margin="0,0,0,4"
                                     Visibility="{Binding IsImageExportFormat, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{Binding ExportWatermarkNoticeText}" Foreground="#BAE6FD" FontSize="10.5" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding ExportWatermarkNoticeText}" Foreground="#BAE6FD" FontSize="12" TextWrapping="Wrap"/>
                             </Border>
                         </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- Footer Actions -->
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                        <Button Content="{Binding L_Cancel}" Command="{Binding CloseExportPanelCommand}" Style="{StaticResource ModernButtonStyle}" Padding="13,6" Margin="0,0,8,0" FontSize="11"/>
-                        <Button Content="{Binding L_PerformExport}" Command="{Binding PerformExportCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="18,6.5" FontSize="11" FontWeight="Bold"/>
-                    </StackPanel>
-                </Grid>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
             </Border>
             </Grid>
 

@@ -242,4 +242,27 @@ public sealed class LibraryStoreTests : IDisposable
         Assert.False(SavedLibrary.Capture(library, settings).SameAs(moved));
         Assert.False(moved.SameAs(SavedLibrary.Capture(library, settings with { Turkish = true })));
     }
+
+    [Fact]
+    public void FramesAndSettingsOfAStack_AreKept_WithoutLookingLikeANewChange()
+    {
+        var library = new PhotoLibrary(new MosaicProject());
+        var a = library.Add(Panel("a"));
+        a.SetSourceFrames(["1.dng", "2.dng"], new StackRecipe(["d.dng"], ["f1.dng", "f2.dng"], 2.5f, SkipBadFrames: false, ReduceGradient: true));
+
+        var saved = SaveAndLoad(library);
+        var again = Restore(saved);
+        var recipe = again.Photos[0].Recipe!;
+        Assert.Equal(new[] { "1.dng", "2.dng" }, again.Photos[0].SourceFrames);
+        Assert.Equal(new[] { "d.dng" }, recipe.Darks);
+        Assert.Equal(new[] { "f1.dng", "f2.dng" }, recipe.Flats);
+        Assert.Equal(2.5f, recipe.RejectionSigma);
+        Assert.False(recipe.SkipBadFrames);
+        Assert.True(recipe.ReduceGradient);
+
+        var first = SavedLibrary.Capture(again, new SavedSettings());
+        Assert.True(SavedLibrary.Capture(again, new SavedSettings()).SameAs(first));
+        again.Photos[0].SetSourceFrames(["1.dng", "2.dng"], recipe with { RejectionSigma = 3f });
+        Assert.False(SavedLibrary.Capture(again, new SavedSettings()).SameAs(first));
+    }
 }
