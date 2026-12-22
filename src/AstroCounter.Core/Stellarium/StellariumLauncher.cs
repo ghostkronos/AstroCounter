@@ -69,7 +69,7 @@ public static class StellariumLauncher
             var psi = new ProcessStartInfo
             {
                 FileName = exe,
-                Arguments = "--full-screen no",
+                Arguments = StellariumSetup.OtherFolder is { } folder ? $"--full-screen no --user-dir \"{folder}\"" : "--full-screen no",
                 UseShellExecute = true,
                 WorkingDirectory = Path.GetDirectoryName(exe) ?? string.Empty
             };

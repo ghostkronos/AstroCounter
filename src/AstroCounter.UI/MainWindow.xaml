@@ -376,6 +376,7 @@
                                         <TextBlock Text="{Binding StellariumStatusText}"/>
                                     </StackPanel>
                                 </Button>
+                                <local:Reveal Open="{Binding HasStellariumHelp}"><TextBlock Text="{Binding StellariumHelp}" Style="{StaticResource Note}" Margin="0,10,0,0"/></local:Reveal>
                                 <local:Reveal Open="{Binding IsStellariumConnected}"><CheckBox Content="{Binding L_TwoWaySync}" IsChecked="{Binding IsStellariumSyncEnabled, Mode=TwoWay}" ToolTip="{Binding L_TwoWaySyncToolTip}" Margin="0,13,0,0"/></local:Reveal>
                             </StackPanel>
                         </ScrollViewer>

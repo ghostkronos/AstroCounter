@@ -172,6 +172,13 @@ public sealed class CelestialSphereControl : Grid
         GlideTo(goal, ms);
     }
 
+    /// <summary>Turns the sky on the screen, clockwise in degrees.</summary>
+    public void Turn(double roll)
+    {
+        double turn = ((((roll - Goal.Roll) % 360.0) + 540.0) % 360.0) - 180.0;
+        if (Math.Abs(turn) > 0.05) GlideTo(Goal with { Roll = roll }, 200);
+    }
+
     public void CenterOnActivePhoto()
     {
         // An unsolved photo only has a placeholder position; there is nothing to look at.

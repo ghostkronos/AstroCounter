@@ -22,7 +22,11 @@ public interface IStellariumClient : IDisposable
 
     Task<bool> SetFovAsync(double fovDegrees, CancellationToken cancellationToken = default);
 
-    Task<bool> EnsureWindowedModeAsync(CancellationToken cancellationToken = default);
+    /// <summary>Makes Stellarium comparable with a photo: in a window, dark, unmoving and with north up.</summary>
+    Task<bool> PrepareAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Gives Stellarium back what <see cref="PrepareAsync"/> changed.</summary>
+    Task RestoreAsync(CancellationToken cancellationToken = default);
 
     Task<bool> RunScriptDirectAsync(string scriptCode, CancellationToken cancellationToken = default);
 

@@ -35,6 +35,9 @@ public readonly record struct SkyCamera(double Ra, double Dec, double Fov, doubl
 {
     public const double MinFov = 0.5, MaxFov = 110;
 
+    /// <summary>The angle along another side of a view: how high a view is that is this wide, or the other way round.</summary>
+    public static double Across(double angle, double side, double other) => Math.Atan(Math.Tan(angle * (Math.PI / 360)) * other / side) * (360 / Math.PI);
+
     /// <summary>The directions ahead, to the right and up on the screen.</summary>
     public (Vector3 Look, Vector3 Right, Vector3 Up) Axes
     {
