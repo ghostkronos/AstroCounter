@@ -7,6 +7,8 @@
 
 A free Windows app for your photos of the night sky. It combines frames you took one after the other, counts the stars, finds out which part of the sky a photo shows, and collects everything on your own sky map. You do not need to know astronomy to start.
 
+**[Download the latest version](https://github.com/ghostkronos/AstroCounter/releases/latest)**, [Installation](#installation), [First steps](#first-steps), [Common questions](#common-questions), [Building from source](#building-from-source)
+
 ![Start page](assets/screenshots/v2/en_01_start.png)
 
 *The sky photos in these screenshots are drawn from a real star catalogue.*
@@ -52,6 +54,18 @@ Nothing else has to be installed. The packages are not signed, so Windows may wa
 
 **Files that open:** DNG, FITS, TIFF, PNG, JPG, BMP. CR2, NEF and ARW do not open yet; convert them to DNG first.
 
+**Computer:** The installed app takes about 550 MB. A graphics card with DirectX 12 and at least 2 GB of its own memory makes combining faster; without one the app uses the processor. The internet is only used for updates; your photos do not leave your computer.
+
+**Removing it:** Remove the version with setup in the list of apps in Windows Settings; for the one without setup, delete its folder. Your library stays in `%LOCALAPPDATA%\AstroCounter`; delete that too if you do not want it any more. Your original photo files are not in there.
+
+## First steps
+
+1. **Add a photo.** Drop a file or a folder on the window. If you took many frames of the same sky, make one photo of them first with **Combine frames**. The result goes on the map when you say so.
+2. **Open the photo.** Click it in My photos. The strip at the bottom has its steps, from combining and light to its place, its objects, the count and sharing; start with any of them.
+3. **See it on your sky.** Add the photo to the map once its place is found. Switch between the flat map and the dome at the top, and click a star or an object to read about it.
+
+**For better results:** Use a tripod and the self-timer. Focus on a bright star by hand. Take many short frames instead of one long one. Save DNG if you can; faint stars get lost in a JPG.
+
 The **Help** page of the app (F1) has the first steps, tips for taking photos, help with common problems, a list of words and the keyboard shortcuts.
 
 ## Using it with Stellarium
@@ -59,6 +73,18 @@ The **Help** page of the app (F1) has the first steps, tips for taking photos, h
 On the My sky page, open Layers in the side panel and press **Connect to Stellarium**. The app switches on Stellarium's Remote Control plugin, keeps a copy of the old settings and starts Stellarium.
 
 How to do it by hand, what to do when it does not connect, and what exactly is changed: [AstroCounter and Stellarium](docs/stellarium.md).
+
+## Common questions
+
+**The place of a photo was not found.** The usual reasons are too few stars, clouds, blur, or trees and buildings filling most of the photo. Combining several frames of the same sky often helps.
+
+**Far too many or too few stars.** Change the sensitivity in the Count part of the photo, and leave out areas with trees, lamps or a date stamp.
+
+**The photo is listed but its file is not found.** The file was moved or renamed. Press **Find file** and show where it is now.
+
+**I removed something by mistake.** Undo it with Ctrl+Z.
+
+**I saw an error.** [Open an issue](https://github.com/ghostkronos/AstroCounter/issues/new) and write what you were doing. Errors are noted in `%LOCALAPPDATA%\AstroCounter\errors.log`. It can contain folder names, so look through it before you attach it.
 
 ## How it works
 
