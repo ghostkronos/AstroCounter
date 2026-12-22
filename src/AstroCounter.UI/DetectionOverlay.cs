@@ -1569,6 +1569,19 @@ public sealed class DetectionOverlay : FrameworkElement
         if (_panelBitmapCache.TryGetValue(path, out var cached))
             return cached;
 
+        if (ReadPanelBitmap(path) is not { } read) return null;
+        _panelBitmapCache[path] = read;
+        return read;
+    }
+
+    /// <summary>The picture of a photo as far as it is in memory. Null means that it has to be read first.</summary>
+    public static System.Windows.Media.Imaging.BitmapSource? PeekPanelBitmap(MosaicPanel panel) =>
+        panel.CachedBitmap as System.Windows.Media.Imaging.BitmapSource
+        ?? (!string.IsNullOrEmpty(panel.FilePath) && _panelBitmapCache.TryGetValue(panel.FilePath, out var cached) ? cached : null);
+
+    /// <summary>Reads the picture of a photo, bounded in size. It touches no cache and may run in the background.</summary>
+    public static System.Windows.Media.Imaging.BitmapSource? ReadPanelBitmap(string path)
+    {
         try
         {
             // Windows would show only the small embedded preview of a DNG, at the wrong size.
@@ -1586,7 +1599,6 @@ public sealed class DetectionOverlay : FrameworkElement
             bmp.DecodePixelWidth = 2048;
             bmp.EndInit();
             bmp.Freeze();
-            _panelBitmapCache[path] = bmp;
             return bmp;
         }
         catch
@@ -1612,7 +1624,6 @@ public sealed class DetectionOverlay : FrameworkElement
                     converted.RowBytes);
 
                 wb.Freeze();
-                _panelBitmapCache[path] = wb;
                 return wb;
             }
             catch
@@ -1653,15 +1664,40 @@ public sealed class DetectionOverlay : FrameworkElement
         }
 
         double fraction = Math.Clamp(featherFraction, 0.02, 0.35);
-        long effectiveHash = maskHash != 0 ? maskHash : (long)edges;
-        string key = !string.IsNullOrEmpty(path)
-            ? $"{path}_{baseBmp.GetHashCode()}_{fraction:F3}_{effectiveHash}"
-            : $"{baseBmp.GetHashCode()}_{fraction:F3}_{effectiveHash}";
-
+        string key = FeatherKey(path, baseBmp, featherFraction, edges, maskHash);
         if (_featheredBitmapCache.TryGetValue(key, out var cached))
             return cached;
 
-        var feathered = CreateFeatheredBitmap(baseBmp, fraction, edges, perimeterMask, perimeterDepth);
+        return KeepFeathered(key, CreateFeatheredBitmap(baseBmp, fraction, edges, perimeterMask, perimeterDepth));
+    }
+
+    private static string FeatherKey(string? path, System.Windows.Media.Imaging.BitmapSource picture, double featherFraction, EdgeOverlap edges, long maskHash)
+    {
+        double fraction = Math.Clamp(featherFraction, 0.02, 0.35);
+        long hash = maskHash != 0 ? maskHash : (long)edges;
+        return !string.IsNullOrEmpty(path)
+            ? $"{path}_{picture.GetHashCode()}_{fraction:F3}_{hash}"
+            : $"{picture.GetHashCode()}_{fraction:F3}_{hash}";
+    }
+
+    /// <summary>
+    /// The picture with soft edges if it is there or needs none. Otherwise what makes it, to be run in the background;
+    /// its result goes to <see cref="KeepFeathered"/>.
+    /// </summary>
+    public static (System.Windows.Media.Imaging.BitmapSource? Ready, string Key, Func<System.Windows.Media.Imaging.BitmapSource>? Make) FindFeathered(
+        MosaicPanel p, System.Windows.Media.Imaging.BitmapSource picture)
+    {
+        if (!Array.Exists(p.PerimeterOverlapMask, inside => inside)) return (picture, "", null);
+        string key = FeatherKey(p.FilePath, picture, p.FeatherFraction, p.OverlappingEdges, p.OverlapMaskHash);
+        if (_featheredBitmapCache.TryGetValue(key, out var cached)) return (cached, key, null);
+        double fraction = Math.Clamp(p.FeatherFraction, 0.02, 0.35);
+        // The panel's own arrays are written again when the photos change.
+        var (edges, mask, depth) = (p.OverlappingEdges, (bool[])p.PerimeterOverlapMask.Clone(), (float[])p.PerimeterOverlapDepth.Clone());
+        return (null, key, () => CreateFeatheredBitmap(picture, fraction, edges, mask, depth));
+    }
+
+    public static System.Windows.Media.Imaging.BitmapSource KeepFeathered(string key, System.Windows.Media.Imaging.BitmapSource feathered)
+    {
         if (_featheredBitmapCache.Count > 64)
         {
             _featheredBitmapCache.Clear();

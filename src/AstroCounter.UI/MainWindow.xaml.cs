@@ -77,14 +77,14 @@ public partial class MainWindow : Window
                 if (Dispatcher.CheckAccess())
                 {
                     Overlay.InvalidateVisual();
-                    SphereControl.RebuildPhotoMeshes();
+                    SphereControl.RebuildSoon();
                 }
                 else
                 {
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         Overlay.InvalidateVisual();
-                        SphereControl.RebuildPhotoMeshes();
+                        SphereControl.RebuildSoon();
                     }));
                 }
             };

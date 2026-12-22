@@ -1866,7 +1866,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <param name="draw">False while the photos of the map are still to be read: drawing would read them a second time.</param>
     public void RefreshMosaicProperties(bool draw = true)
     {
-        MosaicProject.UpdatePanelEdgeOverlaps(CurrentWcs);
         var nextEqProj = EquirectangularProjection.CreateForPanels(MosaicProject.Panels, CurrentWcs, targetMaxDim: 3200);
         ActiveEquirectangularProjection = nextEqProj;
         ReprojectDetectionResultForActiveProjection();
@@ -2339,6 +2338,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 await Task.Delay(45, ct);
             }
+            if (ct.IsCancellationRequested) return;
+
+            // Never measured on this thread: while the stars are counted it would wait for them, and the window with it.
+            await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
             if (ct.IsCancellationRequested) return;
 
             var visiblePanels = MosaicProject.Panels.Where(p => p.IsVisible).ToList();
