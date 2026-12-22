@@ -113,7 +113,7 @@ Her aşama sonunda uygulama çalışır, testler geçer ve ayrı commit olur.
 
 - Birleştirme sonucu haritaya kendiliğinden değil, **Haritaya ekle** düğmesiyle eklenir (kullanıcı kararı, 2026-12-20).
 
-## 8. Bilinen hata: yanlış yer "bulundu" sayılabiliyor
+## 8. Bilinen hata: yanlış yer "bulundu" sayılabiliyor (çözüldü, 2026-12-22)
 
 2026-12-22'de 1. aşama denenirken bulundu; arayüz değişikliklerinden önce de vardı.
 
@@ -123,5 +123,14 @@ Her aşama sonunda uygulama çalışır, testler geçer ve ayrı commit olur.
 - Aynı yöntemle 70"/piksel Orion ve 90-130"/piksel Kuğu, 90"/piksel Büyük Ayı doğru bulundu.
 - Bakılacak yer: `StarPatternPlateSolver.cs` (kabul koşulu), `CatalogLockRefiner.cs` (lens düzeltmesi).
 - Bitti sayılması: yanlış yer yerine "Yeri bulunamadı" denmesi, doğru bulunanların bozulmaması, farklı bölge ve ölçeklerle testler.
+
+Neden: milyonlarca üçgen karşılaştırılınca gökyüzünün bir yerinde 7-8 yıldız şans eseri de uyar; çözücü bu sayıyı yeterli sayıyordu. Lens düzeltmesi de her noktadan geçebildiği için küçük sapması bir şey kanıtlamıyordu.
+
+Çözüm:
+
+- `PlaceEvidence.cs`: aday yer, fotoğraftaki en fazla 300 yıldızla denetlenir ve bu uyumun şansla kaç kez çıkacağı hesaplanır. Denenen yer sayısı ve lens eğrisinin kullandığı yıldızlar hesaptan düşülür. Kanıtlanmayan yer verilmez; sıradaki adaya, sonra ayna görüntüsüne bakılır.
+- `CatalogLockRefiner.cs`: düzeltme ancak eşleşmelerin en az dörtte üçü tek bir yumuşak lens eğrisine uyuyorsa ve bu şansla açıklanamıyorsa kabul edilir.
+- Ölçüm (yapay kareler; önce → sonra): rastgele yıldızlarda yanlış yer 22/150 → 0, gerçek gökyüzünde 104/428 → 0; doğru bulunan 69 karenin hepsi aynı isabetle duruyor. Dar alan, az yıldız ve gürültülü şehir göğü karelerinde de yanlış yer kalmadı, kayıp yok.
+- Gerçek fotoğraflarla henüz denenmedi. Testler: `WrongPlaceTests.cs`.
 
 Yıldız çizimi: `HipparcosCatalog.AllStars`, kadir <= 8, zemin RGB 12,13,18, yarıçap max(1,3; 7,5 - 0,9 x kadir), saydamlık 300 - 28 x kadir (70-255 arası), bulanıklık 0,8.

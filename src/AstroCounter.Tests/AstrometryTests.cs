@@ -178,8 +178,9 @@ public class AstrometryTests
     [Fact]
     public async Task StarPatternPlateSolver_SolvesStarFieldByTriangleGeometry()
     {
-        int width = 2400;
-        int height = 1800;
+        // Large enough to hold all 16 stars; a photo cannot show stars outside its own edges.
+        int width = 3700;
+        int height = 3800;
         var trueCenter = new CelestialCoordinates(82.0, 4.0); // Orion - Taurus
         var trueWcs = new WcsMatrix(
             centerCoordinates: trueCenter,
