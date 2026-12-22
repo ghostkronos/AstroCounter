@@ -1719,7 +1719,7 @@ public class CelestialSphereControl : Grid
                     dc.DrawLine(tickPen, new Point(sx, sy - r - 6), new Point(sx, sy - r - 2));
                     dc.DrawLine(tickPen, new Point(sx, sy + r + 2), new Point(sx, sy + r + 6));
 
-                    string labelText = "🎯 " + (obj.AnomalyType ?? "ANOMALİ");
+                    string labelText = obj.AnomalyType ?? (AstroCounter.Core.Astrometry.CataloguePlateSolver.UseTurkishLanguage ? "Bilinmeyen cisim" : "Unknown object");
                     var ft = new FormattedText(
                         labelText,
                         System.Globalization.CultureInfo.InvariantCulture,

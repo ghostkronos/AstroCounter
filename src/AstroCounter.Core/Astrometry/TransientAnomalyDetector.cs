@@ -201,7 +201,7 @@ public static class TransientAnomalyDetector
                 if (!hasCatalogStar && !IsKnownDeepSkyObject(eq, matchRadiusDeg) && !IsDisplacedStar(eq, magnitude, matchRadiusDeg))
                 {
                     // No known catalog star exists at this location: ANOMALY CANDIDATE!
-                    string anomalyType = CataloguePlateSolver.UseTurkishLanguage ? "Optik Transient / Bilinmeyen Cisim" : "Optical Transient / Uncataloged Source";
+                    string anomalyType = CataloguePlateSolver.UseTurkishLanguage ? "Katalogda olmayan cisim" : "Not in the catalogue";
 
                     // Right on a star that should be much fainter: that star has most likely brightened.
                     if (GaiaTychoCatalog.QueryRegion(eq.RaDegrees, eq.DecDegrees, Math.Max(pixelScaleDeg * 1.5, 0.002), 12.0, 1).Count > 0)
@@ -225,8 +225,8 @@ public static class TransientAnomalyDetector
                             if (distDeg <= (target.TypicalFovDegrees * 0.5))
                             {
                                 anomalyType = CataloguePlateSolver.UseTurkishLanguage
-                                    ? $"Süpernova Adayı ({target.Id})"
-                                    : $"Supernova Candidate ({target.Id})";
+                                    ? $"Süpernova olabilir ({target.Id})"
+                                    : $"Possibly a supernova ({target.Id})";
                                 nearEcliptic = false;
                                 break;
                             }
