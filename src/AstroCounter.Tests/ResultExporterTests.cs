@@ -77,6 +77,41 @@ public class ResultExporterTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WholeSky_HoldsCatalogueStars_OnlyWithTheConstellations(bool constellations)
+    {
+        string photo = Path.Combine(Path.GetTempPath(), $"astro_p_{Guid.NewGuid()}.png");
+        string outPath = Path.Combine(Path.GetTempPath(), $"astro_pano_{Guid.NewGuid()}.png");
+        try
+        {
+            CreateSyntheticSkyImage(photo, 400, 300, bgR: 12, bgG: 16, bgB: 28, starIntensity: 255);
+            var wcs = new WcsMatrix(new CelestialCoordinates(0.0, 20.0), 200, 150, 120.0, 0.0, 400, 300);
+            var project = new MosaicProject();
+            project.AddPanel(new MosaicPanel("p1", "Panel 1", 400, 300, wcs, photo, "Pegasus"));
+            var cfg = new ExportConfig("PNG", IncludeBoundingBoxes: false, IncludeLabels: false, IncludeConstellations: constellations, ExportProjectionMode: "Panorama360",
+                ResolutionMode: "Custom", CustomWidth: 1000, CustomHeight: 500, IncludeWatermark: false);
+            ResultExporter.ExportAdvancedImage(photo, [], outPath, cfg, wcs, null, project, null, CancellationToken.None);
+
+            // The photo covers a small part around the middle; the outer thirds hold only what was drawn.
+            using var picture = SKBitmap.Decode(outPath);
+            bool isDrawnOn = false;
+            var empty = picture.GetPixel(2, 2);
+            for (int y = 60; y < 440 && !isDrawnOn; y++)
+            {
+                for (int x = 0; x < 300 && !isDrawnOn; x++) isDrawnOn = Math.Abs(picture.GetPixel(x, y).Green - empty.Green) > 40;
+            }
+
+            Assert.Equal(constellations, isDrawnOn);
+        }
+        finally
+        {
+            File.Delete(photo);
+            File.Delete(outPath);
+        }
+    }
+
     [Fact]
     public void ExportEquirectangularPanorama_DistortedMultiExposurePanels_ProducesCleanSkyWithoutRings()
     {

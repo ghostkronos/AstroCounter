@@ -7,9 +7,6 @@
 
 A free Windows app for your photos of the night sky. It combines frames you took one after the other, counts the stars, finds out which part of the sky a photo shows, and collects everything on your own sky map. You do not need to know astronomy to start.
 
-> [!NOTE]
-> The interface described here is the **v2 preview**. The latest published release is [v1.4.1](https://github.com/ghostkronos/AstroCounter/releases) and looks different.
-
 ![Start page](assets/screenshots/v2/en_01_start.png)
 
 *The sky photos in these screenshots are drawn from a real star catalogue.*
@@ -44,7 +41,12 @@ A free Windows app for your photos of the night sky. It combines frames you took
 
 ## Installation
 
-You need Windows 10 or 11 (64-bit). Download the portable version from [Releases](https://github.com/ghostkronos/AstroCounter/releases), open the folder and run `AstroCounter.UI.exe`. Nothing else has to be installed.
+You need Windows 10 or 11 (64-bit). On the [Releases](https://github.com/ghostkronos/AstroCounter/releases/latest) page there are two packages; take the one you like better:
+
+- **With setup:** `AstroCounter-Setup-win-x64.exe`. Installs the app for your user account and puts it in the Start menu. No administrator rights are needed.
+- **Without setup:** `AstroCounter-portable-win-x64.zip`. Unpack it into a folder and run `AstroCounter.UI.exe`.
+
+Nothing else has to be installed. The packages are not signed, so Windows may warn you at the first start: choose **More info**, then **Run anyway**.
 
 **Updates:** After it starts, the app looks on GitHub for a new version, fetches it in the background and installs it when you close the app. Your photos, map, counts and settings stay, because they are kept in a folder of their own (`%LOCALAPPDATA%\AstroCounter`). Nothing about you is sent. You can switch this off on the Help page. Versions up to 1.4.1 cannot do this yet, so download the next one by hand once.
 

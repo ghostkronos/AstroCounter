@@ -37,6 +37,7 @@ internal static class InstallingUpdate
             {
                 await Task.Run(() => AppUpdater.Install(AppContext.BaseDirectory, program));
                 updater.Notes = updater.Notes with { Installed = updater.Current, Failed = null };
+                TellWindows(program, updater.Current.ToString(3));
             }
             else updater.Notes = updater.Notes with { Failed = null };
         }
@@ -48,6 +49,20 @@ internal static class InstallingUpdate
 
         if (startsAgain) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = program })?.Dispose();
         window?.Close();
+    }
+
+    /// <summary>If the app came with the setup program, Windows lists it with its version. The key is the AppId in installer/AstroCounter.iss.</summary>
+    private static void TellWindows(string program, string version)
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\{7C1B7E0B-6A53-4C0B-9E0D-3B1D6E5B2A41}_is1", writable: true);
+            if (key?.GetValue("InstallLocation") is string place && string.Equals(Path.TrimEndingDirectorySeparator(place), Path.TrimEndingDirectorySeparator(program), StringComparison.OrdinalIgnoreCase)) key.SetValue("DisplayVersion", version);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Only the number in that list stays the old one.
+        }
     }
 
     private static bool WaitForEnd(int before, string exe)

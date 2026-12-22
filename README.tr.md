@@ -7,9 +7,6 @@
 
 Gökyüzü fotoğraflarınız için ücretsiz bir Windows programı. Art arda çektiğiniz kareleri birleştirir, yıldızları sayar, fotoğrafın gökyüzünde nereyi gösterdiğini bulur ve hepsini kendi gök haritanızda toplar. Başlamak için gökbilim bilmeniz gerekmez.
 
-> [!NOTE]
-> Burada anlatılan arayüz **v2 önizlemesidir**. Yayımlanmış son sürüm [v1.4.1](https://github.com/ghostkronos/AstroCounter/releases) ve görünümü farklıdır.
-
 ![Başlangıç sayfası](assets/screenshots/v2/tr_01_start.png)
 
 *Ekran görüntülerindeki gökyüzü fotoğrafları gerçek yıldız kataloğundan çizilmiştir.*
@@ -44,7 +41,12 @@ Gökyüzü fotoğraflarınız için ücretsiz bir Windows programı. Art arda ç
 
 ## Kurulum
 
-Windows 10 veya 11 (64 bit) gerekir. [Releases](https://github.com/ghostkronos/AstroCounter/releases) sayfasından taşınabilir sürümü indirin, klasörü açın ve `AstroCounter.UI.exe` dosyasını çalıştırın. Başka bir şey kurmanız gerekmez.
+Windows 10 veya 11 (64 bit) gerekir. [Releases](https://github.com/ghostkronos/AstroCounter/releases/latest) sayfasında iki paket var, istediğinizi alın:
+
+- **Kurulumlu:** `AstroCounter-Setup-win-x64.exe`. Programı kendi kullanıcı hesabınıza kurar ve Başlat menüsüne ekler. Yönetici izni istemez.
+- **Kurulumsuz:** `AstroCounter-portable-win-x64.zip`. Bir klasöre açıp `AstroCounter.UI.exe` dosyasını çalıştırın.
+
+Başka bir şey kurmanız gerekmez. Paketler imzalı olmadığı için Windows ilk açılışta uyarabilir: **Ek bilgi**'ye, sonra **Yine de çalıştır**'a basın.
 
 **Güncellemeler:** Program açılınca GitHub'da yeni sürüm olup olmadığına bakar, varsa arka planda indirir ve siz programı kapatınca kurar. Fotoğraflarınız, haritanız, sayımlarınız ve ayarlarınız ayrı bir klasörde (`%LOCALAPPDATA%\AstroCounter`) durduğu için yerinde kalır. Bu sırada sizinle ilgili bir bilgi gönderilmez. İstemezseniz Yardım sayfasından kapatabilirsiniz. 1.4.1 ve öncesinde bu özellik yoktur; o sürümlerden geçerken yenisini bir kez elle indirin.
 
