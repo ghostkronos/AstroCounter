@@ -96,6 +96,37 @@ public sealed class LibraryStoreTests : IDisposable
         Assert.NotNull(a2.Panel.Wcs!.SplineWarp);
     }
 
+    [Theory]
+    [InlineData(SkyProjection.Map)]
+    [InlineData(SkyProjection.Rectilinear)]
+    [InlineData(SkyProjection.Fisheye)]
+    public void Reopening_KeepsTheKindOfLens(SkyProjection lens)
+    {
+        var library = new PhotoLibrary(new MosaicProject());
+        var wcs = new WcsMatrix(new CelestialCoordinates(56.75, 24.1), 500, 400, 400, 33.3, 1000, 800, projection: lens);
+        library.Add(Panel("a", wcs));
+
+        var again = Restore(SaveAndLoad(library)).Photos[0].Panel.Wcs!;
+
+        Assert.Equal(lens, again.Projection);
+        Assert.Equal(wcs.PixelToEquatorial(0, 0), again.PixelToEquatorial(0, 0));
+    }
+
+    [Fact]
+    public void LibraryFromBeforeKindsOfLens_OpensAsItWas()
+    {
+        var library = new PhotoLibrary(new MosaicProject());
+        library.Add(Panel("a", WcsWithLens()));
+        SaveAndLoad(library);
+        string text = File.ReadAllText(LibraryFile);
+        Assert.Contains(",\"Projection\":\"Map\"", text);
+        File.WriteAllText(LibraryFile, text.Replace(",\"Projection\":\"Map\"", ""));
+
+        var again = Restore(Load(LibraryLoadState.Loaded)!).Photos[0].Panel.Wcs!;
+
+        Assert.Equal(WcsWithLens().PixelToEquatorial(20, 30), again.PixelToEquatorial(20, 30));
+    }
+
     [Fact]
     public void UnknownPlace_StaysUnknown_AndAnInterruptedSearchIsDoneAgain()
     {
