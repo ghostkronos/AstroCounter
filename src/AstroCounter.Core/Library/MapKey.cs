@@ -11,7 +11,7 @@ using AstroCounter.Core.Astrometry;
 public static class MapKey
 {
     /// <summary>To be raised when the map is drawn or its tones are levelled in another way.</summary>
-    public const int DrawingVersion = 2;
+    public const int DrawingVersion = 3;
 
     /// <summary>For the stars of the visible photos, each counted once. Null while one of them has no count.</summary>
     public static string? ForCount(IReadOnlyList<MosaicPanel> panels, WcsMatrix? canvas, EquirectangularProjection? projection)

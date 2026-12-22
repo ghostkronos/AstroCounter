@@ -139,6 +139,8 @@ public class PanelPlacementTests
                 project.AddPanel(new MosaicPanel(p.Id, p.Name, W, H, p.Wcs!, path, p.Name));
             }
             project.UseFeatheredBlending = false;
+            // The one in front has to let the other through, or its stars would hide those behind.
+            project.Panels[^1].Opacity = 0.5;
 
             string output = Path.Combine(folder, "map.png");
             var config = new ExportConfig("PNG", IncludeBoundingBoxes: false, IncludeLabels: false, IncludeWatermark: false, ResolutionMode: "Native");
@@ -157,6 +159,54 @@ public class PanelPlacementTests
                 Assert.True(c.Red > 90 && c.Green > 90, $"{s}: {c}");
                 both++;
             }
+            Assert.True(both >= 10, $"{both}");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(1.0, 0, 200)]
+    [InlineData(0.5, 100, 100)]
+    public void ExportedMap_ThePhotoInFrontHidesTheOneBehind_AsFarAsItIsSolid(double opacity, int red, int green)
+    {
+        string folder = Directory.CreateTempSubdirectory("astro_map_").FullName;
+        try
+        {
+            var project = new MosaicProject();
+            foreach (var (p, colour) in Neighbours().Panels.Zip([new SKColor(200, 0, 0), new SKColor(0, 200, 0)]))
+            {
+                string path = Path.Combine(folder, p.Name + ".png");
+                using var bmp = new SKBitmap(W, H, SKColorType.Bgra8888, SKAlphaType.Opaque);
+                bmp.Erase(colour);
+                using (var file = File.Create(path)) bmp.Encode(file, SKEncodedImageFormat.Png, 100);
+                project.AddPanel(new MosaicPanel(p.Id, p.Name, W, H, p.Wcs!, path, p.Name));
+            }
+
+            project.UseFeatheredBlending = false;
+            project.Panels[^1].Opacity = opacity;
+            string output = Path.Combine(folder, "map.png");
+            var config = new ExportConfig("PNG", IncludeBoundingBoxes: false, IncludeLabels: false, IncludeWatermark: false, ResolutionMode: "Native");
+            var master = project.ComputeMasterWcs()!;
+            ResultExporter.ExportAdvancedImage(null, [], output, config, master, mosaicProject: project);
+
+            using var map = SKBitmap.Decode(output);
+            var bounds = ResultExporter.ComputeMosaicExportBounds(project, master);
+            int both = 0;
+            for (double dec = 5; dec <= 70; dec += 5)
+            for (double ra = 285; ra <= 340; ra += 5)
+            {
+                var s = new CelestialCoordinates(ra, dec);
+                bool inBoth = project.Panels.All(p => p.Wcs!.EquatorialToPixel(s, out double x, out double y) && x > 8 && y > 8 && x < W - 8 && y < H - 8);
+                if (!inBoth || !master.EquatorialToPixel(s, out double mx, out double my)) continue;
+                var c = map.GetPixel((int)Math.Round(mx - bounds.MinX), (int)Math.Round(my - bounds.MinY));
+                Assert.InRange(c.Red, red - 4, red + 4);
+                Assert.InRange(c.Green, green - 4, green + 4);
+                both++;
+            }
+
             Assert.True(both >= 10, $"{both}");
         }
         finally
