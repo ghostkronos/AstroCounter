@@ -16,7 +16,10 @@ public sealed class StarTrail : FrameworkElement
         nameof(Percent), typeof(double), typeof(StarTrail), new PropertyMetadata(-1.0, (d, _) => ((StarTrail)d).Tell()));
 
     private readonly HostVisual _host = new();
+    // Made when it is first seen and kept for good: taking it apart and joining it again would happen on two threads at
+    // once, which Windows' own drawing layer does not always survive ("Index was out of range").
     private Drawing? _drawing;
+    private bool _isDrawing;
 
     public StarTrail()
     {
@@ -42,15 +45,18 @@ public sealed class StarTrail : FrameworkElement
             return;
         }
 
-        if (_drawing != null) return;
-        _drawing = new Drawing(_host, Motion.IsOn);
+        if (_isDrawing) return;
+        _isDrawing = true;
+        _drawing ??= new Drawing(_host);
+        _drawing.Start(Motion.IsOn);
         Tell();
     }
 
     private void Stop()
     {
-        _drawing?.Stop();
-        _drawing = null;
+        if (!_isDrawing) return;
+        _isDrawing = false;
+        _drawing?.Pause();
     }
 
     private void Tell() => _drawing?.Set(Percent, Math.Min(ActualWidth, ActualHeight));
@@ -69,24 +75,25 @@ public sealed class StarTrail : FrameworkElement
         ];
 
         private static readonly Lazy<Dispatcher> Painter = new(StartThread);
-        private readonly DateTime _start = DateTime.UtcNow;
-        private readonly bool _turns;
+        private DateTime _start = DateTime.UtcNow;
+        private bool _turns;
         private DispatcherTimer? _timer;
         private VisualTarget? _target;
         private DrawingVisual? _visual;
         private double _wanted = -1, _shown, _size;
-        private volatile bool _stopped;
 
-        public Drawing(HostVisual host, bool turns)
+        public Drawing(HostVisual host) => Painter.Value.BeginInvoke(() =>
         {
-            _turns = turns;
-            Painter.Value.BeginInvoke(() =>
-            {
-                if (_stopped) return;
-                _target = new VisualTarget(host) { RootVisual = _visual = new DrawingVisual() };
-                _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) => Draw(), Painter.Value);
-            });
-        }
+            _target = new VisualTarget(host) { RootVisual = _visual = new DrawingVisual() };
+            _timer = new DispatcherTimer(DispatcherPriority.Render, Painter.Value) { Interval = TimeSpan.FromMilliseconds(16) };
+            _timer.Tick += (_, _) => Draw();
+        });
+
+        public void Start(bool turns) => Painter.Value.BeginInvoke(() =>
+        {
+            (_turns, _start, _shown, _wanted) = (turns, DateTime.UtcNow, 0, -1);
+            _timer!.Start();
+        });
 
         private static Dispatcher StartThread()
         {
@@ -95,6 +102,8 @@ public sealed class StarTrail : FrameworkElement
             var thread = new Thread(() =>
             {
                 dispatcher = Dispatcher.CurrentDispatcher;
+                // It only decorates: whatever happens here must not close the app.
+                dispatcher.UnhandledException += (_, e) => e.Handled = true;
                 ready.Set();
                 Dispatcher.Run();
             }) { IsBackground = true, Name = "Star trails", Priority = ThreadPriority.AboveNormal };
@@ -106,15 +115,7 @@ public sealed class StarTrail : FrameworkElement
 
         public void Set(double percent, double size) => Painter.Value.BeginInvoke(() => (_wanted, _size) = (percent, size));
 
-        public void Stop()
-        {
-            _stopped = true;
-            Painter.Value.BeginInvoke(() =>
-            {
-                _timer?.Stop();
-                _target?.Dispose();
-            });
-        }
+        public void Pause() => Painter.Value.BeginInvoke(() => _timer!.Stop());
 
         private void Draw()
         {

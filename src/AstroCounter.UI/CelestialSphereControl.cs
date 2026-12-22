@@ -3,6 +3,8 @@ namespace AstroCounter.UI;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -105,7 +107,7 @@ public class CelestialSphereControl : Grid
 
     public static readonly DependencyProperty ActiveImageBitmapProperty = DependencyProperty.Register(
         nameof(ActiveImageBitmap), typeof(BitmapSource), typeof(CelestialSphereControl),
-        new PropertyMetadata(null, (d, e) => (d as CelestialSphereControl)?.RebuildPhotoMeshes()));
+        new PropertyMetadata(null, (d, e) => (d as CelestialSphereControl)?.RebuildSoon()));
 
     public static readonly DependencyProperty ExitCommandProperty = DependencyProperty.Register(
         nameof(ExitCommand), typeof(ICommand), typeof(CelestialSphereControl),
@@ -505,6 +507,7 @@ public class CelestialSphereControl : Grid
         {
             if (IsVisible)
             {
+                _unreadable.Clear();
                 RebuildPhotoMeshes();
                 // Coming back from another page keeps the view; only switching to the dome centers it.
                 if (!centered) CenterOnActivePhoto();
@@ -567,7 +570,7 @@ public class CelestialSphereControl : Grid
     {
         if (d is CelestialSphereControl csc)
         {
-            csc.RebuildPhotoMeshes();
+            csc.RebuildSoon();
             // Preserve user camera state on panel selection or property updates (v1.3.2 / Target 4)
             if (!csc._isUserCameraActive)
             {
@@ -589,7 +592,7 @@ public class CelestialSphereControl : Grid
         if (d is CelestialSphereControl csc)
         {
             // Refresh 3D panel materials in place while strictly preserving current camera azimuth/elevation/FOV
-            csc.RebuildPhotoMeshes();
+            csc.RebuildSoon();
         }
     }
 
@@ -597,7 +600,7 @@ public class CelestialSphereControl : Grid
     {
         if (d is CelestialSphereControl csc)
         {
-            csc.RebuildPhotoMeshes();
+            csc.RebuildSoon();
         }
     }
 
@@ -867,8 +870,147 @@ public class CelestialSphereControl : Grid
         _sceneGroup.Children.Insert(0, _skyDomeModel);
     }
 
+    private readonly HashSet<string> _reading = new(StringComparer.OrdinalIgnoreCase);
+    // Files that could not be read, or were not yet there; tried again when the dome is opened anew.
+    private readonly HashSet<string> _unreadable = new(StringComparer.OrdinalIgnoreCase);
+    private bool _rebuildsSoon;
+
+    /// <summary>One rebuild for all changes that come together.</summary>
+    internal void RebuildSoon()
+    {
+        if (_rebuildsSoon || !IsVisible) return;
+        _rebuildsSoon = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            _rebuildsSoon = false;
+            RebuildPhotoMeshes();
+        });
+    }
+
+    /// <summary>The picture of a photo. One that is not in memory is read in the background and appears when it is there.</summary>
+    private BitmapSource? PictureOf(MosaicPanel panel)
+    {
+        if (DetectionOverlay.PeekPanelBitmap(panel) is { } ready) return ready;
+        if (panel.FilePath is { Length: > 0 } path && !_unreadable.Contains(path) && _reading.Add(path)) _ = ReadPictureAsync(path);
+        return null;
+    }
+
+    private async Task ReadPictureAsync(string path)
+    {
+        BitmapSource? picture = null;
+        await _readers.WaitAsync();
+        try
+        {
+            picture = await Task.Run(() => System.IO.File.Exists(path) ? DetectionOverlay.ReadPanelBitmap(path) : null);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"{path}: {ex.Message}");
+        }
+        finally
+        {
+            _readers.Release();
+            _reading.Remove(path);
+        }
+
+        if (picture == null)
+        {
+            _unreadable.Add(path);
+            return;
+        }
+
+        DetectionOverlay.CachePanelBitmap(path, picture);
+        RebuildSoon();
+    }
+
+    private readonly System.Threading.SemaphoreSlim _readers = new(3);
+    private readonly Dictionary<string, BitmapSource> _lastPictures = [];
+
+    /// <summary>Until the soft edges are made, the photo looks as it did last.</summary>
+    private BitmapSource? WithSoftEdges(MosaicPanel panel, BitmapSource picture)
+    {
+        var (ready, key, make) = DetectionOverlay.FindFeathered(panel, picture);
+        if (ready != null) return ready;
+        if (make != null && _reading.Add(key)) _ = MakeSoftEdgesAsync(key, make);
+        return _lastPictures.GetValueOrDefault(panel.Id);
+    }
+
+    private async Task MakeSoftEdgesAsync(string key, Func<BitmapSource> make)
+    {
+        await _readers.WaitAsync();
+        try
+        {
+            DetectionOverlay.KeepFeathered(key, await Task.Run(make));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Soft edges: {ex.Message}");
+            return; // stays noted, so that it is not tried without end
+        }
+        finally
+        {
+            _readers.Release();
+        }
+
+        _reading.Remove(key);
+        RebuildSoon();
+    }
+
+    private const int MeshParts = 32;
+    private readonly Dictionary<WcsMatrix, (int Width, int Height, Vector3D[] Points)> _directions = new(ReferenceEqualityComparer.Instance);
+    private static readonly PointCollection MeshTexture = MakeMeshTexture();
+    private static readonly Int32Collection MeshTriangles = MakeMeshTriangles();
+
+    private static PointCollection MakeMeshTexture()
+    {
+        var points = new PointCollection((MeshParts + 1) * (MeshParts + 1));
+        for (int j = 0; j <= MeshParts; j++)
+        {
+            for (int i = 0; i <= MeshParts; i++) points.Add(new Point((double)i / MeshParts, (double)j / MeshParts));
+        }
+
+        points.Freeze();
+        return points;
+    }
+
+    /// <summary>The triangles face inwards, to where the viewer stands.</summary>
+    private static Int32Collection MakeMeshTriangles()
+    {
+        var corners = new Int32Collection(MeshParts * MeshParts * 6);
+        for (int j = 0; j < MeshParts; j++)
+        {
+            for (int i = 0; i < MeshParts; i++)
+            {
+                int p0 = (j * (MeshParts + 1)) + i, p1 = p0 + 1, p2 = p0 + MeshParts + 1, p3 = p2 + 1;
+                foreach (int corner in (int[])[p0, p3, p1, p0, p2, p3]) corners.Add(corner);
+            }
+        }
+
+        corners.Freeze();
+        return corners;
+    }
+
+    /// <summary>Where the points of a photo lie on the sky, with its lens distortion. Worked out once for each place.</summary>
+    private Vector3D[] DirectionsOf(MosaicPanel panel)
+    {
+        var wcs = panel.Wcs!;
+        if (_directions.TryGetValue(wcs, out var known) && known.Width == panel.Width && known.Height == panel.Height) return known.Points;
+        var points = new Vector3D[(MeshParts + 1) * (MeshParts + 1)];
+        for (int n = 0; n < points.Length; n++)
+        {
+            var sky = wcs.PixelToEquatorial((double)(n % (MeshParts + 1)) / MeshParts * panel.Width, (double)(n / (MeshParts + 1)) / MeshParts * panel.Height);
+            double cosDec = Math.Cos(sky.DecRadians);
+            points[n] = new Vector3D(cosDec * Math.Sin(sky.RaRadians), Math.Sin(sky.DecRadians), -cosDec * Math.Cos(sky.RaRadians));
+        }
+
+        _directions[wcs] = (panel.Width, panel.Height, points);
+        return points;
+    }
+
+    /// <summary>Puts the photos on the dome. While it is not in view this waits until it is.</summary>
     public void RebuildPhotoMeshes()
     {
+        if (!IsVisible) return;
         _panelsGroup.Children.Clear();
 
         var panelsToRender = new List<MosaicPanel>();
@@ -893,6 +1035,9 @@ public class CelestialSphereControl : Grid
             panelsToRender.Add(activePanel);
         }
 
+        foreach (var gone in _directions.Keys.Except(panelsToRender.Select(p => p.Wcs)).ToList()) _directions.Remove(gone!);
+        foreach (string gone in _lastPictures.Keys.Except(panelsToRender.Select(p => p.Id)).ToList()) _lastPictures.Remove(gone);
+
         double baseRadius = 98.2;
         double opacity = Math.Clamp(PhotoOpacity, 0.05, 1.0);
         int renderedCount = 0;
@@ -902,9 +1047,9 @@ public class CelestialSphereControl : Grid
             var p = panelsToRender[pIndex];
             if (!p.IsVisible || p.Width <= 0 || p.Height <= 0) continue;
 
-            var bmp = UseFeatheredBlending
-                ? (DetectionOverlay.GetOrLoadFeatheredPanelBitmap(p.FilePath, DetectionOverlay.GetPanelBitmap(p), p.FeatherFraction, p.OverlappingEdges, p.PerimeterOverlapMask, p.OverlapMaskHash, p.PerimeterOverlapDepth) ?? DetectionOverlay.GetPanelBitmap(p))
-                : DetectionOverlay.GetPanelBitmap(p);
+            var bmp = PictureOf(p);
+            if (bmp != null && UseFeatheredBlending) bmp = WithSoftEdges(p, bmp);
+            if (bmp != null) _lastPictures[p.Id] = bmp;
             if (bmp == null && (p.Id == "active" || (!string.IsNullOrEmpty(ActiveFilePath) && string.Equals(p.FilePath, ActiveFilePath, StringComparison.OrdinalIgnoreCase))))
             {
                 bmp = ActiveImageBitmap;
@@ -920,73 +1065,10 @@ public class CelestialSphereControl : Grid
                 ? (baseRadius + (pIndex * layerStep))
                 : (baseRadius - (pIndex * layerStep));
 
-            // 32x32 spherical mesh warp (v1.3.2 / Target 2): Curves each photo accurately onto the celestial dome
-            // and faithfully snaps overlapping stars using non-linear Thin Plate Spline and optical radial lens distortion.
-            int divX = 32;
-            int divY = 32;
-            int vertexCount = (divX + 1) * (divY + 1);
-            var positions = new Point3D[vertexCount];
-            var texCoords = new Point[vertexCount];
-
-            var panelWcs = p.Wcs;
-            double pWidth = p.Width;
-            double pHeight = p.Height;
-
-            Parallel.For(0, divY + 1, j =>
-            {
-                double v = (double)j / divY;
-                int rowOffset = j * (divX + 1);
-
-                for (int i = 0; i <= divX; i++)
-                {
-                    double u = (double)i / divX;
-                    double px = u * pWidth;
-                    double py = v * pHeight;
-
-                    // Direct 1:1 astrometric mapping with non-linear TPS & distortion correction:
-                    // Snaps overlapping stars across adjacent panels to identical 3D celestial sphere coordinates!
-                    var coord = panelWcs.PixelToEquatorial(px, py);
-                    double raRad = coord.RaRadians;
-                    double decRad = coord.DecRadians;
-
-                    double cosD = Math.Cos(decRad);
-                    double sinD = Math.Sin(decRad);
-                    double cosR = Math.Cos(raRad);
-                    double sinR = Math.Sin(raRad);
-
-                    int idx = rowOffset + i;
-                    positions[idx] = new Point3D(
-                        panelRadius * cosD * sinR,
-                        panelRadius * sinD,
-                        -panelRadius * cosD * cosR);
-                    texCoords[idx] = new Point(u, v);
-                }
-            });
-
-            var mesh = new MeshGeometry3D();
-            mesh.Positions = new Point3DCollection(positions);
-            mesh.TextureCoordinates = new PointCollection(texCoords);
-
-            for (int j = 0; j < divY; j++)
-            {
-                for (int i = 0; i < divX; i++)
-                {
-                    int p0 = (j * (divX + 1)) + i;
-                    int p1 = p0 + 1;
-                    int p2 = p0 + (divX + 1);
-                    int p3 = p2 + 1;
-
-                    // Inside facing triangles
-                    mesh.TriangleIndices.Add(p0);
-                    mesh.TriangleIndices.Add(p3);
-                    mesh.TriangleIndices.Add(p1);
-
-                    mesh.TriangleIndices.Add(p0);
-                    mesh.TriangleIndices.Add(p2);
-                    mesh.TriangleIndices.Add(p3);
-                }
-            }
-
+            var directions = DirectionsOf(p);
+            var positions = new Point3DCollection(directions.Length);
+            foreach (var direction in directions) positions.Add((Point3D)(direction * panelRadius));
+            var mesh = new MeshGeometry3D { Positions = positions, TextureCoordinates = MeshTexture, TriangleIndices = MeshTriangles };
             mesh.Freeze();
 
             // Mipmap Proxy Texture - ensure 3D spherical mesh texture is bounded to 2048px

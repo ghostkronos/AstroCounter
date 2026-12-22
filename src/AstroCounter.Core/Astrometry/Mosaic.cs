@@ -632,7 +632,13 @@ public class MosaicProject
     /// <summary>The same as <see cref="UpdatePanelEdgeOverlaps"/>, measured in the background. Call it where the panels are changed.</summary>
     public async Task UpdatePanelEdgeOverlapsAsync(WcsMatrix? masterWcs = null)
     {
-        if (_panels.Count <= 1 || OverlapsToMeasure(masterWcs) is not { } job) return;
+        if (_panels.Count <= 1)
+        {
+            UpdatePanelEdgeOverlaps(masterWcs); // nothing to measure
+            return;
+        }
+
+        if (OverlapsToMeasure(masterWcs) is not { } job) return;
         var found = await Task.Run(job.Measure);
         // Photos that were changed meanwhile are measured again when they are drawn.
         if (job.Layout.AsSpan().SequenceEqual(Layout())) Apply(job, found);
