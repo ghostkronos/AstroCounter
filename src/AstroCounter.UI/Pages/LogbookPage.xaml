@@ -1,0 +1,67 @@
+<UserControl x:Class="AstroCounter.UI.Pages.LogbookPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:AstroCounter.UI">
+    <ScrollViewer Background="{StaticResource Ground}" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="1000" HorizontalAlignment="Left" Margin="48,46,48,120">
+            <TextBlock Text="{Binding L_PageLogbook}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{Binding L_LogbookIntro}" Style="{StaticResource Note}" FontSize="14" LineHeight="21" Margin="0,8,0,0"/>
+
+            <WrapPanel ui:Tour.Spot="log.numbers" HorizontalAlignment="Left" Margin="0,34,0,0">
+                <StackPanel Margin="0,0,56,0">
+                    <TextBlock ui:Motion.Text="{Binding LogStars}" Style="{StaticResource BigNumber}"/>
+                    <TextBlock Text="{Binding L_LogStars}" Style="{StaticResource Note}" FontSize="14"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,56,0">
+                    <TextBlock ui:Motion.Text="{Binding LogConstellations}" Style="{StaticResource BigNumber}"/>
+                    <TextBlock Text="{Binding L_LogConstellations}" Style="{StaticResource Note}" FontSize="14"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,56,0">
+                    <TextBlock ui:Motion.Text="{Binding LogMessier}" Style="{StaticResource BigNumber}"/>
+                    <TextBlock Text="{Binding L_LogMessier}" Style="{StaticResource Note}" FontSize="14"/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock ui:Motion.Text="{Binding LogSky}" Style="{StaticResource BigNumber}"/>
+                    <TextBlock Text="{Binding L_LogSky}" Style="{StaticResource Note}" FontSize="14"/>
+                </StackPanel>
+            </WrapPanel>
+
+            <StackPanel ui:Tour.Spot="log.next" HorizontalAlignment="Left" Margin="0,34,0,0">
+                <TextBlock ui:Motion.Text="{Binding LogReached}" FontSize="15" FontWeight="SemiBold"/>
+                <TextBlock ui:Motion.Text="{Binding LogNext}" Style="{StaticResource Note}" FontSize="14" LineHeight="21" Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding MilestoneLists}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitle}" Margin="0,38,0,14"/>
+                            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,0,40,20" Opacity="{Binding Strength}">
+                                            <TextBlock x:Name="Star" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="{StaticResource Haze}" VerticalAlignment="Top" Width="38" Margin="0,1,0,0"/>
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" FontSize="12" Foreground="{StaticResource Haze}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Text}" Style="{StaticResource Note}" FontSize="14" LineHeight="21" Margin="0,3,0,0"/>
+                                                <ProgressBar Style="{StaticResource ObservatoryProgressStyle}" Value="{Binding Percent, Mode=OneWay}" Maximum="100" Margin="0,8,0,0" AutomationProperties.Name="{Binding Title}"
+                                                             Visibility="{Binding HasProgress, Converter={StaticResource BoolToVis}}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsReached}" Value="True"><Setter TargetName="Star" Property="Foreground" Value="{StaticResource Arcturus}"/></DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

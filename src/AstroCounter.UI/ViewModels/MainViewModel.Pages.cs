@@ -67,7 +67,10 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(IsSkyPage));
             OnPropertyChanged(nameof(IsLearnPage));
             OnPropertyChanged(nameof(IsPhotoPage));
+            OnPropertyChanged(nameof(IsLogbookPage));
             OnPageChanged(before);
+            EndTour();
+            OfferTourSoon();
         }
     }
 

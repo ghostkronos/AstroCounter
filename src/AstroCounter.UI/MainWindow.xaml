@@ -49,17 +49,20 @@
             <Border Grid.RowSpan="2" Background="{StaticResource Surface}" Padding="12,20,12,14">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,0,0,28" ToolTip="{Binding L_VersionBadge}" Background="Transparent">
+                        <StackPanel.InputBindings><MouseBinding Gesture="LeftClick" Command="{Binding LogoCommand}"/><MouseBinding Gesture="LeftDoubleClick" Command="{Binding LogoCommand}"/></StackPanel.InputBindings>
                         <Image Source="pack://application:,,,/Assets/logo.png" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" Margin="-3,0,9,0"/>
                         <TextBlock Text="AstroCounter" FontFamily="{StaticResource DisplayFont}" FontSize="17" VerticalAlignment="Center" Margin="0,0,0,1"/>
                     </StackPanel>
                     <Button DockPanel.Dock="Bottom" Content="{Binding LanguageButtonText}" Command="{Binding ToggleLanguageCommand}"
                             ToolTip="{Binding L_LanguageToolTip}" Style="{StaticResource QuietButtonStyle}" HorizontalAlignment="Left" Margin="2,0,0,0"/>
-                    <local:Rail Mark="{StaticResource Raised}" Radius="8" VerticalAlignment="Top">
+                    <Button DockPanel.Dock="Bottom" Content="{Binding L_TourStart}" Command="{Binding StartTourCommand}" Style="{StaticResource QuietButtonStyle}" HorizontalAlignment="Left" Margin="2,0,0,4"/>
+                    <local:Rail Mark="{StaticResource Raised}" Radius="8" VerticalAlignment="Top" local:Tour.Spot="menu">
                         <StackPanel>
                             <RadioButton GroupName="Pages" Content="{Binding L_PageStart}" Tag="&#xE80F;" IsChecked="{Binding IsStartPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+1"/>
                             <RadioButton GroupName="Pages" Content="{Binding L_PagePhotos}" Tag="&#xE8B9;" IsChecked="{Binding IsPhotosPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+2"/>
                             <RadioButton GroupName="Pages" Content="{Binding L_PageSky}" Tag="&#xE774;" IsChecked="{Binding IsSkyPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+3"/>
-                            <RadioButton GroupName="Pages" Content="{Binding L_PageLearn}" Tag="&#xE82D;" IsChecked="{Binding IsLearnPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+4, F1"/>
+                            <RadioButton GroupName="Pages" Content="{Binding L_PageLogbook}" Tag="&#xE734;" IsChecked="{Binding IsLogbookPage, Mode=TwoWay}" Visibility="{Binding HasLogbook, Converter={StaticResource BoolToVis}}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+4"/>
+                            <RadioButton GroupName="Pages" Content="{Binding L_PageLearn}" Tag="&#xE82D;" IsChecked="{Binding IsLearnPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+5, F1"/>
                         </StackPanel>
                     </local:Rail>
                 </DockPanel>
@@ -68,6 +71,7 @@
             <pages:StartPage Grid.Column="1" local:Motion.From="Below" local:Motion.Shown="{Binding IsStartPage}"/>
             <pages:PhotosPage Grid.Column="1" local:Motion.From="Below" local:Motion.Shown="{Binding IsPhotosPage}"/>
             <pages:LearnPage Grid.Column="1" local:Motion.From="Below" local:Motion.Shown="{Binding IsLearnPage}"/>
+            <pages:LogbookPage Grid.Column="1" local:Motion.From="Below" local:Motion.Shown="{Binding IsLogbookPage}"/>
             <pages:PhotoPage x:Name="PhotoPage" Grid.Column="1" DataContext="{Binding Photo}" local:Motion.From="Below" local:Motion.Shown="{Binding App.IsPhotoPage}"/>
 
             <!-- ==================== SKY PAGE: hidden, not collapsed, so that zoom and position stay ==================== -->
@@ -82,7 +86,7 @@
             </Grid.ColumnDefinitions>
 
             <DockPanel Grid.ColumnSpan="2" LastChildFill="False" Margin="16,12,14,12">
-                <Border Background="{StaticResource Surface}" CornerRadius="9" Padding="3">
+                <Border Background="{StaticResource Surface}" CornerRadius="9" Padding="3" local:Tour.Spot="sky.mode">
                     <local:Rail Mark="{StaticResource Lift}">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Content="{Binding L_Mode2D}" GroupName="ViewModeSegmentGroup" IsChecked="{Binding Is2DViewActive, Mode=TwoWay}" Command="{Binding Select2DViewCommand}" Style="{StaticResource ChipRadioStyle}"/>
@@ -107,7 +111,7 @@
             </DockPanel>
 
             <!-- ==================== THE MAP ==================== -->
-            <Border Grid.Row="1" Background="{StaticResource Well}"/>
+            <Border Grid.Row="1" Background="{StaticResource Well}" local:Tour.Spot="sky.view"/>
             <ScrollViewer Grid.Row="1"
                           x:Name="ViewerScrollViewer"
                           local:Motion.Shown="{Binding Is2DViewActive}"
@@ -183,12 +187,16 @@
 
             <!-- The photos of the map are still being read -->
             <Border Grid.Row="1" Panel.ZIndex="41" Background="{StaticResource Well}" local:Motion.Shown="{Binding IsSkyOpening}">
-                <StackPanel VerticalAlignment="Center">
+                <Grid>
+                <local:MeteorSky CaughtCommand="{Binding CaughtCommand}"/>
+                <StackPanel VerticalAlignment="Center" IsHitTestVisible="False">
                     <local:StarTrail Width="176" Height="176" Percent="{Binding PhotoWork.Percent}"/>
                     <TextBlock Text="{Binding L_SkyOpening}" Style="{StaticResource PageTitle}" FontSize="26" HorizontalAlignment="Center" Margin="0,26,0,0"/>
                     <TextBlock local:Motion.Text="{Binding PhotoWork.Detail}" Style="{StaticResource Note}" FontSize="14" TextAlignment="Center" MaxWidth="480" Margin="20,8,20,0"/>
                     <TextBlock Text="{Binding PhotoWork.ElapsedText}" Style="{StaticResource Note}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                 </StackPanel>
+                <TextBlock Text="{Binding CatchText}" Visibility="{Binding CanPlay, Converter={StaticResource BoolToVis}}" Style="{StaticResource Note}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,26" IsHitTestVisible="False"/>
+                </Grid>
             </Border>
 
             <!-- ==================== PHOTOS THAT ARE NOT ON THE MAP YET ==================== -->
@@ -246,7 +254,7 @@
 
             <!-- ==================== THE PANEL BESIDE THE MAP ==================== -->
             <local:Reveal Grid.Row="1" Grid.Column="1" Axis="Horizontal" Open="{Binding IsSkyPanelOpen}">
-            <Border x:Name="SkyPanel" Width="366" Background="{StaticResource Surface}">
+            <Border x:Name="SkyPanel" local:Tour.Spot="sky.panel" Width="366" Background="{StaticResource Surface}">
                 <DockPanel>
                     <local:Rail DockPanel.Dock="Top" Mark="{StaticResource Lift}" Margin="12,12,12,6">
                         <UniformGrid Rows="1">
@@ -717,6 +725,8 @@
 
         <!-- ==================== THE MAP IS BEING SAVED ==================== -->
         <Grid x:Name="ExportLoadingOverlay" Panel.ZIndex="950" Background="{StaticResource Ground}" local:Motion.Shown="{Binding IsExporting}">
+            <local:MeteorSky CaughtCommand="{Binding CaughtCommand}"/>
+            <TextBlock Text="{Binding CatchText}" Visibility="{Binding CanPlay, Converter={StaticResource BoolToVis}}" Style="{StaticResource Note}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,30" IsHitTestVisible="False"/>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="440">
                 <local:StarTrail Width="190" Height="190" Percent="{Binding ExportProgressValue}"/>
                 <TextBlock Text="{Binding ExportProgressPercentText}" FontFamily="{StaticResource DisplayFont}" FontSize="40" FontWeight="Light" HorizontalAlignment="Center" Margin="0,22,0,0"/>
@@ -725,6 +735,19 @@
                 <TextBlock local:Motion.Text="{Binding ExportProgressDetail}" Style="{StaticResource Note}" TextAlignment="Center" Margin="0,3,0,0"/>
                 <TextBlock Text="{Binding ExportElapsedText}" Style="{StaticResource Note}" TextAlignment="Center" Margin="0,3,0,26"/>
                 <Button Content="{Binding L_ExportCancelButton}" Command="{Binding CancelExportCommand}" Style="{StaticResource ModernButtonStyle}" HorizontalAlignment="Center" Padding="24,9,24,10"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ==================== WHERE EVERYTHING IS ==================== -->
+        <pages:TourView x:Name="TourLayer" Panel.ZIndex="850" local:Motion.Shown="{Binding IsTourShown}"/>
+
+        <!-- ==================== A HIDDEN NIGHT OF SHOOTING STARS ==================== -->
+        <Grid Panel.ZIndex="960" Background="{StaticResource Well}" local:Motion.Shown="{Binding IsPlaying}">
+            <local:MeteorSky IsShower="True" CaughtCommand="{Binding CaughtCommand}"/>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,48">
+                <TextBlock Text="{Binding L_PlayTitle}" Style="{StaticResource PageTitle}" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                <TextBlock Text="{Binding CatchText}" Style="{StaticResource Note}" FontSize="14" HorizontalAlignment="Center" Margin="0,8,0,20" IsHitTestVisible="False"/>
+                <Button Content="{Binding L_StopPlaying}" Command="{Binding StopPlayingCommand}" ToolTip="Esc" Style="{StaticResource ModernButtonStyle}" HorizontalAlignment="Center"/>
             </StackPanel>
         </Grid>
 

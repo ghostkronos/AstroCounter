@@ -1379,8 +1379,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 (int)Math.Max(0, ImageHeight));
             double mp = bounds.TotalPixels / 1_000_000.0;
             return IsTurkish
-                ? $"Asıl boyutta {bounds.PixelWidth:N0} × {bounds.PixelHeight:N0} piksel, {Math.Max(1, bounds.ActivePanelCount)} fotoğraf"
-                : $"{bounds.PixelWidth:N0} × {bounds.PixelHeight:N0} pixels at full size, {Math.Max(1, bounds.ActivePanelCount)} {(bounds.ActivePanelCount > 1 ? "photos" : "photo")}";
+                ? $"Asıl boyutta {Numbers.Grouped(bounds.PixelWidth)} × {Numbers.Grouped(bounds.PixelHeight)} piksel, {Math.Max(1, bounds.ActivePanelCount)} fotoğraf"
+                : $"{Numbers.Grouped(bounds.PixelWidth)} × {Numbers.Grouped(bounds.PixelHeight)} pixels at full size, {Math.Max(1, bounds.ActivePanelCount)} {(bounds.ActivePanelCount > 1 ? "photos" : "photo")}";
         }
     }
 
@@ -1397,14 +1397,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             var (tw, th) = AstroCounter.Core.Export.ResultExporter.ComputeTargetExportDimensions(cfg, bounds, MosaicProject, _currentWcs);
             double mp = ((long)tw * th) / 1_000_000.0;
             return IsTurkish
-                ? $"{tw:N0} × {th:N0} px ({mp:F1} MP)"
-                : $"{tw:N0} × {th:N0} px ({mp:F1} MP)";
+                ? $"{Numbers.Grouped(tw)} × {Numbers.Grouped(th)} px ({mp:F1} MP)"
+                : $"{Numbers.Grouped(tw)} × {Numbers.Grouped(th)} px ({mp:F1} MP)";
         }
     }
 
     public string ExportWatermarkNoticeText => IsTurkish
-        ? $"Boş bir köşeye küçük bir AstroCounter yazısı ve yıldız sayısı ({TotalCount:N0}) eklenir."
-        : $"A small AstroCounter mark and the star count ({TotalCount:N0}) are added in an empty corner.";
+        ? $"Boş bir köşeye küçük bir AstroCounter yazısı ve yıldız sayısı ({Numbers.Grouped(TotalCount)}) eklenir."
+        : $"A small AstroCounter mark and the star count ({Numbers.Grouped(TotalCount)}) are added in an empty corner.";
 
     public string L_PerformExport => IsTurkish ? "Dosyaya kaydet…" : "Save to a file…";
     public string L_ExportProjectionLabel => IsTurkish ? "Ne kaydedilsin" : "What to save";
@@ -2779,8 +2779,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 ProgressValue = 40.0 + (p.OverallPercent * 60.0);
                 if (!looksForStars) return;
                 StatusMessage = IsTurkish
-                    ? $"Yıldızlar sayılıyor ({p.CompletedPanels}/{p.TotalPanels}): {p.CurrentPanelName}, şimdiye kadar {p.TotalRawStars:N0}"
-                    : $"Counting the stars ({p.CompletedPanels}/{p.TotalPanels}): {p.CurrentPanelName}, {p.TotalRawStars:N0} so far";
+                    ? $"Yıldızlar sayılıyor ({p.CompletedPanels}/{p.TotalPanels}): {p.CurrentPanelName}, şimdiye kadar {Numbers.Grouped(p.TotalRawStars)}"
+                    : $"Counting the stars ({p.CompletedPanels}/{p.TotalPanels}): {p.CurrentPanelName}, {Numbers.Grouped(p.TotalRawStars)} so far";
             });
 
             try
@@ -2859,11 +2859,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
                 StatusMessage = _showsSavedCount
                     ? (IsTurkish
-                        ? $"{MosaicProject.Count} fotoğrafta {TotalCount:N0} yıldız var (kayıtlı sayım). Birden çok fotoğrafta görünenler bir kez sayıldı."
-                        : $"{TotalCount:N0} stars in {MosaicProject.Count} photos (saved count). Those that appear in several photos were counted once.")
+                        ? $"{MosaicProject.Count} fotoğrafta {Numbers.Grouped(TotalCount)} yıldız var (kayıtlı sayım). Birden çok fotoğrafta görünenler bir kez sayıldı."
+                        : $"{Numbers.Grouped(TotalCount)} stars in {MosaicProject.Count} photos (saved count). Those that appear in several photos were counted once.")
                     : (IsTurkish
-                        ? $"{MosaicProject.Count} fotoğrafta {TotalCount:N0} yıldız sayıldı. Birden çok fotoğrafta görünen {kept.Repeated:N0} yıldız bir kez sayıldı ({ProcessingTimeText})."
-                        : $"Counted {TotalCount:N0} stars in {MosaicProject.Count} photos. {kept.Repeated:N0} that appear in several photos were counted once ({ProcessingTimeText}).");
+                        ? $"{MosaicProject.Count} fotoğrafta {Numbers.Grouped(TotalCount)} yıldız sayıldı. Birden çok fotoğrafta görünen {Numbers.Grouped(kept.Repeated)} yıldız bir kez sayıldı ({ProcessingTimeText})."
+                        : $"Counted {Numbers.Grouped(TotalCount)} stars in {MosaicProject.Count} photos. {Numbers.Grouped(kept.Repeated)} that appear in several photos were counted once ({ProcessingTimeText}).");
 
                 int unsolvedCount = MosaicProject.Panels.Count(p => p.IsVisible && !p.IsSolved);
                 if (unsolvedCount > 0)
@@ -2971,8 +2971,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             ApplyLiveFilter();
 
             StatusMessage = _showsSavedCount
-                ? (IsTurkish ? $"Fotoğrafta {TotalCount:N0} yıldız var (kayıtlı sayım)." : $"{TotalCount:N0} stars in the photo (saved count).")
-                : (IsTurkish ? $"{TotalCount:N0} yıldız sayıldı ({ProcessingTimeText})." : $"Counted {TotalCount:N0} stars ({ProcessingTimeText}).");
+                ? (IsTurkish ? $"Fotoğrafta {Numbers.Grouped(TotalCount)} yıldız var (kayıtlı sayım)." : $"{Numbers.Grouped(TotalCount)} stars in the photo (saved count).")
+                : (IsTurkish ? $"{Numbers.Grouped(TotalCount)} yıldız sayıldı ({ProcessingTimeText})." : $"Counted {Numbers.Grouped(TotalCount)} stars ({ProcessingTimeText}).");
             RefreshKeptState();
         }
         catch (OperationCanceledException)
@@ -3067,7 +3067,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         int falseCount = Math.Min(filtered.TotalCount, AutoConfidenceCalculator.EstimateFalseCount(noise, threshold));
         CountReliabilityText = falseCount == 0
             ? (IsTurkish ? "✓ Yanlış sayım beklenmiyor" : "✓ No false detections expected")
-            : (IsTurkish ? $"Tahminen {falseCount:N0} tanesi gürültü" : $"About {falseCount:N0} may be noise");
+            : (IsTurkish ? $"Tahminen {Numbers.Grouped(falseCount)} tanesi gürültü" : $"About {Numbers.Grouped(falseCount)} may be noise");
     }
 
     private bool _isBatchImporting;

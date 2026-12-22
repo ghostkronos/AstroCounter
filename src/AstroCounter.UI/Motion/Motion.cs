@@ -173,7 +173,7 @@ public static class Motion
     public static void SetNumber(DependencyObject d, double value) => d.SetValue(NumberProperty, value);
 
     private static readonly DependencyProperty RollingProperty = DependencyProperty.RegisterAttached("Rolling", typeof(double), typeof(Motion),
-        new PropertyMetadata(0.0, (d, e) => ((TextBlock)d).Text = Math.Round((double)e.NewValue).ToString("N0", CultureInfo.CurrentCulture)));
+        new PropertyMetadata(0.0, (d, e) => ((TextBlock)d).Text = Math.Round((double)e.NewValue).ToString("N0", AstroCounter.Core.Models.Numbers.Culture)));
 
     private static void OnNumberChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -192,11 +192,11 @@ public static class Motion
         {
             block.BeginAnimation(RollingProperty, null);
             block.SetValue(RollingProperty, now);
-            block.Text = now.ToString("N0", CultureInfo.CurrentCulture);
+            block.Text = now.ToString("N0", AstroCounter.Core.Models.Numbers.Culture);
             return;
         }
 
-        if (double.IsNaN((double)e.OldValue)) block.Text = 0.ToString("N0", CultureInfo.CurrentCulture);
+        if (double.IsNaN((double)e.OldValue)) block.Text = 0.ToString("N0", AstroCounter.Core.Models.Numbers.Culture);
         To(block, RollingProperty, now, 700);
     }
 

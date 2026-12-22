@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         PreviewKeyDown += Window_PreviewKeyDown;
+        PreviewTextInput += (_, e) => { if (e.OriginalSource is not TextBox) Vm?.OnTyped(e.Text); };
         Closed += (s, e) =>
         {
             PhotoPage.Stacking.Stop();
@@ -812,6 +813,28 @@ public partial class MainWindow : Window
 
         if (Vm is { IsExporting: true }) return;
 
+        if (Vm is { IsPlaying: true })
+        {
+            if (e.Key == Key.Escape) Vm.StopPlayingCommand.Execute(null);
+            e.Handled = e.Key != Key.Enter && e.Key != Key.Space;
+            return;
+        }
+
+        if (Vm is { IsTourShown: true })
+        {
+            var command = e.Key switch
+            {
+                Key.Escape => Vm.TourSkipCommand,
+                Key.Right => Vm.TourNextCommand,
+                Key.Left => Vm.TourBackCommand,
+                _ => null,
+            };
+            if (command?.CanExecute(null) == true) command.Execute(null);
+            // The buttons of the card keep their keys; nothing behind it moves.
+            e.Handled = e.Key is not (Key.Tab or Key.Enter or Key.Space or Key.LeftShift or Key.RightShift or Key.System);
+            return;
+        }
+
         if (Vm is { IsPhotoPage: true } && PhotoPage.HandleKey(e.Key))
         {
             e.Handled = true;
@@ -846,11 +869,11 @@ public partial class MainWindow : Window
                 e.Handled = true;
             }
         }
-        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D4)
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D5)
         {
             if (Vm != null)
             {
-                Vm.Page = (AppPage)(e.Key - Key.D1);
+                Vm.Page = (e.Key - Key.D1) switch { 0 => AppPage.Start, 1 => AppPage.Photos, 2 => AppPage.Sky, 3 when Vm.HasLogbook => AppPage.Logbook, _ => AppPage.Learn };
                 e.Handled = true;
             }
         }

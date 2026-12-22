@@ -1,0 +1,38 @@
+<UserControl x:Class="AstroCounter.UI.Pages.TourView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:AstroCounter.UI"
+             KeyboardNavigation.TabNavigation="Cycle" Focusable="False">
+    <Grid x:Name="Area" Background="Transparent">
+        <!-- Everything but the part that is talked about lies in the dark -->
+        <Path Fill="{StaticResource Veil}">
+            <Path.Data>
+                <GeometryGroup FillRule="EvenOdd">
+                    <RectangleGeometry x:Name="Around" Rect="0,0,0,0"/>
+                    <RectangleGeometry x:Name="Hole" Rect="0,0,0,0" RadiusX="12" RadiusY="12"/>
+                </GeometryGroup>
+            </Path.Data>
+        </Path>
+        <Canvas>
+            <Border x:Name="Card" Canvas.Left="0" Canvas.Top="0" Width="356" Background="{StaticResource Raised}" CornerRadius="14" Padding="22,19,18,14">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding TourStepText}" FontSize="12" Foreground="{StaticResource Haze}" Margin="14,3,4,0"/>
+                        <TextBlock ui:Motion.Text="{Binding TourTitle}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
+                    <TextBlock ui:Motion.Text="{Binding TourBody}" Style="{StaticResource Note}" FontSize="14" LineHeight="21" MinHeight="63" Margin="0,8,4,14"/>
+                    <DockPanel LastChildFill="False">
+                        <Button x:Name="NextButton" DockPanel.Dock="Right" Content="{Binding TourNextText}" Command="{Binding TourNextCommand}" Style="{StaticResource PrimaryButtonStyle}" MinWidth="86"/>
+                        <ui:Reveal DockPanel.Dock="Right" Axis="Horizontal" Open="{Binding CanTourGoBack}">
+                            <Button Content="{Binding L_TourBack}" Command="{Binding TourBackCommand}" Style="{StaticResource QuietButtonStyle}" Margin="0,0,6,0"/>
+                        </ui:Reveal>
+                        <ui:Reveal Axis="Horizontal" Open="{Binding CanTourBeSkipped}">
+                            <Button Content="{Binding L_TourSkip}" Command="{Binding TourSkipCommand}" ToolTip="Esc" Style="{StaticResource QuietButtonStyle}" Margin="-10,0,0,0"/>
+                        </ui:Reveal>
+                    </DockPanel>
+                    <Button Content="{Binding L_TourNever}" Command="{Binding TourNeverCommand}" Style="{StaticResource QuietButtonStyle}" FontSize="12" HorizontalAlignment="Left" Padding="10,5,10,6" Margin="-10,6,0,0"/>
+                </StackPanel>
+            </Border>
+        </Canvas>
+    </Grid>
+</UserControl>

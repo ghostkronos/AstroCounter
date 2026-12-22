@@ -68,6 +68,7 @@ public partial class MainViewModel
         if (CurrentWcs != null || IsSphereModeActive) await SyncCurrentCenterToStellariumAsync();
         else if (!string.IsNullOrEmpty(SelectedImagePath)) await ExecutePlateSolveAsync();
         else if (await _stellariumClient.GetStatusAsync() is { IsConnected: true } status) ApplyStellariumSkyAngle(status.SkyRollAngleDegrees);
+        Reach(AstroCounter.Core.Library.Logbook.Stellarium);
         StatusMessage = IsTurkish ? "Stellarium bağlı. İkisi birlikte hareket ediyor." : "Stellarium is connected. The two move together.";
     }
 

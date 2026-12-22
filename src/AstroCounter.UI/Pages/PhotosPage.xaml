@@ -21,7 +21,7 @@
             <ContentControl ContentTemplate="{StaticResource GreatBear}" Focusable="False" Height="150"/>
             <TextBlock Text="{Binding L_DropHere}" FontSize="15" Foreground="{StaticResource Haze}" HorizontalAlignment="Center" Margin="0,30,0,0"/>
         </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" ui:Tour.Spot="photos.list">
             <ItemsControl ItemsSource="{Binding PhotoCards}" Margin="48,4,38,120" Focusable="False">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><ui:GlidePanel MinItemWidth="250" Gap="22"/></ItemsPanelTemplate>

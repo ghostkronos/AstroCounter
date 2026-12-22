@@ -14,7 +14,7 @@
 
         <TextBlock x:Name="Intro" Style="{StaticResource Note}" FontSize="14" LineHeight="21" MaxWidth="760" HorizontalAlignment="Left"/>
 
-        <WrapPanel Grid.Row="1" Margin="0,18,0,14">
+        <WrapPanel Grid.Row="1" Margin="0,18,0,14" HorizontalAlignment="Left" ui:Tour.Spot="combine.add">
             <Button x:Name="AddButton" Click="AddPhotos_Click" Style="{StaticResource ModernButtonStyle}" Margin="0,0,8,0"/>
             <Button x:Name="FolderButton" Click="AddFolder_Click" Style="{StaticResource ModernButtonStyle}" Margin="0,0,8,0"/>
             <Button x:Name="ClearButton" Click="Clear_Click" Style="{StaticResource QuietButtonStyle}"/>
@@ -78,7 +78,7 @@
             </Grid>
         </Border>
 
-        <Expander x:Name="Advanced" Grid.Row="3" Margin="0,12,0,0">
+        <Expander x:Name="Advanced" ui:Tour.Spot="combine.more" Grid.Row="3" Margin="0,12,0,0">
             <StackPanel Margin="0,12,0,4">
                 <Grid>
                     <Grid.ColumnDefinitions>

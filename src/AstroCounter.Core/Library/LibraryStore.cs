@@ -136,6 +136,9 @@ public sealed partial class LibraryStore : IDisposable
             : (LibraryLoadState.Damaged, null);
     }
 
+    /// <summary>The settings of a library, without opening it.</summary>
+    public static SavedSettings? SettingsIn(string folder) => Read(Path.Combine(folder, "library.json"))?.Settings;
+
     private (LibraryLoadState, SavedLibrary?) Accept(SavedLibrary saved, LibraryLoadState state)
     {
         if (saved.Version <= SavedLibrary.CurrentVersion) return (state, saved);

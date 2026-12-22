@@ -26,10 +26,13 @@ public sealed record SavedSettings(
     bool HarmonizeSkyTone = true,
     DetectionEngineMode Engine = DetectionEngineMode.HybridFusion,
     AppPage Page = AppPage.Start,
-    SkyLayers Layers = SkyLayers.Usual);
+    SkyLayers Layers = SkyLayers.Usual,
+    Tours Tours = Tours.None,
+    string? Milestones = null,
+    int BestCatch = 0);
 
 /// <summary>The pages of the menu, and the photo page, which opens from them. The last one of the menu opens again at the next start.</summary>
-public enum AppPage { Start, Photos, Sky, Learn, Photo }
+public enum AppPage { Start, Photos, Sky, Learn, Photo, Logbook }
 
 /// <summary>One photo as it is written to disk. <see cref="Wcs"/> is null while the place is unknown.</summary>
 public sealed record SavedPhoto(
