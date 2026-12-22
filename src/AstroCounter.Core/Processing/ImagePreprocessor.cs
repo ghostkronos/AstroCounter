@@ -70,7 +70,7 @@ public static class ImagePreprocessor
         var bitmap = SKBitmap.Decode(filePath);
         if (bitmap != null)
         {
-            return bitmap;
+            return PictureOrientation.StandUp(bitmap, PictureOrientation.Of(filePath));
         }
 
         // Fallback: If Skia failed (could still be a TIFF with an atypical extension or format)

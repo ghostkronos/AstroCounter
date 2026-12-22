@@ -140,6 +140,9 @@
                     </StackPanel>
                     <TextBlock local:Motion.Text="{Binding Problem}" FontSize="14" Foreground="{StaticResource Arcturus}" TextWrapping="Wrap" TextAlignment="Center"/>
                 </StackPanel>
+                <Border local:Motion.Shown="{Binding IsShowingOriginal}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="16" Padding="14,7,14,8" Background="{StaticResource Veil}" CornerRadius="8" IsHitTestVisible="False">
+                    <TextBlock Text="{Binding L_OriginalShown}" FontSize="14"/>
+                </Border>
                 <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16" Background="{StaticResource Veil}" CornerRadius="8">
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="FitButton" Click="Fit_Click" Style="{StaticResource QuietButtonStyle}"/>
@@ -180,7 +183,18 @@
                                 <TextBlock Text="{Binding L_Contrast}"/>
                             </DockPanel>
                             <Slider Minimum="0.5" Maximum="2.5" Value="{Binding Contrast}" SmallChange="0.05" LargeChange="0.2" Margin="-8,0" AutomationProperties.Name="{Binding L_Contrast}"/>
-                            <CheckBox Content="{Binding L_ShowOriginal}" IsChecked="{Binding ShowOriginal}" Style="{StaticResource Tick}" Margin="0,20,0,4"/>
+                            <DockPanel Margin="0,24,0,4" ToolTip="{Binding L_VignetteToolTip}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding VignetteText}" Foreground="{StaticResource Haze}"/>
+                                <TextBlock Text="{Binding L_Vignette}"/>
+                            </DockPanel>
+                            <Slider Minimum="0" Maximum="100" Value="{Binding Vignette}" SmallChange="1" LargeChange="10" Margin="-8,0" ToolTip="{Binding L_VignetteToolTip}" AutomationProperties.Name="{Binding L_Vignette}"/>
+                            <DockPanel Margin="0,16,0,4" ToolTip="{Binding L_DenoiseToolTip}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding DenoiseText}" Foreground="{StaticResource Haze}"/>
+                                <TextBlock Text="{Binding L_Denoise}"/>
+                            </DockPanel>
+                            <Slider Minimum="0" Maximum="100" Value="{Binding Denoise}" SmallChange="1" LargeChange="10" Margin="-8,0" ToolTip="{Binding L_DenoiseToolTip}" AutomationProperties.Name="{Binding L_Denoise}"/>
+                            <CheckBox Content="{Binding L_ShowOriginal}" IsChecked="{Binding ShowOriginal}" Style="{StaticResource Tick}" Margin="0,22,0,4"/>
+                            <TextBlock Text="{Binding L_PeekNote}" Style="{StaticResource Note}" Margin="0,2,0,4"/>
                             <Button Content="{Binding L_ResetLight}" Command="{Binding ResetLightCommand}" Style="{StaticResource Wide}"/>
                             <local:Reveal Open="{Binding CanGiveLightToMap}"><Button Content="{Binding L_LightToMap}" Command="{Binding LightToMapCommand}" Style="{StaticResource Wide}"/></local:Reveal>
                         </StackPanel>

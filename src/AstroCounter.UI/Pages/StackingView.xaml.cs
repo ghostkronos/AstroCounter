@@ -447,7 +447,7 @@ public partial class StackingView : UserControl
         {
             if (!byPath.TryGetValue(p.Path, out var f)) continue;
             if (f.IsDark) p.Set(T("Dark kare olarak kullanıldı", "Used as a dark frame"), Neutral);
-            else if (f.Used) p.Set(T("Kullanıldı", "Used"), Good);
+            else if (f.Used) p.Set(f.Brightened ? T("Kullanıldı (çok karanlıktı, aydınlatıldı)", "Used (was very dark, brightened)") : T("Kullanıldı", "Used"), Good);
             else p.Set(T($"Atlandı: {f.Problem}", $"Left out: {f.Problem}"), Skipped);
         }
     }

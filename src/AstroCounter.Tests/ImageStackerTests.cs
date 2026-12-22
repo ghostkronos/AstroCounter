@@ -32,7 +32,7 @@ public sealed class ImageStackerTests : IDisposable
     /// <summary>One exposure: the field turned and shifted, bent by the lens, with fresh noise.</summary>
     private string Shoot(
         string name, List<(double X, double Y, double Flux)> field, int seed,
-        double degrees = 0, double dx = 0, double dy = 0, double lens = 0, double sigma = 1.3, bool trail = false, double haze = 1.0)
+        double degrees = 0, double dx = 0, double dy = 0, double lens = 0, double sigma = 1.3, bool trail = false, double haze = 1.0, double exposure = 1.0)
     {
         var r = new Random(seed);
         double Gauss() => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
@@ -69,6 +69,15 @@ public sealed class ImageStackerTests : IDisposable
             {
                 int y = 200 + (x / 4);
                 for (int c = 0; c < 3; c++) planes[c][(y * W) + x] += 0.3f;
+            }
+        }
+
+        if (exposure != 1.0)
+        {
+            // Less light, but the camera's own noise stays.
+            foreach (var p in planes)
+            {
+                for (int i = 0; i < p.Length; i++) p[i] = (float)((p[i] * exposure) + (Gauss() * 0.0001));
             }
         }
 
@@ -278,6 +287,27 @@ public sealed class ImageStackerTests : IDisposable
                 return (double)best;
             }).DefaultIfEmpty(1).Average();
         }
+    }
+
+    [Fact]
+    public async Task Stack_BrightensVeryDarkPhotos_InsteadOfTakingThemForDarkFrames()
+    {
+        var field = Field(7);
+        var lights = Enumerable.Range(0, 5).Select(i => Shoot($"a{i}.png", field, 700 + i, dx: i * 3, dy: i * 2)).ToList();
+        lights.Add(Shoot("dim.png", field, 720, degrees: 1, dx: 9, dy: 4, exposure: 0.3));
+        lights.Add(Shoot("black.png", field, 721, dx: -8, dy: 6, exposure: 0.05));
+
+        var result = await ImageStacker.StackAsync(new StackingOptions(lights, Path.Combine(_dir, "even.png")));
+
+        Assert.All(result.Frames, f => Assert.True(f.Used, $"{Path.GetFileName(f.Path)}: {f.Problem} {f.IsDark}"));
+        Assert.Equal(["dim.png", "black.png"], result.Frames.Where(f => f.Brightened).Select(f => Path.GetFileName(f.Path)));
+
+        // The stars are as bright as in a normal photo, not pulled down by the dark ones.
+        var only = await ImageStacker.StackAsync(new StackingOptions(lights.Take(5).ToList(), Path.Combine(_dir, "bright.png")));
+        var (all, bright) = (ReadLinear(result.LinearPath), ReadLinear(only.LinearPath));
+        var peaks = Enumerable.Range(0, W * H).OrderByDescending(i => bright.Planes[1][i]).Take(200).ToList();
+        double ratio = peaks.Average(i => all.Planes[1][i]) / peaks.Average(i => bright.Planes[1][i]);
+        Assert.InRange(ratio, 0.8, 1.2);
     }
 
     [Fact]

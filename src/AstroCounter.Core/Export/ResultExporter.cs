@@ -62,6 +62,8 @@ public record ExportConfig(
     double FallbackBrightness = 0.0,
     double FallbackExposure = 1.0,
     double FallbackContrast = 1.0,
+    double FallbackVignette = 0,
+    double FallbackDenoise = 0,
     bool IncludeDsoMarkers = false,
     bool UseTurkishLanguage = false,
     bool HarmonizeMosaicExposure = false,
@@ -2321,9 +2323,8 @@ public static class ResultExporter
         }
 
         bool autoBalance = panel?.IsAutoBrightnessEnabled ?? config.FallbackAutoBalance;
-        double brightness = panel?.Brightness ?? config.FallbackBrightness;
-        double exposure = panel?.Exposure ?? config.FallbackExposure;
-        double contrast = panel?.Contrast ?? config.FallbackContrast;
+        var look = panel?.Look ?? new PhotoLook(
+            config.FallbackBrightness, config.FallbackExposure, config.FallbackContrast, config.FallbackVignette, config.FallbackDenoise);
 
         if (autoBalance)
         {
@@ -2332,9 +2333,9 @@ public static class ResultExporter
             current = balanced;
         }
 
-        if (Math.Abs(brightness) >= 0.5 || Math.Abs(exposure - 1.0) >= 0.01 || Math.Abs(contrast - 1.0) >= 0.01)
+        if (!look.IsOriginal)
         {
-            var adjusted = ImagePreprocessor.ApplyDisplayToneAdjustment(current, brightness, exposure, contrast);
+            var adjusted = look.Apply(current);
             current.Dispose();
             current = adjusted;
         }

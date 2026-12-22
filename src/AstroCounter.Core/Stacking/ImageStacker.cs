@@ -40,6 +40,9 @@ public sealed record StackedFrame(string Path, string? Problem, int Stars, doubl
     /// <summary>The same as <see cref="Problem"/>, whatever the language.</summary>
     public FrameProblem Reason { get; init; }
     public bool Used => Problem == null && !IsDark;
+
+    /// <summary>It was much darker than the others and was brightened to match them.</summary>
+    public bool Brightened { get; init; }
 }
 
 /// <param name="PreviewPath">Brightened picture, ready to look at and to analyse.</param>
@@ -87,6 +90,9 @@ public static class ImageStacker
         public float Weight { get; set; } = 1f;
         public float RawLevel { get; set; }
         public bool IsDark { get; set; }
+
+        /// <summary>What a photo much darker than the others is multiplied by before anything else is done with it.</summary>
+        public float Lift { get; set; } = 1f;
         public (int Width, int Height) Size { get; set; }
     }
 
@@ -201,7 +207,7 @@ public static class ImageStacker
         }
 
         // 2. Calibrate and measure. Dark frames thrown in with the photos are put to their proper use.
-        MarkDarks(frames);
+        MarkDarks(session, frames);
         var lights = frames.Where(f => f.Problem == null && !f.IsDark).ToList();
         if (useCard && width > 0) session.Card = GpuFrames.TryCreate(width, height);
         onCard = session.Card != null;
@@ -211,6 +217,7 @@ public static class ImageStacker
             PrepareCalibration(session, options, lights, frames.Where(f => f.IsDark).ToList(), store, ct);
         }
 
+        EvenOutBrightness(lights);
         foreach (var f in frames.Where(f => f.IsDark)) f.Data!.Dispose();
         done = 0;
         RunAll(0, lights.Count, Workers(free, (width, height), 34, ct), i =>
@@ -266,7 +273,7 @@ public static class ImageStacker
         // 3. The sharpest, starriest photo near the middle of the session overlaps best with all others.
         int margin = good.Count >= 5 ? good.Count / 4 : 0;
         var reference = good.Skip(margin).Take(good.Count - (2 * margin))
-            .OrderByDescending(f => f.Stars.Count / (f.Spread * f.Spread)).First();
+            .OrderBy(f => f.Lift > 1f).ThenByDescending(f => f.Stars.Count / (f.Spread * f.Spread)).First();
 
         // 4. Align and resample onto the reference.
         done = 0;
@@ -369,7 +376,7 @@ public static class ImageStacker
 
         return new StackingResult(
             preview, linear, width, height,
-            frames.Select(f => new StackedFrame(f.Path, f.Problem, f.Stars.Count, f.Transform?.RmsPixels ?? 0, f.IsDark) { Reason = f.Reason }).ToList(),
+            frames.Select(f => new StackedFrame(f.Path, f.Problem, f.Stars.Count, f.Transform?.RmsPixels ?? 0, f.IsDark) { Reason = f.Reason, Brightened = f.Lift > 1f && f.Problem == null }).ToList(),
             after > 0 ? before / after : 1.0);
     }
 
@@ -453,7 +460,20 @@ public static class ImageStacker
         }
 
         if (more) Calibrate(image, session.Dark, session.Flat);
-        if (slot != null && (more || f.Raw == null)) slot.Upload(image);
+        if (f.Lift > 1f)
+        {
+            if (slot != null && f.Raw != null && !more) slot.Download(image);
+            float lift = f.Lift;
+            foreach (var plane in image.Planes)
+            {
+                Parallel.For(0, session.Height, y =>
+                {
+                    for (int i = y * session.Width, end = i + session.Width; i < end; i++) plane[i] *= lift;
+                });
+            }
+        }
+
+        if (slot != null && (more || f.Raw == null || f.Lift > 1f)) slot.Upload(image);
     }
 
     private static void PrepareCalibration(
@@ -506,14 +526,73 @@ public static class ImageStacker
     }
 
     /// <summary>Photos taken with the lens covered: next to nothing in them while the others show a bright sky.</summary>
-    private static void MarkDarks(List<Frame> frames)
+    private static void MarkDarks(Session session, List<Frame> frames)
     {
         const float black = 0.01f;
         var read = frames.Where(f => f.Problem == null).ToList();
         var lit = read.Where(f => f.RawLevel >= black).Select(f => f.RawLevel).OrderBy(v => v).ToList();
         if (lit.Count < 2) return;
         float typical = lit[lit.Count / 2];
-        foreach (var f in read) f.IsDark = f.RawLevel < black && f.RawLevel < typical * 0.1f;
+        var suspects = read.Where(f => f.RawLevel < black && f.RawLevel < typical * 0.1f).ToList();
+        if (suspects.Count == 0) return;
+
+        // A shot of the sky that came out far too dark looks the same at first, but it shows the stars of the others.
+        var model = read.Where(f => f.RawLevel >= typical).OrderBy(f => f.RawLevel).First();
+        session.Colour ??= model.Raw?.Colour;
+        var stars = RealStars(session, model);
+        foreach (var f in suspects)
+        {
+            var own = stars.Count >= MinStars ? RealStars(session, f) : [];
+            f.IsDark = own.Count < MinStars || FrameAligner.Align(stars, own, session.Width, session.Height) == null;
+        }
+    }
+
+    /// <summary>
+    /// The stars of a photo without hot pixels, which stand in the same places in dark frames: the light of a star
+    /// always falls on the pixels around it too.
+    /// </summary>
+    private static List<AlignStar> RealStars(Session session, Frame f)
+    {
+        const float spill = 0.42f;
+        var image = session.Borrow();
+        Develop(session, f, null, image);
+        var lum = MeasureStars(f, image);
+        session.Return(image);
+        int w = session.Width, h = session.Height;
+        return f.Stars.Where(s =>
+        {
+            int cx = (int)Math.Round(s.X), cy = (int)Math.Round(s.Y);
+            if (cx < 2 || cy < 2 || cx >= w - 2 || cy >= h - 2) return false;
+            int top = (cy * w) + cx;
+            for (int y = cy - 1; y <= cy + 1; y++)
+            {
+                for (int x = cx - 1; x <= cx + 1; x++)
+                {
+                    if (lum[(y * w) + x] > lum[top]) top = (y * w) + x;
+                }
+            }
+
+            float around = lum[top - 1] + lum[top + 1] + lum[top - w] + lum[top + w] + lum[top - w - 1] + lum[top - w + 1] + lum[top + w - 1] + lum[top + w + 1];
+            return (around / 8) - 40f > spill * (lum[top] - 40f);
+        }).ToList();
+    }
+
+    /// <summary>
+    /// Finds photos that came out much darker than the rest, by a short exposure or a wrong setting, and brings them
+    /// to the brightness of the others before stars are looked for and compared. Their stronger noise still gives them
+    /// less weight when the photos are combined.
+    /// </summary>
+    private static void EvenOutBrightness(List<Frame> lights)
+    {
+        const float muchDarker = 0.45f, most = 40f;
+        if (lights.Count < 2) return;
+        var levels = lights.Select(f => f.RawLevel).OrderBy(v => v).ToList();
+        float typical = levels[levels.Count / 2];
+        if (typical <= 0f) return;
+        foreach (var f in lights.Where(f => f.RawLevel < typical * muchDarker))
+        {
+            f.Lift = Math.Clamp(typical / Math.Max(f.RawLevel, typical / most), 1f, most);
+        }
     }
 
     private static void EnsureDiskSpace(string folder, long needed)
@@ -606,7 +685,7 @@ public static class ImageStacker
         }
     }
 
-    private static void MeasureStars(Frame f, LinearFrame image)
+    private static float[] MeasureStars(Frame f, LinearFrame image)
     {
         int w = image.Width, h = image.Height;
         var lum = new float[w * h];
@@ -627,6 +706,7 @@ public static class ImageStacker
         var found = PhotometricStarFinder.DetectOnLuminance(lum, w, h, ConfidenceClassifier.ConfidenceFromSnr(6f)).Stars;
         f.Stars = DropTrails(lum, w, h, found.Select(s => new AlignStar(s.CenterX, s.CenterY, s.Snr)).OrderByDescending(s => s.Snr).ToList());
         f.Spread = MeasureSpread(lum, w, h, f.Stars);
+        return lum;
     }
 
     /// <summary>
@@ -716,7 +796,7 @@ public static class ImageStacker
             {
                 f.LeaveOut(FrameProblem.Blurred, T("Bulanık ya da yıldızları iz yapmış", "Blurred, or its stars are trailed"));
             }
-            else if (f.Stars.Count < normalCount * 0.35)
+            else if (f.Stars.Count < normalCount * 0.35 && f.Lift <= 1f)
             {
                 f.LeaveOut(FrameProblem.Clouded, T("Çok az yıldız var (bulut olabilir)", "Very few stars (clouds, perhaps)"));
             }
@@ -747,7 +827,9 @@ public static class ImageStacker
 
         // Blur lowers a star's peak without losing light, so small differences are left alone.
         float gain = ratios[ratios.Count / 2];
-        return gain is > 0.85f and < 1.18f ? 1f : Math.Clamp(gain, 0.4f, 2.5f);
+        // The sky of a very dark photo gives its brightness only roughly; its stars tell the rest.
+        float most = f.Lift > 1f || reference.Lift > 1f ? 12f : 2.5f;
+        return gain is > 0.85f and < 1.18f ? 1f : Math.Clamp(gain, 1f / most, most);
     }
 
     private static ushort[] Resample(LinearFrame source, Frame f, Frame reference, CancellationToken ct)

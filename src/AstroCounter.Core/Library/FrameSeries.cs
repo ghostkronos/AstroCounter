@@ -35,6 +35,8 @@ public static class FrameSeries
     {
         using var stream = File.OpenRead(path);
         using var codec = SKCodec.Create(stream);
-        return codec?.Info.Size;
+        if (codec == null) return null;
+        var size = codec.Info.Size;
+        return Processing.PictureOrientation.SwapsSides(codec.EncodedOrigin) ? new SKSizeI(size.Height, size.Width) : size;
     }
 }

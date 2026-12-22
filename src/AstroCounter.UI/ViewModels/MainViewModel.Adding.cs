@@ -167,12 +167,15 @@ public partial class MainViewModel
 
     // ---------------------------------------------------------------- list only
 
-    private static (int Width, int Height, byte[] Thumbnail)? ReadSmall(string path)
+    private static (int Width, int Height, byte[] Thumbnail, double Exposure)? ReadSmall(string path, PhotoLook? look = null)
     {
         try
         {
             using var picture = ImagePreprocessor.LoadImage(path);
-            return picture is { Width: > 0, Height: > 0 } ? (picture.Width, picture.Height, Thumbnail.Make(picture)) : null;
+            if (picture is not { Width: > 0, Height: > 0 }) return null;
+            using var small = CreateDownscaledSkiaProxy(picture, 1024);
+            double exposure = DarkPhoto.SuggestExposure(small);
+            return (picture.Width, picture.Height, MakeThumbnail(small, look ?? new PhotoLook(Exposure: exposure)), exposure);
         }
         catch (Exception)
         {
@@ -204,7 +207,7 @@ public partial class MainViewModel
                     }
 
                     var panel = new MosaicPanel(Guid.NewGuid().ToString("N"), Path.GetFileNameWithoutExtension(group[i]),
-                        r.Width, r.Height, MosaicPanel.PlaceholderWcs(r.Width, r.Height), group[i]);
+                        r.Width, r.Height, MosaicPanel.PlaceholderWcs(r.Width, r.Height), group[i]) { Exposure = r.Exposure };
                     panel.PropertyChanged += OnMosaicPanelPropertyChanged;
                     Library.Add(panel, onMap: false).Thumbnail = r.Thumbnail;
                     added++;
@@ -240,6 +243,7 @@ public partial class MainViewModel
     /// </summary>
     private async Task<PhotoItem?> ReadOffMapAsync(PhotoItem photo, bool renew = false)
     {
+        var look = photo.Panel.Look;
         var stamp = await Task.Run(() => FileStamp.Of(photo.FilePath));
         if (stamp != null && stamp == photo.Stamp && photo.Thumbnail != null)
         {
@@ -247,7 +251,7 @@ public partial class MainViewModel
             return photo;
         }
 
-        var read = stamp == null ? null : await Task.Run(() => ReadSmall(photo.FilePath!));
+        var read = stamp == null ? null : await Task.Run(() => ReadSmall(photo.FilePath!, look));
         if (!Library.Photos.Contains(photo) || Library.IsOnMap(photo)) return null;
         if (read is not { } r)
         {

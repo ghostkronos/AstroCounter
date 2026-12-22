@@ -60,9 +60,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private CancellationTokenSource? _displayRefreshCts;
     private Task? _activeDisplayRefreshTask;
     private SkiaSharp.SKBitmap? _originalSkBitmap;
-    private double _displayBrightness = 0.0;
-    private double _displayExposure = 1.0;
-    private double _displayContrast = 1.0;
+    private PhotoLook _displayLook = PhotoLook.Original;
     private string _exportFormat = "PNG";
     private string _exportProjectionMode = "Canvas2D";
     private bool _exportIncludeBoxes = true;
@@ -1594,9 +1592,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
 
-            if (e.PropertyName is nameof(MosaicPanel.Brightness) or nameof(MosaicPanel.Exposure) or nameof(MosaicPanel.Contrast))
+            if (e.PropertyName is nameof(MosaicPanel.Brightness) or nameof(MosaicPanel.Exposure) or nameof(MosaicPanel.Contrast)
+                or nameof(MosaicPanel.Vignette) or nameof(MosaicPanel.Denoise))
             {
-                if (p == GetActiveMosaicPanel()) (_displayBrightness, _displayExposure, _displayContrast) = (p.Brightness, p.Exposure, p.Contrast);
+                if (p == GetActiveMosaicPanel()) _displayLook = p.Look;
                 if (IsSkyPage) ScheduleMosaicDisplayRefresh(immediate: false);
                 else _mapLightIsStale = true;
                 return;
@@ -1789,9 +1788,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(ConfidenceStatusText));
         _suppressConfidenceSync = false;
 
-        _displayBrightness = syncPanel.Brightness;
-        _displayExposure = syncPanel.Exposure;
-        _displayContrast = syncPanel.Contrast;
+        _displayLook = syncPanel.Look;
         syncPanel.IsAutoBrightnessEnabled = false;
 
         // The only photo of the map is shown already; reading it again would only take time.
@@ -1967,9 +1964,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             TotalDetectedCount: totalDetectedCount,
             ApplyDisplayAdjustments: true,
             FallbackAutoBalance: false,
-            FallbackBrightness: _displayBrightness,
-            FallbackExposure: _displayExposure,
-            FallbackContrast: _displayContrast,
+            FallbackBrightness: _displayLook.Brightness,
+            FallbackExposure: _displayLook.Exposure,
+            FallbackContrast: _displayLook.Contrast,
+            FallbackVignette: _displayLook.Vignette,
+            FallbackDenoise: _displayLook.Denoise,
             IncludeDsoMarkers: _exportIncludeDsoMarkers,
             UseTurkishLanguage: IsTurkish,
             HarmonizeMosaicExposure: _isHarmonizeSkyToneEnabled);
@@ -2283,8 +2282,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (_originalSkBitmap == null) return;
 
-            using var adjusted = ImagePreprocessor.ApplyDisplayToneAdjustment(
-                _originalSkBitmap, _displayBrightness, _displayExposure, _displayContrast);
+            using var adjusted = _displayLook.Apply(_originalSkBitmap);
 
             var wpfBitmap = ConvertToWpfBitmap(adjusted);
             ImageWidth = wpfBitmap.PixelWidth;
@@ -2369,11 +2367,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 : visiblePanels;
 
             var panelSettings = renderPanels
-                .Select(p => (
-                    Panel: p,
-                    Brightness: p.Brightness,
-                    Exposure: p.Exposure,
-                    Contrast: p.Contrast))
+                .Select(p => (Panel: p, p.Look))
                 .ToList();
             string? pictureKey = MapPictureKey(renderPanels, eqProj);
             var store = _store;
@@ -2450,11 +2444,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                         var wb = workingBmps[i];
                         if (wb == null) return;
                         var ps = panelSettings[i];
-                        if (Math.Abs(ps.Brightness) >= 0.5 ||
-                            Math.Abs(ps.Exposure - 1.0) >= 0.01 ||
-                            Math.Abs(ps.Contrast - 1.0) >= 0.01)
+                        if (!ps.Look.IsOriginal)
                         {
-                            var toned = ImagePreprocessor.ApplyDisplayToneAdjustment(wb, ps.Brightness, ps.Exposure, ps.Contrast);
+                            var toned = ps.Look.Apply(wb);
                             wb.Dispose();
                             wb = toned.ColorType == SKColorType.Bgra8888 ? toned : EnsureBgraAndDispose(toned);
                             workingBmps[i] = wb;
@@ -3099,7 +3091,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private bool _isBatchImporting;
 
-    private sealed record DecodedPhoto(string Path, int Width, int Height, BitmapSource? WpfPreview, SKBitmap? KeptSkBmp, SKBitmap? ProxySkBmp, IReadOnlyList<AstrophotographyObject>? Stars, string? Error, byte[]? Thumbnail = null);
+    private sealed record DecodedPhoto(string Path, int Width, int Height, BitmapSource? WpfPreview, SKBitmap? KeptSkBmp, SKBitmap? ProxySkBmp, IReadOnlyList<AstrophotographyObject>? Stars, string? Error, byte[]? Thumbnail = null, double Exposure = 1.0);
 
     /// <summary>Reads photos from disk in the background. Only the first keeps its full-size bitmap.</summary>
     /// <param name="paths">The files.</param>
@@ -3129,7 +3121,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
                     var proxySk = CreateDownscaledSkiaProxy(sk, 1600);
                     var wpfPreview = ConvertToWpfBitmap(proxySk);
-                    var thumbnail = Thumbnail.Make(proxySk);
+                    // Nothing could be seen in a very dark photo; the user can take this back with one button.
+                    double exposure = DarkPhoto.SuggestExposure(proxySk);
+                    var thumbnail = MakeThumbnail(proxySk, new PhotoLook(Exposure: exposure));
                     var stars = findStars
                         ? PhotometricStarFinder.DetectStarsFast(sk, new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f))
                         : null;
@@ -3138,14 +3132,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     // when needed, so no bitmap ever has two owners.
                     if (idx == 0)
                     {
-                        items[idx] = new(p, sk.Width, sk.Height, wpfPreview, sk, proxySk, stars, null, thumbnail);
+                        items[idx] = new(p, sk.Width, sk.Height, wpfPreview, sk, proxySk, stars, null, thumbnail, exposure);
                     }
                     else
                     {
                         int w = sk.Width;
                         int h = sk.Height;
                         sk.Dispose();
-                        items[idx] = new(p, w, h, wpfPreview, null, proxySk, stars, null, thumbnail);
+                        items[idx] = new(p, w, h, wpfPreview, null, proxySk, stars, null, thumbnail, exposure);
                     }
                 }
                 catch (Exception ex)
@@ -3240,9 +3234,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (MosaicProject.Count == 0)
             {
                 // The controls still show the settings of the photo that was here before.
-                _displayBrightness = 0.0;
-                _displayExposure = 1.0;
-                _displayContrast = 1.0;
+                _displayLook = PhotoLook.Original;
             }
 
             int existingCount = MosaicProject.Count;
@@ -3274,6 +3266,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
 
+            if (MosaicProject.Count == 0) _displayLook = new PhotoLook(Exposure: successItems[0].Exposure);
             ShowDecodedPhoto(successItems[0]);
 
             for (int i = 0; i < successItems.Count; i++)
@@ -3302,7 +3295,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 {
                     CachedBitmap = item.WpfPreview,
                     DisplayBaseSkiaBitmap = item.ProxySkBmp,
-                    DetectedStars = item.Stars
+                    DetectedStars = item.Stars,
+                    Exposure = item.Exposure,
                 };
 
                 panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
