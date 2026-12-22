@@ -3,7 +3,7 @@
 **Dil / Language:** [English](README.md) | **Türkçe**
 
 [![Build & Test](https://github.com/ghostkronos/AstroCounter/actions/workflows/build-test.yml/badge.svg)](https://github.com/ghostkronos/AstroCounter/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 
 Gökyüzü fotoğraflarınız için ücretsiz bir Windows programı. Art arda çektiğiniz kareleri birleştirir, yıldızları sayar, fotoğrafın gökyüzünde nereyi gösterdiğini bulur ve hepsini kendi gök haritanızda toplar. Başlamak için gökbilim bilmeniz gerekmez.
 
@@ -102,7 +102,7 @@ python scripts/train.py
 
 ## Lisans
 
-Program kodu [MIT lisansı](LICENSE) altındadır.
+Telif hakkı (c) 2026 AstroCounter katkıcıları. Program, [GNU Affero Genel Kamu Lisansı sürüm 3](LICENSE) altında özgür yazılımdır: kullanabilir, değiştirebilir, değiştirilmiş haliyle de dağıtabilirsiniz; aynı lisansla kalması ve kaynak kodunun açık olması gerekir. Hiçbir garanti verilmez. v1.4.1 ve öncesinin kaynak kodu MIT lisansıyla yayımlanmıştı.
 
 Yıldız katalogları bu lisansın dışındadır: **ESA/Gaia/DPAC** verisidir, [CC BY-NC 3.0 IGO](https://creativecommons.org/licenses/by-nc/3.0/igo/) ile dağıtılır ve ticari amaçla kullanılamaz. Kaynak ve atıf metni: [catalogs/README.md](src/AstroCounter.Core/catalogs/README.md).
 
