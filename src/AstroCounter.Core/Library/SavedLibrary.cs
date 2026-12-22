@@ -129,19 +129,19 @@ internal sealed class WcsJsonConverter : JsonConverter<WcsMatrix>
 {
     private sealed record Data(
         double Ra, double Dec, double X, double Y, double Scale, double Rotation, int Width, int Height,
-        double K1, double K2, bool Flipped, double[]? Lens);
+        double K1, double K2, bool Flipped, double[]? Lens, SkyProjection Projection = SkyProjection.Map);
 
     public override WcsMatrix? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
     {
         var d = JsonSerializer.Deserialize<Data>(ref reader, options);
         return d == null ? null : new WcsMatrix(
             new CelestialCoordinates(d.Ra, d.Dec), d.X, d.Y, d.Scale, d.Rotation, d.Width, d.Height, d.K1, d.K2,
-            d.Lens == null ? null : ThinPlateSplineWarp.FromData(d.Lens), d.Flipped);
+            d.Lens == null ? null : ThinPlateSplineWarp.FromData(d.Lens), d.Flipped, d.Projection);
     }
 
     public override void Write(Utf8JsonWriter writer, WcsMatrix w, JsonSerializerOptions options) =>
         JsonSerializer.Serialize(writer, new Data(
             w.CenterCoordinates.RaDegrees, w.CenterCoordinates.DecDegrees, w.ReferencePixelX, w.ReferencePixelY,
             w.PixelScaleArcsec, w.RotationDegrees, w.ImageWidth, w.ImageHeight, w.RadialDistortionK1,
-            w.RadialDistortionK2, w.IsFlippedHorizontally, w.SplineWarp?.ToData()), options);
+            w.RadialDistortionK2, w.IsFlippedHorizontally, w.SplineWarp?.ToData(), w.Projection), options);
 }
