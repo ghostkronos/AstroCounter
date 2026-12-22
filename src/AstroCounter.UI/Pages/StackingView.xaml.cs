@@ -349,11 +349,13 @@ public partial class StackingView : UserControl
         _running = new CancellationTokenSource();
         vm.IsStacking = true;
         Progress.Value = 0;
+        vm.App.StackingPercent = 0;
         Refresh();
         var progress = new Progress<StackingProgress>(p =>
         {
             if (_running == null || _isTaking) return;
             Progress.Value = Math.Max(Progress.Value, p.Fraction);
+            vm.App.StackingPercent = Progress.Value * 100.0;
             StatusText.Text = p.Message;
         });
 

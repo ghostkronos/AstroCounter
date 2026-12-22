@@ -50,6 +50,31 @@
                     </StackPanel>
                     <Button DockPanel.Dock="Bottom" Content="{Binding LanguageButtonText}" Command="{Binding ToggleLanguageCommand}"
                             ToolTip="{Binding L_LanguageToolTip}" Style="{StaticResource ModernButtonStyle}" HorizontalAlignment="Left" Margin="6,0,0,0"/>
+                    <!-- Work still running, whatever page is shown -->
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,14">
+                        <Button Command="{Binding ShowStackingCommand}" Style="{StaticResource CardButtonStyle}" Padding="10,9" Margin="0,8,0,0" AutomationProperties.Name="{Binding L_BusyStacking}"
+                                Visibility="{Binding IsBusyStacking, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding L_BusyStacking}" FontSize="12.5" TextWrapping="Wrap"/>
+                                <ProgressBar Style="{StaticResource ObservatoryProgressStyle}" Value="{Binding StackingPercent, Mode=OneWay}" Maximum="100" Margin="0,7,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding ShowExportCommand}" Style="{StaticResource CardButtonStyle}" Padding="10,9" Margin="0,8,0,0" AutomationProperties.Name="{Binding L_BusyExport}"
+                                Visibility="{Binding IsExporting, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding L_BusyExport}" FontSize="12.5" TextWrapping="Wrap"/>
+                                <ProgressBar Style="{StaticResource ObservatoryProgressStyle}" Value="{Binding ExportProgressValue, Mode=OneWay}" Maximum="100" Margin="0,7,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Border Background="#0C1526" BorderBrush="#1E2E48" BorderThickness="1" CornerRadius="12" Padding="10,9" Margin="0,8,0,0"
+                                Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding BusyText}" FontSize="12.5" Foreground="#F1F5F9" TextWrapping="Wrap"/>
+                                <ProgressBar Style="{StaticResource ObservatoryProgressStyle}" Value="{Binding ProgressValue, Mode=OneWay}" Maximum="100" Margin="0,7,0,0"/>
+                                <TextBlock Text="{Binding WaitingText}" FontSize="12" Foreground="#A9B7CB" Margin="0,7,0,0" Visibility="{Binding HasWaiting, Converter={StaticResource BoolToVis}}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                     <StackPanel>
                         <RadioButton GroupName="Pages" Content="{Binding L_PageStart}" Tag="&#xE80F;" IsChecked="{Binding IsStartPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+1"/>
                         <RadioButton GroupName="Pages" Content="{Binding L_PagePhotos}" Tag="&#xE8B9;" IsChecked="{Binding IsPhotosPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+2"/>
@@ -119,8 +144,13 @@
                                   ToolTip="{Binding L_SkyPanel}" AutomationProperties.Name="{Binding L_SkyPanel}">
                         <TextBlock Text="&#xE8A0;" FontFamily="{StaticResource IconFont}" FontSize="15"/>
                     </ToggleButton>
-                    <Button DockPanel.Dock="Right" Content="{Binding L_StartAdd}" Command="{Binding AddPhotosCommand}" ToolTip="{Binding L_AddPhotosToolTip}"
-                            Style="{StaticResource PrimaryButtonStyle}" FontSize="12.5" Padding="14,6" Margin="0,0,8,0"/>
+                    <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsAddListOpen, Mode=TwoWay}" Style="{StaticResource ModernToggleButtonStyle}" Padding="14,6" Margin="0,0,8,0"
+                                  ToolTip="{Binding L_AddListTitle}" AutomationProperties.Name="{Binding L_AddListTitle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding L_AddToSky}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ToggleButton>
                 </DockPanel>
             </Border>
 
@@ -201,9 +231,22 @@
 
             <!-- Crisp 1:1 DPI Empty State Welcome Card (Only in 2D view when empty) -->
             <Grid Grid.Row="1"
-                  Visibility="{Binding Is2DViewActive, Converter={StaticResource BoolToVis}}"
                   HorizontalAlignment="Center" VerticalAlignment="Center"
                   Panel.ZIndex="40">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Is2DViewActive}" Value="True"/>
+                                    <Condition Binding="{Binding IsAddListOpen}" Value="False"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <Border x:Name="PlaceholderBorder"
                         Width="520"
                         BorderBrush="#223656" BorderThickness="1.2"
@@ -241,7 +284,7 @@
                         <TextBlock Text="{Binding L_PlaceholderFormats}" FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,6,0,22"/>
 
                         <Button Content="{Binding L_PlaceholderBrowse}"
-                                Command="{Binding AddPhotosCommand}"
+                                Command="{Binding AddToSkyCommand}"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 HorizontalAlignment="Center"
                                 FontSize="12.5" FontWeight="Bold"
@@ -291,6 +334,61 @@
                     </Style>
                 </local:CelestialSphereControl.Style>
             </local:CelestialSphereControl>
+
+            <!-- ==================== PHOTOS THAT ARE NOT ON THE MAP YET ==================== -->
+            <Border x:Name="AddList" Grid.Row="1" Panel.ZIndex="50" HorizontalAlignment="Left" Width="290" Background="#080E1B" BorderBrush="#223656" BorderThickness="0,0,1,0"
+                    Visibility="{Binding IsAddListOpen, Converter={StaticResource BoolToVis}}" AllowDrop="True" DragOver="AddList_DragOver" Drop="AddList_Drop">
+                <DockPanel Margin="14,14,10,14">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,4,0">
+                        <Button DockPanel.Dock="Right" Content="&#xE711;" FontFamily="{StaticResource IconFont}" Command="{Binding CloseAddListCommand}" ToolTip="{Binding L_AddListClose}" AutomationProperties.Name="{Binding L_AddListClose}"
+                                Style="{StaticResource ModernButtonStyle}" FontSize="11" Padding="7,6"/>
+                        <TextBlock Text="{Binding L_AddListTitle}" FontSize="16" FontWeight="SemiBold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding L_AddListHint}" FontSize="12.5" Foreground="#A9B7CB" TextWrapping="Wrap" Margin="0,8,4,12" Visibility="{Binding HasOffMap, Converter={StaticResource BoolToVis}}"/>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,4,0">
+                        <Button Content="{Binding L_AddAllToMap}" Command="{Binding AddAllToMapCommand}" Visibility="{Binding HasSeveralOffMap, Converter={StaticResource BoolToVis}}"
+                                Style="{StaticResource PrimaryButtonStyle}" FontSize="12.5" Padding="12,8" Margin="0,0,0,8"/>
+                        <Button Content="{Binding L_AddFromComputer}" Command="{Binding AddPhotosCommand}" ToolTip="{Binding L_AddPhotosToolTip}" Style="{StaticResource ModernButtonStyle}" FontSize="12.5" Padding="12,8"/>
+                    </StackPanel>
+                    <Grid>
+                        <TextBlock Text="{Binding L_AddListEmpty}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" Margin="0,12,4,0" Visibility="{Binding HasNoneOffMap, Converter={StaticResource BoolToVis}}"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding OffMapCards}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{Binding Panel.CardBackground}" BorderBrush="{Binding Panel.CardBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="7" Margin="0,0,4,7" Cursor="Hand"
+                                                Tag="{Binding}" local:PhotoMenu.For="{Binding}"
+                                                MouseLeftButtonDown="AddCard_MouseLeftButtonDown" MouseMove="AddCard_MouseMove" MouseLeftButtonUp="AddCard_MouseLeftButtonUp">
+                                            <DockPanel>
+                                                <Border Width="66" Height="48" Background="#02040A" CornerRadius="5">
+                                                    <Image Source="{Binding Picture}" Stretch="Uniform"/>
+                                                </Border>
+                                                <Button DockPanel.Dock="Right" Content="{Binding DataContext.L_AddToSky, RelativeSource={RelativeSource AncestorType=Window}}" Command="{Binding DataContext.AddToMapCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                        Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="10,6" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                <StackPanel VerticalAlignment="Center" Margin="9,0,0,0">
+                                                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="#F1F5F9" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                                    <TextBlock Text="{Binding Panel.StatusText}" FontSize="12" Foreground="{Binding Panel.StatusBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Panel.StatusText}" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- Shown while photos of the list are dragged -->
+            <Border Grid.Row="1" Panel.ZIndex="49" IsHitTestVisible="False" Background="#5004070E" BorderBrush="#38BDF8" BorderThickness="2"
+                    Visibility="{Binding IsDraggingPhotos, Converter={StaticResource BoolToVis}}">
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="#F00A1220" BorderBrush="#26395A" BorderThickness="1" CornerRadius="12" Padding="22,16" MaxWidth="330" Margin="290,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="{Binding L_DropHint}" FontSize="16" FontWeight="SemiBold" Foreground="#F8FAFC" TextAlignment="Center"/>
+                        <TextBlock Text="{Binding L_DropHintNote}" FontSize="12.5" Foreground="#A9B7CB" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Border>
 
             <!-- ==================== THE PANEL BESIDE THE MAP ==================== -->
             <Border x:Name="SkyPanel" Grid.Row="1" Grid.Column="1" Width="366" Background="#080E1B" BorderBrush="#162136" BorderThickness="1,0,0,0"
@@ -365,7 +463,7 @@
                                                 CornerRadius="10" Padding="10,8" Margin="0,0,0,7"
                                                 AllowDrop="True"
                                                 Cursor="Hand"
-                                                Tag="{Binding}"
+                                                Tag="{Binding}" local:PhotoMenu.For="{Binding}"
                                                 PreviewMouseLeftButtonDown="PhotoCard_PreviewMouseLeftButtonDown"
                                                 PreviewMouseMove="PhotoCard_PreviewMouseMove"
                                                 DragOver="PhotoCard_DragOver"
@@ -795,7 +893,6 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="156"/>
                     </Grid.ColumnDefinitions>
 
                     <DockPanel Grid.Column="0">
@@ -820,15 +917,32 @@
                         <Button Content="{Binding L_FitButton}" Click="FitZoom_Click" ToolTip="{Binding L_ZoomFitToolTip}" Style="{StaticResource ModernButtonStyle}" Padding="8,2.5" Margin="4,0,0,0" FontSize="10"/>
                         <Button Content="100%" Click="ResetZoom_Click" ToolTip="{Binding L_Zoom100ToolTip}" Style="{StaticResource ModernButtonStyle}" Padding="8,2.5" Margin="4,0,0,0" FontSize="10"/>
                     </StackPanel>
-
-                    <ProgressBar Grid.Column="4"
-                                 Style="{StaticResource ObservatoryProgressStyle}"
-                                 Value="{Binding ProgressValue, Mode=OneWay}"
-                                 Minimum="0" Maximum="100"
-                                 VerticalAlignment="Center"/>
                 </Grid>
             </Border>
         </Grid>
+
+        <!-- ==================== MESSAGES THAT GO AWAY BY THEMSELVES ==================== -->
+        <ItemsControl ItemsSource="{Binding Notices}" Panel.ZIndex="800" Focusable="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="206,0,10,46">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="#F20D1728" BorderBrush="#2F476C" BorderThickness="1" CornerRadius="11" Padding="16,11,10,11" Margin="0,8,0,0" MaxWidth="660" HorizontalAlignment="Center"
+                            Loaded="Notice_Loaded" MouseEnter="Notice_Held" MouseLeave="Notice_Held" IsKeyboardFocusWithinChanged="Notice_FocusChanged">
+                        <DockPanel>
+                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{Binding Tint}" VerticalAlignment="Center" Margin="0,0,13,0"/>
+                            <Button DockPanel.Dock="Right" Content="&#xE711;" FontFamily="{StaticResource IconFont}" Command="{Binding DataContext.CloseNoticeCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                    ToolTip="{Binding DataContext.L_CloseNotice, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{Binding DataContext.L_CloseNotice, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Style="{StaticResource ModernButtonStyle}" Background="Transparent" BorderBrush="Transparent" FontSize="11" Padding="8,7" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            <Button DockPanel.Dock="Right" Content="{Binding ActionText}" Command="{Binding Action}" Visibility="{Binding HasAction, Converter={StaticResource BoolToVis}}"
+                                    Style="{StaticResource ModernButtonStyle}" FontSize="13" Padding="14,7" Margin="18,0,0,0" VerticalAlignment="Center"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="NoticeText" Text="{Binding Text}" FontSize="13.5" Foreground="#F8FAFC" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                                <TextBlock Text="{Binding Detail}" FontSize="12.5" Foreground="#A9B7CB" TextWrapping="Wrap" Margin="0,3,0,0" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
         <!-- ==================== WHAT TO DO WITH NEW PHOTOS ==================== -->
         <Grid x:Name="OfferOverlay" Panel.ZIndex="900" Background="#C804070E" KeyboardNavigation.TabNavigation="Cycle"

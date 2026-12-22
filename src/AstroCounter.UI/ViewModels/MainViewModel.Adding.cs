@@ -40,6 +40,7 @@ public partial class MainViewModel
                 done.SetResult();
             }
         });
+        OnWaitingChanged();
 
         if (!_isWorking) _ = WorkThroughWaitingAsync();
         else if (photoCount > 0)
@@ -55,13 +56,19 @@ public partial class MainViewModel
     private async Task WorkThroughWaitingAsync()
     {
         _isWorking = true;
-        while (_waiting.TryDequeue(out var next)) await next();
+        while (_waiting.TryDequeue(out var next))
+        {
+            OnWaitingChanged();
+            await next();
+        }
+
         _isWorking = false;
     }
 
     /// <summary>Marks the app as busy with photos until the returned object is disposed.</summary>
-    private CancellationToken BeginReading()
+    private CancellationToken BeginReading(string what)
     {
+        BusyText = what;
         _isBatchImporting = true;
         IsLoading = true;
         ProgressValue = 2.0;
@@ -87,7 +94,11 @@ public partial class MainViewModel
     public bool IsAskingAboutPhotos => _offeredPhotos.Count > 0;
     /// <summary>Only one stack is made at a time.</summary>
     public bool CanCombineOffered => _offeredPhotos.Count > 1 && _photo is not { IsStacking: true };
-    internal void OnStackingChanged() => OnPropertyChanged(nameof(CanCombineOffered));
+    internal void OnStackingChanged()
+    {
+        OnPropertyChanged(nameof(CanCombineOffered));
+        OnPropertyChanged(nameof(IsBusyStacking));
+    }
 
     public string OfferTitle => _offeredPhotos.Count == 1
         ? (IsTurkish ? $"'{Path.GetFileName(_offeredPhotos[0])}' ile ne yapalım?" : $"What shall we do with '{Path.GetFileName(_offeredPhotos[0])}'?")
@@ -166,7 +177,7 @@ public partial class MainViewModel
     /// <summary>Adds photos to the list only: no place search, no count, and no large pictures in memory.</summary>
     private async Task ImportToLibraryAsync(List<string> files)
     {
-        var token = BeginReading();
+        var token = BeginReading(B_Reading);
         int added = 0, unreadable = 0;
         try
         {
@@ -245,7 +256,7 @@ public partial class MainViewModel
         if (BlockedByExport()) return;
         var placed = new List<PhotoItem>();
         var notFound = new List<PhotoItem>();
-        var token = BeginReading();
+        var token = BeginReading(B_Placing);
         try
         {
             for (int i = 0; i < photos.Count; i++)
@@ -292,6 +303,7 @@ public partial class MainViewModel
         }
 
         if (text.Length > 0) StatusMessage = text.TrimEnd();
+        ShowPlaced(placed, notFound);
         RefreshPhotoCards();
     }
 }

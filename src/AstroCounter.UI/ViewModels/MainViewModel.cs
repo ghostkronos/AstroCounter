@@ -132,7 +132,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_QuickPresets => IsTurkish ? "HIZLI HAZIR AYARLAR:" : "QUICK PRESETS:";
     public string L_PerPhotoConfidenceHeader => IsTurkish ? "FOTOĞRAF BAZLI HASSASİYET:" : "PER-PHOTO SENSITIVITY:";
     public string L_ActivePhotoLabel => IsTurkish ? "Hedef Fotoğraflar:" : "Target Photos:";
-    public string L_DragReorderHint => IsTurkish ? "💡 Katman sırasını değiştirmek için kartları sürükleyin · Çoklu seçim için tıklayın" : "💡 Drag cards to reorder layers · Click cards to multi-select";
+    public string L_DragReorderHint => IsTurkish ? "Katman sırasını değiştirmek için kartları sürükleyin. Birden çok fotoğraf seçmek için Ctrl ile tıklayın." : "Drag cards to reorder layers. Click with Ctrl to select several.";
     public string L_AnomaliesBadgeLabel => IsTurkish ? "Sıradışı / Anomali:" : "Anomalies:";
     public string L_StackButton => IsTurkish ? "✨ Stackle" : "✨ Stack";
     public string L_StackToolTip => IsTurkish
@@ -332,7 +332,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_MosaicDrawerTitle => IsTurkish ? "Mozaik Kareleri Yönetimi" : "Mosaic Tiles Manager";
     public string L_RemovePanel => IsTurkish ? "Haritadan çıkar (Fotoğraflarım'da kalır)" : "Take off the map (stays in My photos)";
     public string L_TileOpacity => IsTurkish ? "Opaklık" : "Opacity";
-    public string L_EmptyMosaic => IsTurkish ? "Henüz mozaik atlasına eklenmiş kare yok." : "No mosaic tiles added yet.";
+    public string L_EmptyMosaic => IsTurkish ? "Haritada fotoğraf yok. Yukarıdaki Ekle ile koyabilirsiniz." : "No photos on the map. Put some there with Add above.";
 
     public string L_AddToMosaic => IsTurkish ? "Mozaik Atlasına Ekle" : "Add to Mosaic";
     public string L_AddToMosaicToolTip => IsTurkish
@@ -479,8 +479,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ApplyAutoConfidenceCommand = new RelayCommand(ExecuteApplyAutoConfidence, () => _lastDetectionResult != null);
         PerformExportCommand = new RelayCommand(async () => await ExecutePerformExportAsync(), () => (HasLoadedImage || MosaicProject.Count > 0 || _lastDetectionResult != null) && !IsExporting);
         CancelExportCommand = new RelayCommand(() => _exportCts?.Cancel(), () => IsExporting);
-        RemoveMosaicPanelCommand = new RelayCommand(p => ExecuteTakeAway(p as MosaicPanel, fromLibrary: true), _ => !IsExporting);
-        TakeOffMapCommand = new RelayCommand(p => ExecuteTakeAway(p as MosaicPanel, fromLibrary: false), _ => !IsExporting);
+        RemoveMosaicPanelCommand = new RelayCommand(p => TakeAwayPanel(p, fromLibrary: true), _ => !IsExporting);
+        TakeOffMapCommand = new RelayCommand(p => TakeAwayPanel(p, fromLibrary: false), _ => !IsExporting);
         MoveMosaicPanelUpCommand = new RelayCommand(p => ExecuteMoveMosaicPanelUp(p as MosaicPanel));
         MoveMosaicPanelDownCommand = new RelayCommand(p => ExecuteMoveMosaicPanelDown(p as MosaicPanel));
         BringMosaicPanelToFrontCommand = new RelayCommand(p => ExecuteBringMosaicPanelToFront(p as MosaicPanel));
@@ -1675,52 +1675,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand ToggleFeatheredBlendingCommand { get; }
 
 
-    /// <summary>Takes a photo off the map, and with <paramref name="fromLibrary"/> also out of the photo list.</summary>
-    private void ExecuteTakeAway(MosaicPanel? panel, bool fromLibrary)
+    private void TakeAwayPanel(object? panel, bool fromLibrary)
     {
-        if (panel == null || BlockedByExport()) return;
-        string message = fromLibrary ? RemovedMessage(panel) : IsTurkish
-            ? $"'{panel.Name}' haritadan çıkarıldı. Fotoğraflarım'da duruyor."
-            : $"'{panel.Name}' taken off the map. It is still in My photos.";
-        var photo = Library.Find(panel);
-        if (photo != null && !Library.IsOnMap(photo))
-        {
-            // The map does not change, so nothing has to be drawn or counted again.
-            if (fromLibrary) Library.Remove(photo);
-            StatusMessage = message;
-            return;
-        }
-
-        // A running display refresh may still be copying the proxy: drop the reference and let the GC collect it.
-        panel.DisplayBaseSkiaBitmap = null;
-        DetectionOverlay.InvalidatePanelCache(panel.FilePath);
-        if (photo == null) MosaicProject.RemovePanel(panel);
-        else if (fromLibrary) Library.Remove(photo);
-        else Library.TakeOffMap(photo);
-        ResetScanMask();
-        RefreshMosaicProperties();
-
-        if (MosaicProject.Count == 0)
-        {
-            ResetWorkspace();
-            StatusMessage = message;
-            return;
-        }
-
-        CurrentWcs = ResolveCanvasWcs();
-        SolvedCoordinatesText = SolvedCenterText();
-        if (SelectedImagePath == panel.FilePath)
-        {
-            var remaining = MosaicProject.Panels.FirstOrDefault();
-            if (remaining != null)
-            {
-                ExecuteSelectMosaicPanel(remaining);
-            }
-        }
-        OnPropertyChanged(nameof(CanvasWidth));
-        OnPropertyChanged(nameof(CanvasHeight));
-        OnPropertyChanged(nameof(IsRawFlatSingleImageActive));
-        _ = AnalyzeAndSayAsync(message);
+        if (panel is MosaicPanel p && Library.Find(p) is { } photo) TakeAway([photo], fromLibrary);
     }
 
     private string? _changeMessage;
@@ -1733,12 +1690,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (ReferenceEquals(_changeMessage, message) && !_isBatchImporting) StatusMessage = message;
     }
 
-    private string RemovedMessage(MosaicPanel panel) => IsTurkish
-        ? $"'{panel.Name}' kaldırıldı. Dosyanız yerinde duruyor."
-        : $"'{panel.Name}' removed. Your file is untouched.";
-
     private void OnMosaicPanelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(MosaicPanel.IsSelected))
+        {
+            // Whoever changes the selection redraws the map afterwards, once for all photos.
+            OnSelectionChanged();
+            return;
+        }
+
+        if (e.PropertyName is nameof(MosaicPanel.CardBorderBrush) or nameof(MosaicPanel.CardBackground) or nameof(MosaicPanel.CardBorderThickness)) return;
         if (sender is MosaicPanel p)
         {
             // Photos that are only in the list change nothing on the map.
@@ -1904,10 +1865,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void ClearPanelSelection()
     {
-        foreach (var p in MosaicProject.Panels)
-        {
-            p.IsSelected = false;
-        }
+        if (!HasSelection) return;
+        Deselect(Library.Photos);
         SelectedMosaicPanel = null;
         OnPropertyChanged(nameof(ActivePanelDisplayName));
         OnPropertyChanged(nameof(MosaicPanels));
@@ -1947,7 +1906,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         else
         {
-            foreach (var p in MosaicProject.Panels)
+            foreach (var p in Library.Photos.Select(photo => photo.Panel))
             {
                 p.IsSelected = ReferenceEquals(p, panel);
             }
@@ -1971,7 +1930,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _displayContrast = syncPanel.Contrast;
         syncPanel.IsAutoBrightnessEnabled = false;
 
-        if (!string.IsNullOrEmpty(syncPanel.FilePath) && File.Exists(syncPanel.FilePath))
+        // The only photo of the map is shown already; reading it again would only take time.
+        bool isShown = MosaicProject.Count == 1 && ImageBitmap != null && syncPanel.FilePath == _selectedImagePath;
+        if (!isShown && !string.IsNullOrEmpty(syncPanel.FilePath) && File.Exists(syncPanel.FilePath))
         {
             _selectedImagePath = syncPanel.FilePath;
             if (MosaicProject.Count <= 1 || syncPanel.CachedBitmap == null)
@@ -2016,8 +1977,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private void ExecuteSelectMosaicPanel(MosaicPanel? panel)
     {
         if (panel == null) return;
-        bool multi = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0 ||
-                     MosaicProject.Panels.Any(p => p.IsSelected);
+        bool multi = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0;
         SelectAndHighlightPanel(panel, openDrawer: false, toggleMultiSelect: multi);
         if (panel.IsSelected && MosaicProject.Count > 1 && panel.IsSolved && panel.Wcs != null)
         {
@@ -2165,6 +2125,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 _library.Changed += () =>
                 {
                     OnPropertyChanged(nameof(CanUndoRemoval));
+                    DropOutdatedNotices();
                     OnPropertyChanged(nameof(HasMissingPhotos));
                     OnPropertyChanged(nameof(MissingPhotosText));
                     RefreshPhotoCards();
@@ -2322,12 +2283,15 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (BlockedByExport()) return;
         _importCts?.Cancel();
         foreach (var photo in Library.Photos.Where(Library.IsOnMap)) photo.Panel.DisplayBaseSkiaBitmap = null;
+        Deselect(Library.Photos);
+        bool hadPhotos = MosaicProject.Count > 0;
         Library.TakeOffMap(Library.Photos.ToArray());
         MosaicProject.Clear();
         ResetWorkspace();
         StatusMessage = IsTurkish
             ? "Harita boşaltıldı. Fotoğraflarınız Fotoğraflarım'da duruyor."
             : "The map is empty. Your photos are still in My photos.";
+        if (hadPhotos) ShowUndoNotice(StatusMessage);
         _ = RunInTurnAsync(ReadOffMapPhotosAsync);
     }
 
@@ -2914,6 +2878,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _analysisCts = new CancellationTokenSource();
         var token = _analysisCts.Token;
 
+        BusyText = B_Counting;
         IsLoading = true;
         ProgressValue = 0;
         StatusMessage = IsHybridFusionMode
@@ -3349,6 +3314,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private async Task ImportToMapAsync(List<string> valid)
     {
         _isBatchImporting = true;
+        BusyText = B_Reading;
         IsLoading = true;
         ProgressValue = 2.0;
         ResetScanMask();
@@ -3447,14 +3413,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (newlyAdded.Count > 0)
         {
-            foreach (var p in MosaicProject.Panels)
-            {
-                p.IsSelected = false;
-            }
+            Deselect(Library.Photos);
             SelectedMosaicPanel = null;
         }
 
         RefreshMosaicProperties();
+        BusyText = B_Placing;
 
         // Architectural Directive: Concurrently plate solve newly added panels (max 4 parallel workers)
         int solveWorkers = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
@@ -3545,7 +3509,26 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         EndPlaceSearch();
-        if (MosaicProject.Count == 0) return;
+        var added = newlyAdded.Select(Library.Find).OfType<PhotoItem>().ToList();
+        var placed = added.Where(p => p.Panel.IsSolved).ToList();
+        var notFound = added.Where(p => !p.Panel.IsSolved).ToList();
+        if (notFound.Count > 0)
+        {
+            // Without a place in the sky a photo has none on the map either. It stays in the list.
+            ForgetPictures(notFound);
+            Library.LeaveOffMap(notFound);
+            RenewMapAfterTaking(notFound);
+        }
+
+        ShowPlaced(placed, notFound);
+        if (MosaicProject.Count == 0)
+        {
+            StatusMessage = IsTurkish
+                ? "Gökyüzündeki yer bulunamadı; Fotoğraflarım'da duruyor."
+                : "The place in the sky was not found; still in My photos.";
+            return;
+        }
+
         RefreshMosaicProperties();
 
         CurrentWcs = ResolveCanvasWcs();
@@ -3615,6 +3598,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public async Task ExecutePlateSolveAllPanelsAsync()
     {
         if (MosaicProject.Count == 0) return;
+        BusyText = B_Placing;
         IsLoading = true;
         try
         {

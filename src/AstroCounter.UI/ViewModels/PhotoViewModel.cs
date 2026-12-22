@@ -70,11 +70,11 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
         _app.PropertyChanged += OnAppChanged;
 
         BackCommand = new RelayCommand(_app.LeavePhoto);
-        AddToMapCommand = new RelayCommand(() => _ = _app.PlaceOnMapAsync([_photo!]),
+        AddToMapCommand = new RelayCommand(() => _app.AddToMap([_photo!]),
             () => HasPhoto && !IsOnMap && !IsSearching && !_app.IsExporting);
         ShowOnMapCommand = new RelayCommand(() => _app.ShowOnMap(_photo!), () => IsOnMap);
-        TakeOffMapCommand = new RelayCommand(() => _app.TakeOffMapCommand.Execute(_photo!.Panel), () => IsOnMap && !_app.IsExporting);
-        RemoveCommand = new RelayCommand(() => _app.RemoveMosaicPanelCommand.Execute(_photo!.Panel), () => HasPhoto && !_app.IsExporting);
+        TakeOffMapCommand = new RelayCommand(() => _app.TakeAway([_photo!], fromLibrary: false), () => IsOnMap && !_app.IsExporting);
+        RemoveCommand = new RelayCommand(() => _app.TakeAway([_photo!], fromLibrary: true), () => HasPhoto && !_app.IsExporting);
         GoToLightCommand = new RelayCommand(() => Step = PhotoStep.Light, () => HasPhoto);
         GoToPlaceCommand = new RelayCommand(() => Step = PhotoStep.Place, () => HasPhoto);
         ResetLightCommand = new RelayCommand(ResetLight, () => HasLight);
@@ -354,8 +354,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public string L_AddToMap => _app.L_AddToMap;
     public string L_ShowOnMap => _app.L_ShowOnSky;
     public string L_TakeOffMap => _app.L_TakeOffMap;
-    public string L_Remove => _app.L_RemovePhoto;
-    public string L_RemoveToolTip => _app.L_RemovePhotoToolTip;
+    public string L_MoreActions => _app.L_MorePhoto;
 
     // ---------------------------------------------------------------- combine
 
@@ -375,7 +374,13 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public async Task<PhotoItem?> StackFinishedAsync(string? renewId, string path, IReadOnlyList<string> frames, StackRecipe recipe)
     {
         var made = await _app.TakeStackAsync(renewId, path, frames, recipe);
-        if (made == null || !_app.IsPhotoPage || !IsCombineStep) return made;
+        if (made == null) return null;
+        if (!_app.IsPhotoPage || !IsCombineStep)
+        {
+            _app.ShowStackDone(made);
+            return made;
+        }
+
         Show(made);
         if (_picture == null && !_isReading) _ = ReadPictureAsync(made);
         return made;

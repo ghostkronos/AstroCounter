@@ -138,6 +138,16 @@ public sealed class PhotoLibrary(MosaicProject map)
     /// <summary>Takes photos off the map. They stay in the library with their position and settings.</summary>
     public void TakeOffMap(params PhotoItem[] photos) => Take(photos.Where(IsOnMap), fromLibrary: false);
 
+    /// <summary>
+    /// Takes photos off the map whose place turned out to be unknown. Nobody removed them, so there is nothing to undo
+    /// and an earlier removal can still be undone.
+    /// </summary>
+    public void LeaveOffMap(IReadOnlyList<PhotoItem> photos)
+    {
+        foreach (var photo in photos) Map.RemovePanel(photo.Panel);
+        if (photos.Count > 0) Changed?.Invoke();
+    }
+
     /// <summary>Removes photos from the library and the map.</summary>
     public void Remove(params PhotoItem[] photos) => Take(photos, fromLibrary: true);
 

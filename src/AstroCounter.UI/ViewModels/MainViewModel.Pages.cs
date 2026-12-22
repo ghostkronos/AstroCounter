@@ -102,7 +102,11 @@ public partial class MainViewModel
     public string L_ShowOnSky => IsTurkish ? "Haritada göster" : "Show on map";
     public string L_AddToMap => IsTurkish ? "Haritaya ekle" : "Add to map";
     public string L_TakeOffMap => IsTurkish ? "Haritadan çıkar" : "Take off map";
-    public string L_RemovePhoto => IsTurkish ? "Listeden kaldır" : "Remove";
+    public string L_RemovePhoto => IsTurkish ? "Kütüphaneden kaldır" : "Remove from library";
+    public string L_FileStays => IsTurkish ? "dosya silinmez" : "file is kept";
+    public string L_DeleteKey => IsTurkish ? "Delete tuşu" : "Delete key";
+    public string L_SharePhoto => IsTurkish ? "Paylaş" : "Share";
+    public string L_MorePhoto => IsTurkish ? "Diğer işlemler" : "More";
     public string L_RemovePhotoToolTip => IsTurkish
         ? "Fotoğraf listeden ve haritadan çıkar. Diskteki dosya silinmez."
         : "Takes the photo off the list and the map. The file on disk is not deleted.";
@@ -130,6 +134,11 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(LibrarySummary));
         OnPropertyChanged(nameof(HasSeveralOffMap));
         OnPropertyChanged(nameof(L_AddAllToMap));
+        OnPropertyChanged(nameof(OffMapCards));
+        OnPropertyChanged(nameof(HasOffMap));
+        OnPropertyChanged(nameof(HasNoneOffMap));
+        OnPropertyChanged(nameof(L_AddListEmpty));
+        OnSelectionChanged();
     }
 
     private ICommand? _openStackingCommand, _openLightCommand, _openSkyCommand, _showPhotoCommand, _addToMapCommand, _addAllToMapCommand;
@@ -151,20 +160,7 @@ public partial class MainViewModel
     public ICommand ShowPhotoCommand => _showPhotoCommand ??= new RelayCommand(
         p => ShowOnMap(((PhotoCard)p!).Photo), p => p is PhotoCard);
     public ICommand AddToMapCommand => _addToMapCommand ??= new RelayCommand(
-        p => _ = PlaceOnMapAsync([((PhotoCard)p!).Photo]),
-        p => p is PhotoCard { CanGoOnMap: true } card && card.Photo.Panel.PlaceSearch != PlaceSearch.Running && !IsExporting);
+        p => AddToMap([((PhotoCard)p!).Photo]), p => p is PhotoCard card && CanGoOnMap(card.Photo) && !IsExporting);
     public ICommand AddAllToMapCommand => _addAllToMapCommand ??= new RelayCommand(
         () => _ = PlaceOnMapAsync(PhotosOffMap), () => HasSeveralOffMap && !IsExporting);
-
-    internal void ShowOnMap(PhotoItem photo)
-    {
-        // Until it is on the map, its card is all there is to show.
-        Page = Library.IsOnMap(photo) ? AppPage.Sky : AppPage.Photos;
-        if (Page != AppPage.Sky || MosaicProject.Count < 2) return;
-        ClearPanelSelection();
-        ExecuteSelectMosaicPanel(photo.Panel);
-        StatusMessage = photo.Panel.IsSolved
-            ? (IsTurkish ? $"'{photo.Name}' haritada gösteriliyor." : $"Showing '{photo.Name}' on the map.")
-            : (IsTurkish ? $"'{photo.Name}' için gökyüzündeki yer bilinmiyor." : $"The place of '{photo.Name}' in the sky is not known.");
-    }
 }
