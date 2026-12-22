@@ -7,6 +7,8 @@
 
 Gökyüzü fotoğraflarınız için ücretsiz bir Windows programı. Art arda çektiğiniz kareleri birleştirir, yıldızları sayar, fotoğrafın gökyüzünde nereyi gösterdiğini bulur ve hepsini kendi gök haritanızda toplar. Başlamak için gökbilim bilmeniz gerekmez.
 
+**[Son sürümü indirin](https://github.com/ghostkronos/AstroCounter/releases/latest)**, [Kurulum](#kurulum), [İlk adımlar](#i̇lk-adımlar), [Sık sorulanlar](#sık-sorulanlar), [Kaynak koddan derleme](#kaynak-koddan-derleme)
+
 ![Başlangıç sayfası](assets/screenshots/v2/tr_01_start.png)
 
 *Ekran görüntülerindeki gökyüzü fotoğrafları gerçek yıldız kataloğundan çizilmiştir.*
@@ -15,7 +17,7 @@ Gökyüzü fotoğraflarınız için ücretsiz bir Windows programı. Art arda ç
 
 **Kareleri birleştirin.** Aynı yerin birçok karesini verin; program onları yıldızlara göre hizalar, uydu izlerini ayıklar, kumlanmayı azaltır. Araya karışan dark kareleri kendisi tanır, kenar kararmasını ve şehir ışığını giderir. Çok karanlık çıkmış kareleri önce aydınlatır.
 
-**Fotoğraflarınız bir arada dursun.** Eklediğiniz her fotoğraf Fotoğraflarım'da kalır ve çalışmanız kendiliğinden kaydedilir. Asıl dosyalarınız hiç değiştirilmez ve silinmez.
+**Fotoğraflarınız bir arada dursun.** Eklediğiniz her fotoğraf Fotoğraflarım'da kalır ve çalışmanız kendiliğinden kaydedilir: yerler ve sayımlar sonraki açılışta hazırdır, yalnızca siz isteyince yeniden hesaplanır. Birleştirilmiş bir fotoğrafın altında hangi karelerden oluştuğunu görürsünüz. Asıl dosyalarınız hiç değiştirilmez ve silinmez.
 
 ![Fotoğraflarım](assets/screenshots/v2/tr_02_photos.png)
 
@@ -52,6 +54,18 @@ Başka bir şey kurmanız gerekmez. Paketler imzalı olmadığı için Windows i
 
 **Açılan dosyalar:** DNG, FITS, TIFF, PNG, JPG, BMP. CR2, NEF ve ARW henüz açılmaz; önce DNG'ye çevirin.
 
+**Bilgisayar:** Kurulu program yaklaşık 550 MB yer kaplar. DirectX 12 destekli, en az 2 GB belleği olan bir ekran kartı birleştirmeyi hızlandırır; yoksa program işlemciyle çalışır. İnternet yalnızca güncellemeler için kullanılır, fotoğraflarınız bilgisayarınızdan çıkmaz.
+
+**Kaldırmak:** Kurulumlu sürümü Windows Ayarları'ndaki uygulama listesinden kaldırın, kurulumsuz sürümde klasörü silin. Kütüphaneniz `%LOCALAPPDATA%\AstroCounter` klasöründe kalır; onu da istemiyorsanız ayrıca silin. Asıl fotoğraf dosyalarınız bu klasörde değildir.
+
+## İlk adımlar
+
+1. **Fotoğraf ekleyin.** Dosyayı ya da klasörü pencereye bırakın. Aynı yerin birçok karesini çektiyseniz önce **Kareleri birleştir** ile tek fotoğraf yapın. Birleştirme sonucu haritaya siz isteyince eklenir.
+2. **Fotoğrafı açın.** Fotoğraflarım'da üstüne tıklayın. Alttaki şeritte sırayla Birleştir, Işık, Yerini bul, Cisimler, Sayım ve Paylaş vardır; istediğinizden başlayabilirsiniz.
+3. **Gökyüzünüzde görün.** Yeri bulunan fotoğrafı haritaya ekleyin. Düz harita ile gök küresi arasında üstteki düğmelerle geçin, bir yıldıza ya da cisme tıklayıp bilgisini okuyun.
+
+**Daha iyi sonuç için:** Üçayak ve zamanlayıcı kullanın. Parlak bir yıldıza elle netleyin. Tek uzun poz yerine çok sayıda kısa kare çekin. Olanak varsa DNG kaydedin; sönük yıldızlar JPG'de kaybolur.
+
 Programdaki **Yardım** sayfasında (F1) ilk adımlar, çekim önerileri, sık karşılaşılan sorunlar, sözlük ve klavye kısayolları vardır.
 
 ## Stellarium ile kullanma
@@ -59,6 +73,18 @@ Programdaki **Yardım** sayfasında (F1) ilk adımlar, çekim önerileri, sık k
 Gökyüzüm sayfasında yan paneldeki Katmanlar bölümünden **Stellarium'a bağlan**'a basın. Program, Stellarium'un Uzaktan Kontrol eklentisini açar, eski ayarların bir kopyasını saklar ve Stellarium'u başlatır.
 
 Elle nasıl yapılır, bağlanmazsa ne yapmalı, tam olarak ne değişir: [AstroCounter ve Stellarium](docs/stellarium.tr.md).
+
+## Sık sorulanlar
+
+**Fotoğrafın yeri bulunamadı.** En sık nedenler çok az yıldız, bulut, bulanıklık ya da kadrajın çoğunu ağaç ve binaların kaplamasıdır. Aynı yerin birkaç karesini birleştirmek çoğu zaman yardımcı olur.
+
+**Yıldız sayısı çok fazla ya da çok az.** Fotoğrafın Sayım bölümünde hassasiyeti değiştirin; ağaç, lamba ya da tarih yazısı varsa o alanı dışarıda bırakın.
+
+**Fotoğraf listede ama dosyası bulunamıyor.** Dosya taşınmış ya da adı değişmiştir. **Dosyayı bul**'a basıp yeni yerini gösterin.
+
+**Yanlışlıkla kaldırdım.** Ctrl+Z ile geri alın.
+
+**Bir hata gördüm.** [Yeni bir issue açın](https://github.com/ghostkronos/AstroCounter/issues/new) ve ne yaparken olduğunu yazın. Hataların kaydı `%LOCALAPPDATA%\AstroCounter\errors.log` dosyasındadır. İçinde klasör adları geçebilir; eklemeden önce bakın.
 
 ## Nasıl çalışır?
 
