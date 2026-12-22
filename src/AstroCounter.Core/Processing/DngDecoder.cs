@@ -1,6 +1,7 @@
 namespace AstroCounter.Core.Processing;
 
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.InteropServices;
 using ImageMagick;
@@ -43,6 +44,36 @@ public static class DngDecoder
         catch (MagickException ex)
         {
             throw new InvalidDataException($"DNG dosyası açılamadı: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>A DNG is a TIFF file that names its DNG version in the first directory.</summary>
+    internal static bool IsDng(string filePath)
+    {
+        const int dngVersion = 50706;
+        try
+        {
+            using var file = File.OpenRead(filePath);
+            var head = new byte[8];
+            if (file.ReadAtLeast(head, 8, throwOnEndOfStream: false) < 8 || head[0] != head[1] || head[0] is not ((byte)'I' or (byte)'M')) return false;
+            bool little = head[0] == 'I';
+            int Short(ReadOnlySpan<byte> b) => little ? BinaryPrimitives.ReadUInt16LittleEndian(b) : BinaryPrimitives.ReadUInt16BigEndian(b);
+            if (Short(head.AsSpan(2)) != 42) return false;
+
+            file.Position = little ? BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(4)) : BinaryPrimitives.ReadUInt32BigEndian(head.AsSpan(4));
+            var entry = new byte[12];
+            if (file.ReadAtLeast(entry.AsSpan(0, 2), 2, throwOnEndOfStream: false) < 2) return false;
+            for (int left = Short(entry); left > 0; left--)
+            {
+                if (file.ReadAtLeast(entry, 12, throwOnEndOfStream: false) < 12) return false;
+                if (Short(entry) == dngVersion) return true;
+            }
+
+            return false;
+        }
+        catch (IOException)
+        {
+            return false;
         }
     }
 

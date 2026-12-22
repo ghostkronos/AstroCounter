@@ -75,6 +75,12 @@ public class HybridPlateSolver : IPlateSolver
 
         bool tr = CataloguePlateSolver.UseTurkishLanguage;
         var whole = await Task.Run(() => LockWholeFrame(imagePath, refined, result.Wcs, detectedStars, ct), ct);
+        if (whole is { Pairs: 0 })
+        {
+            // The place is right, but every correction put the stars further off.
+            return result;
+        }
+
         if (whole is { } locked && locked.Pairs > (report?.MatchedStars ?? 0))
         {
             return result with
@@ -105,42 +111,60 @@ public class HybridPlateSolver : IPlateSolver
     }
 
     /// <summary>
-    /// Starts from the refined solution, or from the plain one. A wide lens may be a fisheye, whose corners no
+    /// Locks the photo from the refined and the plain solution. A wide lens may be a fisheye, whose corners no
     /// correction of a straight lens reaches, and a solution from a few stars may be too far off at the edge to start
-    /// from. Then the lens is learnt anew from the middle outwards, and the version that puts most stars in place wins.
+    /// from; then the lens is learnt anew from the middle outwards. What agrees best with the stars from the middle to
+    /// the corners wins. That may be the plain solution itself, returned with no pairs; null keeps the refined one.
     /// </summary>
     private static (WcsMatrix Wcs, int Pairs, double MedianError)? LockWholeFrame(
         string imagePath, WcsMatrix refined, WcsMatrix plain, IReadOnlyList<AstrophotographyObject>? detected, CancellationToken ct)
     {
         var stars = detected is { Count: >= WholeFrameLock.MinPairs } ? detected : WholeFrameLock.Detect(imagePath, plain.ImageWidth, plain.ImageHeight, ct);
         if (stars.Count < WholeFrameLock.MinPairs) return null;
-        var best = WholeFrameLock.Refine(imagePath, refined, stars, ct)
-            ?? (ReferenceEquals(refined, plain) ? null : WholeFrameLock.Refine(imagePath, plain, stars, ct));
 
         double half = Math.Sqrt(((double)plain.ImageWidth * plain.ImageWidth) + ((double)plain.ImageHeight * plain.ImageHeight)) / 2;
         bool wide = half * plain.PixelScaleArcsec / 3600.0 > WideLensDegrees;
-        if (best != null && !wide) return best;
-
-        var bright = StarPatternPlateSolver.ExtractCandidateStarSets(imagePath, plain.ImageWidth, plain.ImageHeight, null, 300);
-        var middle = best?.Wcs ?? plain;
-        foreach (var projection in wide ? new[] { SkyProjection.Rectilinear, SkyProjection.Fisheye } : [SkyProjection.Rectilinear])
+        List<List<StarPatternPlateSolver.DetectedStar>>? bright = null;
+        foreach (double loosen in new[] { 1.0, 3.0 })
         {
-            var start = middle.WithProjection(projection);
-            foreach (var set in bright)
+            var locks = new List<(WcsMatrix Wcs, int Pairs, double MedianError)>();
+            foreach (bool bySize in new[] { false, true })
             {
-                if (SkyPatternFinder.Grow(set.Select(s => (s.X, s.Y)).ToArray(), start) is not { } grown) continue;
-                if (WholeFrameLock.Refine(imagePath, grown, stars, ct) is not { } other) continue;
-                if (best == null || Better(other, best.Value)) best = other;
+                if ((WholeFrameLock.Refine(imagePath, refined, stars, ct, loosen, bySize)
+                    ?? (ReferenceEquals(refined, plain) ? null : WholeFrameLock.Refine(imagePath, plain, stars, ct, loosen, bySize))) is not { } first) continue;
+                locks.Add(first);
                 break;
             }
+
+            if (locks.Count == 0 || wide)
+            {
+                bright ??= StarPatternPlateSolver.ExtractCandidateStarSets(imagePath, plain.ImageWidth, plain.ImageHeight, null, 300);
+                var middle = locks.Count > 0 ? locks[0].Wcs : plain;
+                foreach (var projection in wide ? new[] { SkyProjection.Rectilinear, SkyProjection.Fisheye } : [SkyProjection.Rectilinear])
+                {
+                    var start = middle.WithProjection(projection);
+                    foreach (var set in bright)
+                    {
+                        if (SkyPatternFinder.Grow(set.Select(s => (s.X, s.Y)).ToArray(), start) is not { } grown) continue;
+                        if (WholeFrameLock.Refine(imagePath, grown, stars, ct, loosen) is not { } other) continue;
+                        locks.Add(other);
+                        break;
+                    }
+                }
+            }
+
+            if (locks.Count == 0) continue;
+
+            // Most lenses are straight, so a fisheye has to be clearly better.
+            double Agreement(WcsMatrix w) => WholeFrameLock.Agreement(w, stars, loosen) - (w.Projection == SkyProjection.Fisheye ? 0.02 : 0);
+            var (best, agreement) = locks.Select(l => (l, Agreement(l.Wcs))).MaxBy(l => l.Item2);
+            double before = Agreement(plain);
+            if (agreement > before && (ReferenceEquals(refined, plain) || agreement > Agreement(refined))) return best;
+            if (loosen > 1) return ReferenceEquals(refined, plain) || Agreement(refined) > before ? null : (plain, 0, 0);
         }
 
-        return best;
+        return null;
     }
-
-    /// <summary>Clearly more stars in place wins; with about as many, the lens that puts them there more exactly.</summary>
-    private static bool Better((WcsMatrix Wcs, int Pairs, double MedianError) a, (WcsMatrix Wcs, int Pairs, double MedianError) b)
-        => a.Pairs > b.Pairs * 1.05 || (a.Pairs > b.Pairs * 0.95 && a.MedianError < b.MedianError);
 
     /// <summary>From here to the corner, straight and fisheye lenses differ by more than a correction can take up.</summary>
     private const double WideLensDegrees = 30.0;
