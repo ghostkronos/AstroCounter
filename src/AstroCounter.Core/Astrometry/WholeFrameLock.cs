@@ -133,7 +133,7 @@ internal static class WholeFrameLock
     }
 
     /// <summary>Pairs that are each other's nearest neighbour.</summary>
-    private static List<(int C, int S)> Match((double X, double Y)[] sky, (double X, double Y)[] photo, double reach)
+    internal static List<(int C, int S)> Match((double X, double Y)[] sky, (double X, double Y)[] photo, double reach)
     {
         static int[] Nearest((double X, double Y)[] from, (double X, double Y)[] to, double reach)
         {
