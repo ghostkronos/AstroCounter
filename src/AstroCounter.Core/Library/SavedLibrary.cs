@@ -25,7 +25,8 @@ public sealed record SavedSettings(
     bool SphereView = false,
     bool HarmonizeSkyTone = true,
     DetectionEngineMode Engine = DetectionEngineMode.HybridFusion,
-    AppPage Page = AppPage.Start);
+    AppPage Page = AppPage.Start,
+    SkyLayers Layers = SkyLayers.Usual);
 
 /// <summary>The pages of the menu, and the photo page, which opens from them. The last one of the menu opens again at the next start.</summary>
 public enum AppPage { Start, Photos, Sky, Learn, Photo }

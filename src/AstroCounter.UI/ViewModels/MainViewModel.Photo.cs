@@ -102,7 +102,7 @@ public partial class MainViewModel
     private bool _isSkyPanelOpen = true;
     private ICommand? _toggleSkyPanelCommand;
 
-    public bool IsSkyPanelOpen { get => _isSkyPanelOpen; set => SetProperty(ref _isSkyPanelOpen, value); }
+    public bool IsSkyPanelOpen { get => _isSkyPanelOpen; set { if (SetProperty(ref _isSkyPanelOpen, value)) OnPropertyChanged(nameof(ShownLayers)); } }
     public ICommand ToggleSkyPanelCommand => _toggleSkyPanelCommand ??= new RelayCommand(() => IsSkyPanelOpen = !IsSkyPanelOpen);
 
     public SkyTab SkyTab
@@ -115,6 +115,7 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(IsSkyLayersTab));
             OnPropertyChanged(nameof(IsSkyCountTab));
             OnPropertyChanged(nameof(IsSkyExportTab));
+            OnPropertyChanged(nameof(ShownLayers));
             if (value != SkyTab.Count) Tool = ScanTool.Pan;
             if (value != SkyTab.Export) return;
             SyncDefaultCustomDimensions();

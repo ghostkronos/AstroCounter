@@ -21,6 +21,7 @@ public partial class MainViewModel
     public string StackingText { get => _stackingText; internal set => SetProperty(ref _stackingText, value); }
 
     public bool IsSkyOpening => IsPlaceholderVisible && IsLoading;
+    public bool HasSkyPhotos => !IsPlaceholderVisible;
     public bool IsSkyEmpty => IsPlaceholderVisible && !IsLoading && Is2DViewActive && !IsAddListOpen;
     public string L_SkyOpening => IsTurkish ? "Gökyüzünüz açılıyor" : "Opening your sky";
     /// <summary>A panel takes the right side of the page, so what lies over the page moves beside it.</summary>
@@ -50,6 +51,7 @@ public partial class MainViewModel
         {
             OnPropertyChanged(nameof(IsSkyOpening));
             OnPropertyChanged(nameof(IsSkyEmpty));
+            OnPropertyChanged(nameof(HasSkyPhotos));
         }
 
         if (name is nameof(IsSkyPage) or nameof(IsSkyPanelOpen) or nameof(IsPhotoPage)) OnPropertyChanged(nameof(IsSidePanelShown));

@@ -668,10 +668,12 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public IReadOnlyList<SelectionRegion> Regions => IsCountStep ? _regions : [];
     public Point? MarkerPixel => IsObjectsStep && _object != null && Wcs is { } wcs && wcs.EquatorialToPixel(_object.Coordinates, out double x, out double y)
         ? new Point(x, y) : null;
-    public string? MarkerLabel => _object?.CommonName;
+    public CataloguePlateSolver.AstronomicalTarget? ShownObject => IsObjectsStep ? _object : null;
+    public SkyLayers ShownLayers => (ShowConstellations ? SkyLayers.Constellations | SkyLayers.ConstellationNames : 0) | (ShowStarNames ? SkyLayers.Stars | SkyLayers.StarNames : 0)
+        | (ShowDeepSky ? SkyLayers.DeepSky : 0) | (ShowGrid ? SkyLayers.Grid : 0) | (ShowMarks ? SkyLayers.Counted : 0);
 
     private void RefreshLayers() => Notify(nameof(Wcs), nameof(ShowConstellations), nameof(ShowStarNames), nameof(ShowDeepSky), nameof(ShowGrid),
-        nameof(ShowMarks), nameof(Marks), nameof(Regions), nameof(MarkerLabel), nameof(MarkerPixel),
+        nameof(ShowMarks), nameof(Marks), nameof(Regions), nameof(ShownLayers), nameof(ShownObject),
         nameof(WantsConstellations), nameof(WantsStarNames), nameof(WantsDeepSky), nameof(WantsGrid), nameof(WantsMarks),
         nameof(SharesMarks), nameof(SharesConstellations), nameof(SharesDeepSky), nameof(SharesGrid));
 

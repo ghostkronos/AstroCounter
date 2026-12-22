@@ -76,15 +76,13 @@ public partial class MainWindow : Window
             {
                 if (Dispatcher.CheckAccess())
                 {
-                    Overlay.InvalidateVisual();
-                    SphereControl.RebuildSoon();
+                    RedrawMap();
                 }
                 else
                 {
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
-                        Overlay.InvalidateVisual();
-                        SphereControl.RebuildSoon();
+                        RedrawMap();
                     }));
                 }
             };
@@ -98,8 +96,32 @@ public partial class MainWindow : Window
         SphereControl.PanelClicked += SelectOnMap;
         SphereControl.PanelRightClicked += panel => PhotoMenu.Open(SphereControl, panel);
 
+        BindMarks(Sky.SkyMarks.LayersProperty, nameof(MainViewModel.ShownLayers));
+        BindMarks(Sky.SkyMarks.ObjectsProperty, nameof(MainViewModel.VisibleObjects));
+        BindMarks(Sky.SkyMarks.PanelsProperty, nameof(MainViewModel.MosaicPanels));
+        BindMarks(Sky.SkyMarks.WcsProperty, nameof(MainViewModel.CurrentWcs));
+        BindMarks(Sky.SkyMarks.TargetProperty, nameof(MainViewModel.SelectedCatalogueTarget));
+        void BindMarks(DependencyProperty property, string path) => SphereControl.Marks.SetBinding(property, new System.Windows.Data.Binding("DataContext." + path) { Source = this });
+
         ApplyToolCursor();
         Loaded += (_, _) => _ = Vm?.OpenLibraryAsync(AstroCounter.Core.Library.LibraryStore.DefaultFolder);
+    }
+
+    private void RedrawMap()
+    {
+        Overlay.InvalidateVisual();
+        FlatMarks.Refresh();
+        SphereControl.RebuildSoon();
+    }
+
+    /// <summary>The marks stand still on the screen, so they are told how the map lies under them.</summary>
+    private void ShowFlatMarks()
+    {
+        double w = ViewerScrollViewer.ActualWidth, h = ViewerScrollViewer.ActualHeight;
+        if (Vm is not { Is2DViewActive: true } vm || w < 8 || h < 8 || !Overlay.IsDescendantOf(ViewerScrollViewer)) return;
+        var map = Sky.SkyView.MatrixOf(p => Overlay.TranslatePoint(p, ViewerScrollViewer));
+        if (!map.HasInverse) return;
+        FlatMarks.View = vm.ActiveEquirectangularProjection is { } sky ? new Sky.FlatView(sky, map, w, h) : new Sky.PhotoView(null, vm.CanvasWidth, vm.CanvasHeight, map, w, h);
     }
 
     /// <summary>The frame of the window is as dark as the app. Older versions of Windows leave it as it is.</summary>
@@ -231,6 +253,8 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(e.PropertyName))
         {
             SphereControl.RefreshLocalization();
+            FlatMarks.Close();
+            FlatMarks.Refresh();
             return;
         }
         switch (e.PropertyName)
@@ -504,6 +528,8 @@ public partial class MainWindow : Window
 
             Vm.OnViewportMoved(centerPxX, centerPxY, visibleH, notifyStellarium);
         }
+
+        ShowFlatMarks();
     }
 
     private void FitToView(bool glides = false)
@@ -638,6 +664,8 @@ public partial class MainWindow : Window
             }
         }
 
+        if (!_isPanning && Vm?.Tool == ScanTool.Pan) ViewerScrollViewer.Cursor = FlatMarks.Point(e.GetPosition(ViewerScrollViewer)) ? Cursors.Hand : Cursors.Arrow;
+
         if (_isPanning)
         {
             var currentPoint = e.GetPosition(ViewerScrollViewer);
@@ -667,7 +695,7 @@ public partial class MainWindow : Window
             _isPanning = false;
             ApplyToolCursor();
             ViewerScrollViewer.ReleaseMouseCapture();
-            if (_isClick) SelectOnMap(Overlay.HitTestPanelAtCanvasPoint(e.GetPosition(Overlay)));
+            if (_isClick && !FlatMarks.Click(e.GetPosition(ViewerScrollViewer))) SelectOnMap(Overlay.HitTestPanelAtCanvasPoint(e.GetPosition(Overlay)));
             _isClick = false;
             return;
         }
@@ -783,6 +811,12 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape)
         {
             CancelDrawing();
+            if (FlatMarks.Close() | SphereControl.Marks.Close())
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (Vm is { IsPhotosPage: true } or { IsSkyPage: true }) Vm.ClearPanelSelection();
             e.Handled = true;
         }
