@@ -2,6 +2,22 @@ namespace AstroCounter.Core.Astrometry;
 
 using System;
 
+/// <summary>How a lens lays the sky on the sensor before its small errors are corrected.</summary>
+public enum SkyProjection
+{
+    /// <summary>
+    /// Straight lines stay straight. Without lens terms the picture is drawn together beyond 40 degrees off the centre,
+    /// so that a map of the sky does not grow without end.
+    /// </summary>
+    Map,
+
+    /// <summary>Straight lines stay straight, out to the edge: every normal, wide and telephoto lens.</summary>
+    Rectilinear,
+
+    /// <summary>The distance from the centre grows with the angle, as in a fisheye lens.</summary>
+    Fisheye,
+}
+
 /// <summary>
 /// Implements standard Astronomical World Coordinate System (WCS) gnomonic (TAN) projection.
 /// Maps 2D pixel coordinates (X, Y) to celestial Right Ascension and Declination (RA, Dec),
@@ -20,6 +36,7 @@ public class WcsMatrix
     public double RadialDistortionK2 { get; }
     public ThinPlateSplineWarp? SplineWarp { get; }
     public bool IsFlippedHorizontally { get; }
+    public SkyProjection Projection { get; }
 
     // Derived CD matrix elements (degrees per pixel)
     private readonly double _cd11;
@@ -43,7 +60,8 @@ public class WcsMatrix
         double radialDistortionK1 = 0.0,
         double radialDistortionK2 = 0.0,
         ThinPlateSplineWarp? splineWarp = null,
-        bool isFlippedHorizontally = false)
+        bool isFlippedHorizontally = false,
+        SkyProjection projection = SkyProjection.Map)
     {
         CenterCoordinates = centerCoordinates;
         ReferencePixelX = referencePixelX;
@@ -56,6 +74,7 @@ public class WcsMatrix
         RadialDistortionK2 = radialDistortionK2;
         SplineWarp = splineWarp;
         IsFlippedHorizontally = isFlippedHorizontally;
+        Projection = projection;
         _normRadius = Math.Max(1.0, 0.5 * Math.Sqrt(((double)imageWidth * imageWidth) + ((double)imageHeight * imageHeight)));
 
         // Pixel scale in degrees
@@ -109,7 +128,8 @@ public class WcsMatrix
             RadialDistortionK1,
             RadialDistortionK2,
             spline,
-            flipped);
+            flipped,
+            Projection);
     }
 
     /// <summary>
@@ -137,8 +157,48 @@ public class WcsMatrix
             RadialDistortionK1,
             RadialDistortionK2,
             SplineWarp,
-            IsFlippedHorizontally);
+            IsFlippedHorizontally,
+            Projection);
     }
+
+    /// <summary>The same place and lens type with other lens corrections.</summary>
+    internal WcsMatrix WithLens(double k1, double k2, ThinPlateSplineWarp? spline) => new(
+        CenterCoordinates, ReferencePixelX, ReferencePixelY, PixelScaleArcsec, RotationDegrees, ImageWidth, ImageHeight,
+        k1, k2, spline, IsFlippedHorizontally, Projection);
+
+    /// <summary>
+    /// The plane that lens corrections are measured in. A solution with corrections is never drawn together at the
+    /// edge, so the plane without them must not be either.
+    /// </summary>
+    internal WcsMatrix IdealPlane() => new(
+        CenterCoordinates, ReferencePixelX, ReferencePixelY, PixelScaleArcsec, RotationDegrees, ImageWidth, ImageHeight,
+        isFlippedHorizontally: IsFlippedHorizontally,
+        projection: Projection == SkyProjection.Map ? SkyProjection.Rectilinear : Projection);
+
+    /// <summary>
+    /// The same place seen by a lens of another type, without lens corrections. Place, scale and turn are read off in
+    /// the middle of the photo, where all lenses agree; the rest of this solution may be bent to fit its own lens.
+    /// </summary>
+    internal WcsMatrix WithProjection(SkyProjection projection)
+    {
+        double cx = ImageWidth / 2.0, cy = ImageHeight / 2.0, step = 0.05 * ImageWidth;
+        var middle = PixelToEquatorial(cx, cy);
+        var beside = PixelToEquatorial(cx + step, cy);
+        WcsMatrix Turned(double scale, double turn) => new(
+            middle, cx, cy, scale, turn, ImageWidth, ImageHeight, isFlippedHorizontally: IsFlippedHorizontally, projection: projection);
+        double Miss(WcsMatrix w) => w.EquatorialToPixel(beside, out double x, out double y) ? Math.Pow(x - cx - step, 2) + Math.Pow(y - cy, 2) : double.MaxValue;
+
+        var same = Turned(PixelScaleArcsec, RotationDegrees);
+        if (!same.EquatorialToPixel(beside, out double px, out double py)) return same;
+        double scale = PixelScaleArcsec * Math.Sqrt(((px - cx) * (px - cx)) + ((py - cy) * (py - cy))) / step;
+        double off = Math.Atan2(py - cy, px - cx) * 180.0 / Math.PI;
+        var one = Turned(scale, RotationDegrees + off);
+        var other = Turned(scale, RotationDegrees - off);
+        return Miss(one) <= Miss(other) ? one : other;
+    }
+
+    private bool DrawsEdgeTogether => Projection == SkyProjection.Map
+        && Math.Abs(RadialDistortionK1) < 1e-7 && Math.Abs(RadialDistortionK2) < 1e-7 && SplineWarp == null;
 
     /// <summary>
     /// Computes the 4 corners in celestial coordinates (RA, Dec) in counter-clockwise order:
@@ -204,7 +264,7 @@ public class WcsMatrix
         double eta = etaDeg * (Math.PI / 180.0);
 
         // EquatorialToPixel softens the projection beyond 40° off-axis; undo the same blend here.
-        if (Math.Abs(RadialDistortionK1) < 1e-7 && Math.Abs(RadialDistortionK2) < 1e-7 && SplineWarp == null)
+        if (DrawsEdgeTogether)
         {
             double radius = Math.Sqrt((xi * xi) + (eta * eta));
             double offAxis = InvertBlendedRadius(radius);
@@ -230,9 +290,19 @@ public class WcsMatrix
         // Tangent North basis uEta = (-sinD0 * cosA0, -sinD0 * sinA0, cosD0)
         // V = r0 + xi * uXi + eta * uEta
         // Singularity-free across celestial poles (Dec -> +/-90 deg).
-        double vx = (cosD0 * cosA0) - (xi * sinA0) - (eta * sinD0 * cosA0);
-        double vy = (cosD0 * sinA0) + (xi * cosA0) - (eta * sinD0 * sinA0);
-        double vz = sinD0 + (eta * cosD0);
+        double along = 1.0;
+        if (Projection == SkyProjection.Fisheye)
+        {
+            double angle = Math.Min(Math.PI, Math.Sqrt((xi * xi) + (eta * eta)));
+            double s = angle < 1e-9 ? 1.0 : Math.Sin(angle) / angle;
+            along = Math.Cos(angle);
+            xi *= s;
+            eta *= s;
+        }
+
+        double vx = (along * cosD0 * cosA0) - (xi * sinA0) - (eta * sinD0 * cosA0);
+        double vy = (along * cosD0 * sinA0) + (xi * cosA0) - (eta * sinD0 * sinA0);
+        double vz = (along * sinD0) + (eta * cosD0);
 
         double raRad = Math.Atan2(vy, vx);
         double hyp = Math.Sqrt((vx * vx) + (vy * vy));
@@ -240,6 +310,9 @@ public class WcsMatrix
 
         return CelestialCoordinates.FromRadians(raRad, decRad);
     }
+
+    /// <summary>A fisheye sees a little behind itself; 100 degrees off the centre is taken as its limit.</summary>
+    private const double FisheyeEdgeCos = -0.174;
 
     private const double BlendStartCos = 0.766;
 
@@ -295,7 +368,7 @@ public class WcsMatrix
         double dRa = a - a0;
 
         double cosC = (sinD0 * sinD) + (cosD0 * cosD * Math.Cos(dRa));
-        if (cosC <= 0.01)
+        if (cosC <= (Projection == SkyProjection.Fisheye ? FisheyeEdgeCos : 0.01))
         {
             // Point is on or behind the horizon of the tangent plane
             x = 0;
@@ -308,9 +381,15 @@ public class WcsMatrix
         // smoothly transition from Gnomonic (1/cosC) toward Stereographic (2/(1+cosC)) to prevent
         // hyperbolic horizon blow-up on 2D mosaic canvases while keeping narrow/medium fields 100% exact TAN.
         double denom = cosC;
-        if (Math.Abs(RadialDistortionK1) < 1e-7 && Math.Abs(RadialDistortionK2) < 1e-7 && SplineWarp == null)
+        if (DrawsEdgeTogether)
         {
             denom = BlendedDenominator(cosC);
+        }
+
+        if (Projection == SkyProjection.Fisheye)
+        {
+            double angle = Math.Acos(Math.Clamp(cosC, -1.0, 1.0));
+            denom = angle < 1e-9 ? 1.0 : Math.Sin(angle) / angle;
         }
 
         double xi = (cosD * Math.Sin(dRa)) / denom;

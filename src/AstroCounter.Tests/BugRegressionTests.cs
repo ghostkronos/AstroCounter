@@ -212,11 +212,12 @@ public class BugRegressionTests
     }
 
     [Theory]
-    [InlineData(1, 64, 48)]
-    [InlineData(6, 48, 64)]
-    public void LoadImage_DevelopsDngAtSensorSizeAndAppliesOrientationOnce(int orientation, int width, int height)
+    [InlineData(1, 64, 48, ".dng")]
+    [InlineData(6, 48, 64, ".dng")]
+    [InlineData(6, 48, 64, ".tif")] // some stacking programs name their raw files so
+    public void LoadImage_DevelopsDngAtSensorSizeAndAppliesOrientationOnce(int orientation, int width, int height, string extension)
     {
-        string path = Path.Combine(Path.GetTempPath(), $"astro_{Guid.NewGuid():N}.dng");
+        string path = Path.Combine(Path.GetTempPath(), $"astro_{Guid.NewGuid():N}{extension}");
         try
         {
             WriteBayerDng(path, 64, 48, orientation);

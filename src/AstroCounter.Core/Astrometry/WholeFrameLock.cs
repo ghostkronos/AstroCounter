@@ -15,23 +15,26 @@ using AstroCounter.Core.Stacking;
 /// </summary>
 internal static class WholeFrameLock
 {
-    private const int MinPairs = 40;
+    internal const int MinPairs = 40;
 
-    /// <summary>Returns null when the evidence is too thin to improve on the given solution.</summary>
+    /// <summary>
+    /// Returns null when the evidence is too thin to improve on the given solution. Limits are meant for a photo of
+    /// 12 megapixels and grow with larger ones; <paramref name="loosen"/> widens them for stars drawn out to trails.
+    /// <paramref name="bySize"/> takes the largest stars for the brightest ones, not those that stand out most.
+    /// </summary>
     public static (WcsMatrix Wcs, int Pairs, double MedianError)? Refine(
-        string imagePath, WcsMatrix start, IReadOnlyList<AstrophotographyObject>? detected, CancellationToken ct)
+        string imagePath, WcsMatrix start, IReadOnlyList<AstrophotographyObject>? detected, CancellationToken ct, double loosen = 1, bool bySize = false)
     {
         int w = start.ImageWidth, h = start.ImageHeight;
         var stars = (detected is { Count: >= MinPairs } ? detected : Detect(imagePath, w, h, ct))
-            .Where(s => s.Snr > 0).OrderByDescending(s => s.Snr).Select(s => (X: (double)s.CenterX, Y: (double)s.CenterY)).ToArray();
+            .Where(s => s.Snr > 0).OrderByDescending(s => bySize ? Size(s) : s.Snr).Select(s => (X: (double)s.CenterX, Y: (double)s.CenterY)).ToArray();
         if (stars.Length < MinPairs) return null;
 
         // The model runs from the ideal, undistorted frame to the photo.
-        var ideal = new WcsMatrix(
-            start.CenterCoordinates, start.ReferencePixelX, start.ReferencePixelY, start.PixelScaleArcsec, start.RotationDegrees,
-            w, h, isFlippedHorizontally: start.IsFlippedHorizontally);
+        var ideal = start.IdealPlane();
         var centre = start.PixelToEquatorial(w / 2.0, h / 2.0);
         double diagonal = Math.Sqrt(((double)w * w) + ((double)h * h));
+        double pixel = PixelUnit(w, h) * loosen;
         double radius = Math.Min(89.0, diagonal * start.PixelScaleArcsec / 3600.0 * 0.54);
         var catalogue = new List<(double Tx, double Ty, double Px, double Py)>();
         foreach (var s in GaiaTychoCatalog.QueryRegion(centre.RaDegrees, centre.DecDegrees, radius, GaiaTychoCatalog.CompletenessMagnitude, 60_000))
@@ -64,7 +67,7 @@ internal static class WholeFrameLock
             ct.ThrowIfCancellationRequested();
             var photo = stars.Take(count).ToArray();
             var sky = catalogue.Take((int)(count * 1.3)).ToArray();
-            pairs = Match(sky.Select(Predict).ToArray(), photo, Math.Max(3.0, reach * diagonal));
+            pairs = Match(sky.Select(Predict).ToArray(), photo, Math.Max(3.0 * pixel, reach * diagonal));
             for (int pass = 0; pass < 6; pass++)
             {
                 int terms = Powers(0, 0, order).Length;
@@ -81,7 +84,7 @@ internal static class WholeFrameLock
                 // model would never learn about them, so every ring is measured against itself.
                 int Ring(int i) => (int)(Math.Pow(Distance(photo[pairs[i].S], (w / 2.0, h / 2.0)) / half, 2) * 6);
                 var usual = Enumerable.Range(0, pairs.Count).GroupBy(Ring).ToDictionary(g => g.Key, g => g.Count() < 6 ? error : Median(g.Select(i => errors[i]).ToArray()));
-                var kept = pairs.Where((_, i) => errors[i] <= Math.Max(1.0, 3.0 * usual[Ring(i)])).ToList();
+                var kept = pairs.Where((_, i) => errors[i] <= Math.Max(pixel, 3.0 * usual[Ring(i)])).ToList();
                 if (kept.Count == pairs.Count) break;
                 pairs = kept;
             }
@@ -90,11 +93,55 @@ internal static class WholeFrameLock
         // Would a wrong position match as well? Ask the same question of a sky pushed aside.
         var all = catalogue.Take(2080).Select(Predict).ToArray();
         var found = stars.Take(1600).ToArray();
-        int real = Match(all, found, 2.5).Count;
-        int chance = Match(all.Select(p => (p.X + 47, p.Y + 31)).ToArray(), found, 2.5).Count;
-        if (pairs.Count < MinPairs || error > 1.5 || real < (chance * 2.5) + 20) return null;
+        int real = Match(all, found, 2.5 * pixel).Count;
+        int chance = Match(all.Select(p => (p.X + (47 * pixel), p.Y + (31 * pixel))).ToArray(), found, 2.5 * pixel).Count;
+        if (pairs.Count < MinPairs || error > 1.5 * pixel || real < (chance * 2.5) + 20) return null;
 
         var final = model!.Value;
+        return ToWcs(ideal, final.X, final.Y, final.Order) is { } wcs ? (wcs, pairs.Count, error) : null;
+    }
+
+    /// <summary>
+    /// Brightness that keeps growing when a star is burnt out. Under a bright sky even the brightest star stands out
+    /// little, because it cannot be more than white, but it is still larger than the others.
+    /// </summary>
+    internal static double Size(AstrophotographyObject s) => s.Snr * Math.Sqrt(Math.Max(1.0, s.Box.Width * (double)s.Box.Height));
+
+    /// <summary>Star images are blurred over more pixels in photos beyond 12 megapixels.</summary>
+    private static double PixelUnit(int w, int h) => Math.Max(1.0, Math.Sqrt(((double)w * w) + ((double)h * h)) / 5000.0);
+
+    /// <summary>
+    /// How well a solution puts the brightest catalogue stars on stars of the photo, from 0 to 1. The middle, the
+    /// edges and the corners count alike, although there are far fewer stars in the corners.
+    /// </summary>
+    internal static double Agreement(WcsMatrix wcs, IReadOnlyList<AstrophotographyObject> detected, double loosen = 1)
+    {
+        int w = wcs.ImageWidth, h = wcs.ImageHeight;
+        double half = Math.Sqrt(((double)w * w) + ((double)h * h)) / 2, reach = 3.0 * PixelUnit(w, h) * loosen;
+        var photo = detected.Where(s => s.Snr > 0).OrderByDescending(s => s.Snr).Take(2400).Select(s => (X: (double)s.CenterX, Y: (double)s.CenterY)).ToArray();
+        var centre = wcs.PixelToEquatorial(w / 2.0, h / 2.0);
+        var sky = new List<(double X, double Y)>();
+        foreach (var s in GaiaTychoCatalog.QueryRegion(centre.RaDegrees, centre.DecDegrees, Math.Min(89.0, half * wcs.PixelScaleArcsec / 3600.0 * 1.08), GaiaTychoCatalog.CompletenessMagnitude, 20_000))
+        {
+            if (sky.Count >= Math.Clamp(photo.Length / 2, MinPairs, 1200)) break;
+            if (wcs.EquatorialToPixel(s.ToCoordinates(), out double x, out double y) && x > 0 && y > 0 && x < w && y < h) sky.Add((x, y));
+        }
+
+        const int zones = 4;
+        int Zone((double X, double Y) p) => Math.Min(zones - 1, (int)(Distance(p, (w / 2.0, h / 2.0)) / half * zones));
+        var good = new double[zones];
+        var count = new int[zones];
+        foreach (var p in sky) count[Zone(p)]++;
+        foreach (var (c, s) in Match(sky.ToArray(), photo, reach)) good[Zone(sky[c])] += 1 - Math.Pow(Distance(sky[c], photo[s]) / reach, 2);
+        var shares = Enumerable.Range(0, zones).Where(z => count[z] >= 8).Select(z => good[z] / count[z]).ToArray();
+        return shares.Length == 0 ? 0 : shares.Average();
+    }
+
+    /// <summary>Puts a lens model, given from the ideal plane to the photo, into a solution. Null when it folds.</summary>
+    internal static WcsMatrix? ToWcs(WcsMatrix ideal, double[] modelX, double[] modelY, int order)
+    {
+        int w = ideal.ImageWidth, h = ideal.ImageHeight;
+        double half = Math.Sqrt(((double)w * w) + ((double)h * h)) / 2;
         var control = new List<ThinPlateSplineWarp.ControlPoint>();
         const int nx = 14, ny = 14;
         for (int j = 0; j <= ny; j++)
@@ -105,8 +152,8 @@ internal static class WholeFrameLock
                 double sx = w * ((double)i / nx), sy = h * ((double)j / ny), tx = sx, ty = sy;
                 for (int k = 0; k < 30; k++)
                 {
-                    var t = Terms(tx, ty, final.Order);
-                    double ex = sx - Dot(final.X, t), ey = sy - Dot(final.Y, t);
+                    var t = Powers((tx - (w / 2.0)) / half, (ty - (h / 2.0)) / half, order);
+                    double ex = sx - Dot(modelX, t), ey = sy - Dot(modelY, t);
                     tx += ex;
                     ty += ey;
                     if ((ex * ex) + (ey * ey) < 1e-6) break;
@@ -119,13 +166,10 @@ internal static class WholeFrameLock
 
         var warp = ThinPlateSplineWarp.Create(control, w, h, regularization: 1e-9, addCornerStabilizers: false);
         if (warp == null) return null;
-        var wcs = new WcsMatrix(
-            ideal.CenterCoordinates, ideal.ReferencePixelX, ideal.ReferencePixelY, ideal.PixelScaleArcsec, ideal.RotationDegrees,
-            w, h, splineWarp: warp, isFlippedHorizontally: ideal.IsFlippedHorizontally);
-        return (wcs, pairs.Count, error);
+        return ideal.WithLens(0, 0, warp);
     }
 
-    private static IReadOnlyList<AstrophotographyObject> Detect(string path, int w, int h, CancellationToken ct)
+    internal static IReadOnlyList<AstrophotographyObject> Detect(string path, int w, int h, CancellationToken ct)
     {
         using var bitmap = ImagePreprocessor.LoadImage(path);
         if (bitmap.Width != w || bitmap.Height != h) return [];
@@ -133,7 +177,7 @@ internal static class WholeFrameLock
     }
 
     /// <summary>Pairs that are each other's nearest neighbour.</summary>
-    private static List<(int C, int S)> Match((double X, double Y)[] sky, (double X, double Y)[] photo, double reach)
+    internal static List<(int C, int S)> Match((double X, double Y)[] sky, (double X, double Y)[] photo, double reach)
     {
         static int[] Nearest((double X, double Y)[] from, (double X, double Y)[] to, double reach)
         {
