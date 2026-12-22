@@ -74,7 +74,7 @@ public static class ResultExporter
 {
     private const int MaxExportSidePixels = 14000;
     private const long MaxExportBufferPixels = 120_000_000L; // ~480 MB BGRA8888 surface ceiling
-    private const string WatermarkBrand = "AstroCounter v1.4.1";
+    private static readonly string WatermarkBrand = $"AstroCounter v{typeof(ResultExporter).Assembly.GetName().Version!.ToString(3)}";
 
     /// <summary>
     /// Exports detected astronomical objects to a CSV file.
@@ -993,9 +993,10 @@ public static class ResultExporter
             using var canvas = new SKCanvas(panoBmp);
             var markerPoints = new List<(float X, float Y)>(objects.Count);
 
-            // 1. Hipparcos bright sky stars across 360° panorama
-            using (var starPaint = new SKPaint { Style = SKPaintStyle.Fill, IsAntialias = true })
+            // 1. The stars of the constellations, all around the sky. Without the figures the picture holds photos only.
+            if (config.IncludeConstellations)
             {
+                using var starPaint = new SKPaint { Style = SKPaintStyle.Fill, IsAntialias = true };
                 var allBrightStars = HipparcosCatalog.QueryRegion(centerRaDeg, 0.0, 180.0, 6.2, maxResults: 3500);
                 foreach (var s in allBrightStars)
                 {

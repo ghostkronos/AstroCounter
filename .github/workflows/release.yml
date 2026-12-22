@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  # A trial: builds and tries both packages without publishing them.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -33,7 +35,7 @@ jobs:
     - name: Take The Version From The Tag
       shell: pwsh
       run: |
-        $v = $env:GITHUB_REF_NAME -replace '^v\.?', ''
+        $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^v\.?', '' } else { ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup[0].Version }
         if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "The tag must look like v2.0.0, not $env:GITHUB_REF_NAME" }
         "APP_VERSION=$v" >> $env:GITHUB_ENV
 
@@ -53,14 +55,43 @@ jobs:
       shell: pwsh
       run: Compress-Archive -Path ./publish/AstroCounter-portable-win-x64/* -DestinationPath ./publish/AstroCounter-portable-win-x64.zip -Force
 
+    - name: Build The Setup Program
+      shell: pwsh
+      run: |
+        $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+        if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+        & $iscc "/DAppVersion=$env:APP_VERSION" installer\AstroCounter.iss
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+    - name: Try The Setup Program
+      shell: pwsh
+      timeout-minutes: 10
+      run: ./installer/try.ps1 -Setup publish/AstroCounter-Setup-win-x64.exe -Version $env:APP_VERSION
+
+    - name: Keep The Packages Of A Trial
+      if: github.ref_type != 'tag'
+      uses: actions/upload-artifact@v4
+      with:
+        name: packages
+        path: |
+          publish/*.zip
+          publish/*.exe
+        compression-level: 0
+        retention-days: 3
+
     # Installed copies look for a package whose name ends with win-x64.zip: do not rename it.
     - name: Create GitHub Release
+      if: github.ref_type == 'tag'
       uses: softprops/action-gh-release@v2
       with:
-        files: ./publish/AstroCounter-portable-win-x64.zip
+        name: AstroCounter ${{ env.APP_VERSION }}
+        body_path: docs/releases/${{ env.APP_VERSION }}.md
+        fail_on_unmatched_files: true
+        files: |
+          ./publish/AstroCounter-Setup-win-x64.exe
+          ./publish/AstroCounter-portable-win-x64.zip
         draft: false
         prerelease: false
-        generate_release_notes: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
