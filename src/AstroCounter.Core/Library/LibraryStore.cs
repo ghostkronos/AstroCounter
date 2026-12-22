@@ -55,7 +55,7 @@ public sealed partial class LibraryStore : IDisposable
     private const string CountKind = "stars 1", MapCountKind = "map stars 1", MapPictureKind = "map picture 1";
     private const string CountExtension = ".stars", OldCountExtension = ".json.gz";
 
-    private static readonly JsonSerializerOptions Json = new()
+    internal static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = false,
         IgnoreReadOnlyProperties = true,
@@ -150,16 +150,16 @@ public sealed partial class LibraryStore : IDisposable
             using var stream = File.OpenRead(file);
             var saved = JsonSerializer.Deserialize<SavedLibrary>(stream, Json);
             if (saved is { Version: > SavedLibrary.CurrentVersion }) return saved;
-            return saved is { Photos: not null, Settings: not null }
-                && saved.Photos.All(p => p is { Width: > 0, Height: > 0, Name: not null } && SafeId().IsMatch(p.Id ?? ""))
-                ? saved
-                : null;
+            return saved != null && IsSound(saved) ? saved : null;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
             return null;
         }
     }
+
+    internal static bool IsSound(SavedLibrary saved) => saved is { Photos: not null, Settings: not null }
+        && saved.Photos.All(p => p is { Width: > 0, Height: > 0, Name: not null } && SafeId().IsMatch(p.Id ?? ""));
 
     public bool HasCount(PhotoCount count) =>
         _countsOnDisk.TryGetValue(count.PhotoId, out var known)
@@ -177,13 +177,7 @@ public sealed partial class LibraryStore : IDisposable
         foreach (var c in counts)
         {
             if (HasCount(c)) continue;
-            WriteAndSwap(CountFile(c.PhotoId), null, stream => CheckedFile.Write(stream, CountKind, c.Key, to =>
-            {
-                to.Write(c.Stamp.Length);
-                to.Write(c.Stamp.ModifiedUtc.Ticks);
-                StarData.Write(to, c.Stars);
-                StarData.WriteNumbers(to, c.Noise);
-            }));
+            WriteAndSwap(CountFile(c.PhotoId), null, stream => WriteCount(stream, c));
             _countsOnDisk[c.PhotoId] = c;
             Delete(OldCountFile(c.PhotoId));
         }
@@ -224,16 +218,26 @@ public sealed partial class LibraryStore : IDisposable
     public PhotoCount? LoadCount(string photoId, FileStamp? stamp)
     {
         if (stamp == null) return null;
-        var count = CheckedFile.Read(CountFile(photoId), CountKind, (key, from) =>
-        {
-            var made = new FileStamp(from.ReadInt64(), new DateTime(from.ReadInt64(), DateTimeKind.Utc));
-            return made == stamp ? new PhotoCount(photoId, key, made, StarData.Read(from)) { Noise = StarData.ReadNumbers(from) } : null;
-        });
+        var count = ReadCount(CountFile(photoId), photoId, made => made == stamp);
         if (count != null) return _countsOnDisk[photoId] = count;
 
         // Not noted as being on disk, so that the next save writes it in the new way.
         return LoadOldCount(photoId) is { } old && old.Stamp == stamp ? new PhotoCount(photoId, old.Key, stamp, old.Stars) : null;
     }
+
+    internal static void WriteCount(Stream target, PhotoCount c) => CheckedFile.Write(target, CountKind, c.Key, to =>
+    {
+        to.Write(c.Stamp.Length);
+        to.Write(c.Stamp.ModifiedUtc.Ticks);
+        StarData.Write(to, c.Stars);
+        StarData.WriteNumbers(to, c.Noise);
+    });
+
+    internal static PhotoCount? ReadCount(string file, string photoId, Func<FileStamp, bool> isWanted) => CheckedFile.Read(file, CountKind, (key, from) =>
+    {
+        var made = new FileStamp(from.ReadInt64(), new DateTime(from.ReadInt64(), DateTimeKind.Utc));
+        return isWanted(made) ? new PhotoCount(photoId, key, made, StarData.Read(from)) { Noise = StarData.ReadNumbers(from) } : null;
+    });
 
     private OldCount? LoadOldCount(string photoId)
     {

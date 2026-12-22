@@ -35,6 +35,7 @@
                     <TextBlock Text="{Binding L_StartAddDesc}" Style="{StaticResource Note}" Margin="0,11,0,30"/>
                     <Button Content="{Binding L_StartStack}" ToolTip="{Binding L_StartStackDesc}" Tag="&#xE81E;" Command="{Binding OpenStackingCommand}" Style="{StaticResource WayStyle}" AutomationProperties.Name="{Binding L_StartStack}"/>
                     <Button Content="{Binding L_StartLight}" ToolTip="{Binding L_StartLightDesc}" Tag="&#xE706;" Command="{Binding OpenLightCommand}" Style="{StaticResource WayStyle}" AutomationProperties.Name="{Binding L_StartLight}"/>
+                    <Button Content="{Binding L_OpenMapFile}" ToolTip="{Binding L_OpenMapFileDesc}" Tag="&#xE8E5;" Command="{Binding OpenMapFileCommand}" Style="{StaticResource WayStyle}" AutomationProperties.Name="{Binding L_OpenMapFile}"/>
                     <Button Content="{Binding L_StartSky}" ToolTip="{Binding L_StartSkyDesc}" Tag="&#xE774;" Command="{Binding OpenSkyCommand}" Style="{StaticResource WayStyle}" AutomationProperties.Name="{Binding L_StartSky}"/>
                 </StackPanel>
 

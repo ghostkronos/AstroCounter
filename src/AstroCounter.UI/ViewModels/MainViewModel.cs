@@ -172,7 +172,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_LanguageToolTip => IsTurkish ? "Uygulama dilini değiştir (Türkçe / İngilizce)" : "Switch application language (English / Turkish)";
 
     // Interface texts, Turkish and English
-    public string L_WindowTitle => IsTurkish ? "AstroCounter v2 (önizleme)" : "AstroCounter v2 (preview)";
+    public string L_WindowTitle => SharedMaps.Title is { } map ? $"{map} - AstroCounter" : IsTurkish ? "AstroCounter v2 (önizleme)" : "AstroCounter v2 (preview)";
     public string L_VersionBadge => IsTurkish ? "v2 önizleme" : "v2 preview";
     public string L_SplashTitle => "AstroCounter";
     public string L_SplashSubtitle => IsTurkish ? "Fotoğraflarınızdan kendi gökyüzünüz" : "Your own sky from your photos";

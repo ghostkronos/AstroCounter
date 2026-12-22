@@ -476,7 +476,13 @@
                             <Button DockPanel.Dock="Bottom" Content="{Binding L_PerformExport}" Command="{Binding PerformExportCommand}" Style="{StaticResource PrimaryButtonStyle}" FontSize="14" Padding="18,11,18,12" Margin="0,14,12,0"/>
                             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="-12,0,0,0">
                                 <StackPanel Margin="12,0,12,0">
-                                    <TextBlock Text="{Binding L_ExportProjectionLabel}" Style="{StaticResource GroupTitle}" Margin="0,0,0,8"/>
+                                    <TextBlock Text="{Binding L_ShareMap}" Style="{StaticResource GroupTitle}" Margin="0,0,0,6"/>
+                                    <TextBlock Text="{Binding L_ShareMapNote}" Style="{StaticResource Note}"/>
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Button Content="{Binding L_SaveMapFile}" Command="{Binding SaveMapFileCommand}" Style="{StaticResource ModernButtonStyle}" Margin="0,0,8,8"/>
+                                        <Button Content="{Binding L_OpenMapFile}" Command="{Binding OpenMapFileCommand}" Style="{StaticResource QuietButtonStyle}" Margin="0,0,0,8"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding L_ExportProjectionLabel}" Style="{StaticResource GroupTitle}" Margin="0,24,0,8"/>
                                     <local:Rail Mark="{StaticResource Lift}" HorizontalAlignment="Left" Margin="-4,0,0,0">
                                 <WrapPanel>
                                     <RadioButton GroupName="ProjGroup" Content="{Binding L_ExportProj2D}" IsChecked="{Binding IsExportCanvas2D, Mode=TwoWay}" Style="{StaticResource ChipRadioStyle}"/>

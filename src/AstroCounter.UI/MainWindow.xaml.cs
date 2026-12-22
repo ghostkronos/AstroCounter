@@ -384,6 +384,12 @@ public partial class MainWindow : Window
         if (e.Data.GetDataPresent(DataFormats.FileDrop))
         {
             var files = (string[]?)e.Data.GetData(DataFormats.FileDrop);
+            if (files != null && Array.Find(files, f => f.EndsWith(AstroCounter.Core.Library.MapFile.Extension, StringComparison.OrdinalIgnoreCase)) is { } map)
+            {
+                _ = Vm?.OpenMapFileAsync(map);
+                return;
+            }
+
             if (files is { Length: > 0 } && Vm is { IsPhotoPage: true, Photo.IsCombineStep: true })
             {
                 // Here they can only be frames; the list looks into folders itself.

@@ -13,6 +13,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (Array.Find(e.Args, a => a.EndsWith(AstroCounter.Core.Library.MapFile.Extension, StringComparison.OrdinalIgnoreCase)) is { } map) SharedMaps.OpenHere(map);
 
         // Commands run async handlers; an exception escaping one would otherwise terminate the process.
         DispatcherUnhandledException += (_, args) =>
