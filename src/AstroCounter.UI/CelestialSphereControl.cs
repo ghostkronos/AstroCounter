@@ -1122,7 +1122,7 @@ public class CelestialSphereControl : Grid
         for (int i = panels.Count - 1; i >= 0; i--)
         {
             var p = panels[i];
-            if (!p.IsVisible || p.Wcs == null) continue;
+            if (!p.IsVisible || !p.IsSolved || p.Wcs == null || p.Opacity < 0.06) continue;
             if (!p.Wcs.EquatorialToPixel(sky, out double x, out double y)
                 || x < 0 || x > p.Width || y < 0 || y > p.Height) continue;
 

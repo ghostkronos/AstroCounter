@@ -777,10 +777,12 @@ public static class ResultExporter
             for (int px = 0; px < outW; px++)
             {
                 float sumR = 0f, sumG = 0f, sumB = 0f, sumW = 0f;
-                float maxAlpha = 0f;
+                // What still shows through the photos so far, with and without their soft edges.
+                float open = 1f, clear = 1f;
                 bool hit = false;
 
-                for (int k = 0; k < renderInfos.Count; k++)
+                // From the front to the back: a photo in front hides those behind it.
+                for (int k = renderInfos.Count - 1; k >= 0 && open > 0.003f; k--)
                 {
                     var ri = renderInfos[k];
                     if (!ri.Grid.At(px, py, out double ix, out double iy))
@@ -802,15 +804,16 @@ public static class ResultExporter
 
                     float panelOpacity = (float)Math.Clamp(ri.Panel.Opacity, 0.02, 1.0);
                     float srcAlpha = aVal * (1f / 255f);
-                    float w = Math.Max(0.0005f, edgeW) * panelOpacity * srcAlpha;
+                    float solid = panelOpacity * srcAlpha;
+                    float cover = Math.Max(0.0005f, edgeW) * solid;
+                    float w = open * cover;
 
                     sumR += rVal * w;
                     sumG += gVal * w;
                     sumB += bVal * w;
                     sumW += w;
-
-                    float effectiveAlpha = panelOpacity * srcAlpha;
-                    if (effectiveAlpha > maxAlpha) maxAlpha = effectiveAlpha;
+                    open *= 1f - cover;
+                    clear *= 1f - solid;
                 }
 
                 int o = px * 4;
@@ -827,6 +830,7 @@ public static class ResultExporter
                     float cr = sumR * invW;
                     float cg = sumG * invW;
                     float cb = sumB * invW;
+                    float maxAlpha = 1f - clear;
 
                     if (maxAlpha < 0.999f)
                     {
@@ -1236,12 +1240,14 @@ public static class ResultExporter
                     double sz = sinD;
 
                     float sumR = 0f, sumG = 0f, sumB = 0f, sumW = 0f;
-                    float maxAlpha = 0f;
+                    // What still shows through the photos so far, with and without their soft edges.
+                    float open = 1f, clear = 1f;
                     bool hit = false;
 
                     double raDeg = ((raRad * (180.0 / Math.PI)) % 360.0 + 360.0) % 360.0;
 
-                    for (int ri = 0; ri < rowPanelCount; ri++)
+                    // From the front to the back: a photo in front hides those behind it.
+                    for (int ri = rowPanelCount - 1; ri >= 0 && open > 0.003f; ri--)
                     {
                         ref readonly var cone = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(cones)[rowPanels[ri]];
                         double dot = (sx * cone.CenterVecX) + (sy * cone.CenterVecY) + (sz * cone.CenterVecZ);
@@ -1285,15 +1291,16 @@ public static class ResultExporter
 
                         float panelOpacity = (float)Math.Clamp(cone.Opacity, 0.02, 1.0);
                         float srcAlpha = aVal * (1f / 255f);
-                        float w = Math.Max(0.0005f, edgeW) * panelOpacity * srcAlpha;
+                        float solid = panelOpacity * srcAlpha;
+                        float cover = Math.Max(0.0005f, edgeW) * solid;
+                        float w = open * cover;
 
                         sumR += rVal * w;
                         sumG += gVal * w;
                         sumB += bVal * w;
                         sumW += w;
-
-                        float effA = panelOpacity * srcAlpha;
-                        if (effA > maxAlpha) maxAlpha = effA;
+                        open *= 1f - cover;
+                        clear *= 1f - solid;
                     }
 
                     int o = px * 4;
@@ -1320,6 +1327,7 @@ public static class ResultExporter
                         float cr = sumR * invW;
                         float cg = sumG * invW;
                         float cb = sumB * invW;
+                        float maxAlpha = 1f - clear;
 
                         if (transparentBackground)
                         {

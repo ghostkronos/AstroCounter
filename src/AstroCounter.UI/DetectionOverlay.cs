@@ -1492,7 +1492,7 @@ public sealed class DetectionOverlay : FrameworkElement
             for (int pIndex = panels.Count - 1; pIndex >= 0; pIndex--)
             {
                 var p = panels[pIndex];
-                if (!p.IsVisible || !p.IsSolved || p.Wcs == null || p.Width <= 0 || p.Height <= 0) continue;
+                if (!p.IsVisible || p.Opacity < 0.06 || !p.IsSolved || p.Wcs == null || p.Width <= 0 || p.Height <= 0) continue;
 
                 if (p.Wcs.EquatorialToPixel(sky, out double lx, out double ly) &&
                     lx >= 0 && lx <= p.Width && ly >= 0 && ly <= p.Height)
@@ -1585,7 +1585,8 @@ public sealed class DetectionOverlay : FrameworkElement
         try
         {
             // Windows would show only the small embedded preview of a DNG, at the wrong size.
-            if (path.EndsWith(".dng", StringComparison.OrdinalIgnoreCase))
+            if (path.EndsWith(".dng", StringComparison.OrdinalIgnoreCase)
+                || AstroCounter.Core.Processing.PictureOrientation.Of(path) != SkiaSharp.SKEncodedOrigin.TopLeft)
             {
                 throw new NotSupportedException();
             }
