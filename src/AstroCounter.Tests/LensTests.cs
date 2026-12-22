@@ -80,6 +80,9 @@ public class LensTests
         var result = await Solve(lens);
         Assert.True(result.IsSuccess, result.Message);
         var wcs = result.Wcs!;
+
+        // Up to here both kinds of lens fit the middle; a straight lens taken for a fisheye loses the stars in the corners.
+        if (focal <= 24) Assert.Equal(fisheye ? SkyProjection.Fisheye : SkyProjection.Rectilinear, wcs.Projection);
         foreach (var (x, y, limit) in new[]
         {
             (W / 2.0, H / 2.0, 0.5), (0, H / 2.0, 1.0), (W, H / 2.0, 1.0), (W / 2.0, 0, 1.0), (W / 2.0, H, 1.0),

@@ -426,7 +426,9 @@ public class StarPatternPlateSolver : IPlateSolver
             // sky and all other lenses are searched here.
             if (bestWcs == null)
             {
-                foreach (var stars in evidence)
+                // Clouds and lit haze look brighter than stars in the lists so far. The star finder measures against the sky
+                // right around each star, so its list comes last, for the photos that are still without a place.
+                foreach (var stars in evidence.Concat(Late(() => ExtractSharpStars(imagePath, imageWidth, imageHeight, cancellationToken))))
                 {
                     bestWcs = SkyPatternFinder.Find(stars, imageWidth, imageHeight, wcs => PlaceEvidence.IsProven(stars, wcs), cancellationToken);
                     if (bestWcs == null) continue;
@@ -543,6 +545,27 @@ public class StarPatternPlateSolver : IPlateSolver
         }
 
         return fallback;
+    }
+
+    private static IEnumerable<T> Late<T>(Func<T> make)
+    {
+        yield return make();
+    }
+
+    private static List<DetectedStar> ExtractSharpStars(string imagePath, int width, int height, CancellationToken ct)
+    {
+        const int maxStars = 300;
+        if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath)) return [];
+        try
+        {
+            return WholeFrameLock.Detect(imagePath, width, height, ct)
+                .Select(s => new DetectedStar(s.CenterX, s.CenterY, WholeFrameLock.Size(s)))
+                .OrderByDescending(s => s.Flux).Take(maxStars).ToList();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return [];
+        }
     }
 
     public static List<List<DetectedStar>> ExtractCandidateStarSets(

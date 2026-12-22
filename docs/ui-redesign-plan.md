@@ -170,4 +170,37 @@ Yanlış yer: önce 0, sonra 0. Tipik sapma ortada 0,01-0,02, kenarda 0,02-0,05 
 - Kalan sınırlar: kareye az yıldız oturuyorsa (gürültülü şehir göğü, yaklaşık 110 yıldızdan az) köşeler 30-70 piksel kayabilir; bir şehir karesinde köşe sapması 4,5'ten 33 piksele çıktı. 3 dereceden dar kareler yalnızca bilinen bölgelerde bulunur.
 - Kütüphane kaydı `WcsMatrix.Projection` değerini henüz yazmıyor; balıkgözü fotoğraf yeniden açılınca merkezden uzakta kayar.
 - 2B haritadaki tek düz dönüşüm geniş açılı fotoğrafı bükemez: 24 mm'de ortalama 53, en çok 155 piksel sapma ölçüldü. 3B küre ağı doğru (en çok 0,8 piksel).
-- Gerçek fotoğraflarla henüz denenmedi. Testler: `LensTests.cs`.
+- Testler: `LensTests.cs`.
+
+### Gerçek fotoğraflar (2026-12-22)
+
+Kullanıcının kendi gece çekimlerinden bir örneklemle ölçüldü: telefon JPG'leri, ham DNG kareler, dışa aktarılmış TIFF'ler ve yığınlar. Fotoğraflar yalnızca okundu; depoda hiçbiri yok, testlerdeki kareler yine katalogdan çizilir.
+
+| Grup | Yıldızlı kare | Bulunan, önce | Sonra |
+|---|---|---|---|
+| Telefon JPG (12 ve 108 MP) | 16 | 9 | 16 |
+| Ham DNG | 17 | 8 | 17 |
+| Dışa aktarılmış TIFF | 8 | 6 | 8 |
+| İşlenmiş yığınlar | 13 | 12 | 13 |
+| Doğrusal (işlenmemiş) panel yığınları | 9 | 5 | 9 |
+
+"Önce", mercek düzeltmesinden önceki sürümdür (`05ad4bd`). Gündüz panoraması ve yalnızca gürültü olan iki kare reddedildi. Yanlış yer görülmedi. Sabit ayakla çekilen serilerde yer, gökyüzünün dönüş hızıyla ilerliyor; izli karelerde yıldızlar izin üstünde, poz süresi kadar kalıyor.
+
+Gerçek fotoğrafların gösterdiği hatalar ve çözümleri:
+
+- Doğrusal 32 bit yığınlar neredeyse simsiyah açılıyordu. Gökyüzü aralığın en altına sıkışmışsa artık aralığı gökyüzü belirler (`ImagePreprocessor`).
+- Bulutlu karelerde aday listesini bulut parçaları dolduruyordu. Diğer yollar yer bulamazsa, yıldızı hemen çevresindeki göğe göre ölçen `PhotometricStarFinder` listesi de denenir. Kanıt eşiği aynı.
+- Düz mercek ile balıkgözü arasında yanlış seçim köşeleri 2-3 piksel kaydırıyordu. Seçimi artık ortadan köşeye her bölgenin eşit sayıldığı bir ölçü yapar (`WholeFrameLock.Agreement`); balıkgözü açıkça daha iyi olmalıdır.
+- Sınırlar 12 MP'ye göreydi; daha büyük karelerde piksel sayısıyla büyür. Yıldızları iz bırakmış karelerde ikinci, daha gevşek bir deneme yapılır.
+- Aydınlık gökte yanmış parlak yıldızlar listenin gerisine düşüyordu; oturtma başarısız olursa yıldızlar büyüklüğe göre sıralanıp yeniden denenir.
+- `.tif` adıyla kaydedilmiş DNG açılmıyordu; artık içeriğinden tanınır.
+
+Yer doğruluğu: yıldızı keskin karelerde sapma ortada 0,4-0,8, kenarda 0,4-0,9, köşede çoğunlukla 0,6-2 piksel. 108 MP karelerde yaklaşık 2,5-4,5 piksel; 82-292 saniyelik izli karelerde yaklaşık 3 piksel. Çok uzun izli bir karede (yaklaşık yarım saat) yer doğru ama yıldız eşlemesi yaklaşıktır.
+
+Ölçülen mercek (ana kamera): düz mercek, 35 mm karşılığı 25,0 mm, köşede yaklaşık %1,1-1,4 dışa bükülme, ortası yaklaşık 12-15 piksel kaymış. JPG, DNG, TIFF ve yığınlarda aynı çıktı: bu telefonda JPG'nin merceği ayrıca düzeltilmiyor. Çözücü bu sayıları kullanmaz.
+
+- Komşu panel yığınları gökyüzünde ortanca 0,5-0,8 piksel uyuşuyor. 2B haritada tek düz dönüşüm yüzünden aynı yıldız komşu iki panelde ortanca 24, en çok 148 piksel ayrı çiziliyor.
+- JPG'deki EXIF yönü uygulanmıyor; fotoğraf yan görünür, yer bundan etkilenmez. Şimdi değiştirmek kayıtlı fotoğrafların yerini bozar.
+- Yapay kareler yeniden ölçüldü: 516/516 bulundu; ayrı 866 karede bulunan 405 → 454, kaybolan 0, yanlış yer 0.
+- Bedeli: yer bulunamayan fotoğrafta bir arama daha yapılır, süre yaklaşık iki katına çıkar. 35 mm balıkgözünde köşe sapması 0,1'den 2,4 piksele çıktı; gürültülü şehir göğünde bazı köşeler iyileşti, bazıları kötüleşti (en çok 73 piksel).
+- Testler: `HardPhotoTests.cs`.

@@ -2,6 +2,7 @@ namespace AstroCounter.Core.Processing;
 
 using System;
 using System.Buffers;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using BitMiracle.LibTiff.Classic;
@@ -52,6 +53,12 @@ public static class ImagePreprocessor
         // If it's a TIFF file, decode with LibTiff first
         if (ext is ".tif" or ".tiff")
         {
+            // Some stacking programs save camera raw files under this name.
+            if (DngDecoder.IsDng(filePath))
+            {
+                return DngDecoder.Decode(filePath);
+            }
+
             var tiffBitmap = DecodeTiff(filePath);
             if (tiffBitmap != null)
             {
@@ -150,6 +157,21 @@ public static class ImagePreprocessor
         }
     }
 
+    /// <summary>The value that all but the brightest 0.5% of the samples stay below.</summary>
+    private static float BrightSky(float[] values, int count)
+    {
+        int step = Math.Max(1, count / 200_000) | 1;
+        var sample = new List<float>((count / step) + 1);
+        for (int i = 0; i < count; i += step)
+        {
+            if (float.IsFinite(values[i])) sample.Add(values[i]);
+        }
+
+        if (sample.Count == 0) return 0f;
+        sample.Sort();
+        return sample[(int)((sample.Count - 1) * 0.995)];
+    }
+
     private static SKBitmap? DecodeTiffScanlines(Tiff tiff, int width, int height)
     {
         int bps = tiff.GetField(TiffTag.BITSPERSAMPLE)?[0].ToInt() ?? 8;
@@ -212,8 +234,19 @@ public static class ImagePreprocessor
                     }
 
                     bool isNormalized01 = minVal >= -0.01f && maxVal <= 1.05f;
-                    float scale = isNormalized01 ? 255.0f : (255.0f / (maxVal - minVal));
+                    float range = isNormalized01 ? 1f : maxVal - minVal;
                     float offsetVal = isNormalized01 ? 0f : minVal;
+
+                    // The sky of a linear stack may fill only the lowest hundredth of the range; in 256 steps nothing
+                    // but black would be left of it. Then the sky decides, and the brightest stars burn out.
+                    float sky = BrightSky(allFloats, totalCount);
+                    if (sky > minVal && (sky - offsetVal) * 255f < 4f * range)
+                    {
+                        offsetVal = minVal;
+                        range = (sky - minVal) * 16f;
+                    }
+
+                    float scale = 255.0f / range;
 
                     unsafe
                     {
