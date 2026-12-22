@@ -18,7 +18,7 @@ public sealed class Notice(string text, string glyph, int seconds, string detail
     public string ActionText { get; } = actionText;
     public ICommand? Action { get; } = action;
     public bool HasAction => Action != null;
-    public string Tint => isWarning ? "#FBBF24" : "#4ADE80";
+    public string Tint => isWarning ? "#F3BC74" : "#86D3B4";
 
     /// <summary>Tells whether the message is still true; without it, it always is.</summary>
     public Func<bool>? IsStillTrue { get; init; }

@@ -3,71 +3,95 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:AstroCounter.UI">
     <UserControl.Resources>
-        <ResourceDictionary Source="/Theme.xaml"/>
+        <DataTemplate x:Key="Way">
+            <DockPanel>
+                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" FontFamily="{StaticResource IconFont}" FontSize="19" Foreground="{StaticResource Haze}" Width="38" Margin="0,2,0,0"/>
+                <StackPanel>
+                    <TextBlock Text="{Binding}" FontSize="15" Foreground="{StaticResource Star}"/>
+                    <TextBlock Text="{Binding ToolTip, RelativeSource={RelativeSource AncestorType=Button}}" Style="{StaticResource Note}" Margin="0,3,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </DataTemplate>
+        <Style x:Key="WayStyle" TargetType="Button" BasedOn="{StaticResource CardButtonStyle}">
+            <Setter Property="ContentTemplate" Value="{StaticResource Way}"/>
+            <Setter Property="Padding" Value="14,13,14,14"/>
+            <Setter Property="Margin" Value="-14,0,0,2"/>
+            <!-- the description stands below the name, so it is not shown again as a tip -->
+            <Setter Property="ToolTipService.IsEnabled" Value="False"/>
+        </Style>
     </UserControl.Resources>
-    <ScrollViewer Background="#04070E" VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="900" HorizontalAlignment="Stretch" Margin="40,44,26,30">
-            <TextBlock Text="{Binding L_StartTitle}" FontSize="28" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-            <TextBlock Text="{Binding L_StartIntro}" FontSize="14" Foreground="#A9B7CB" TextWrapping="Wrap" Margin="0,8,0,26"/>
-            <UniformGrid Columns="2">
-                <Button Command="{Binding AddPhotosCommand}" Style="{StaticResource CardButtonStyle}" Padding="20,18" Margin="0,0,14,14" AutomationProperties.Name="{Binding L_StartAdd}">
-                    <DockPanel>
-                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="#38BDF8" Margin="0,2,16,0"/>
-                        <StackPanel>
-                            <TextBlock Text="{Binding L_StartAdd}" FontSize="16" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding L_StartAddDesc}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-                </Button>
-                <Button Command="{Binding OpenStackingCommand}" Style="{StaticResource CardButtonStyle}" Padding="20,18" Margin="0,0,14,14" AutomationProperties.Name="{Binding L_StartStack}">
-                    <DockPanel>
-                        <TextBlock Text="&#xE81E;" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="#38BDF8" Margin="0,2,16,0"/>
-                        <StackPanel>
-                            <TextBlock Text="{Binding L_StartStack}" FontSize="16" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding L_StartStackDesc}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-                </Button>
-                <Button Command="{Binding OpenLightCommand}" Style="{StaticResource CardButtonStyle}" Padding="20,18" Margin="0,0,14,14" AutomationProperties.Name="{Binding L_StartLight}">
-                    <DockPanel>
-                        <TextBlock Text="&#xE706;" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="#38BDF8" Margin="0,2,16,0"/>
-                        <StackPanel>
-                            <TextBlock Text="{Binding L_StartLight}" FontSize="16" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding L_StartLightDesc}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-                </Button>
-                <Button Command="{Binding OpenSkyCommand}" Style="{StaticResource CardButtonStyle}" Padding="20,18" Margin="0,0,14,14" AutomationProperties.Name="{Binding L_StartSky}">
-                    <DockPanel>
-                        <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="#38BDF8" Margin="0,2,16,0"/>
-                        <StackPanel>
-                            <TextBlock Text="{Binding L_StartSky}" FontSize="16" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding L_StartSkyDesc}" FontSize="13" Foreground="#A9B7CB" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-                </Button>
-            </UniformGrid>
-            <StackPanel Margin="0,18,0,0" Visibility="{Binding HasLibraryPhotos, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="{Binding L_StartRecent}" FontSize="17" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,12"/>
-                <ItemsControl ItemsSource="{Binding RecentPhotoCards}" Focusable="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Command="{Binding DataContext.OpenPhotoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ui:PhotoMenu.For="{Binding}"
-                                    Style="{StaticResource CardButtonStyle}" Padding="8" Margin="0,0,14,14" AutomationProperties.Name="{Binding Name}">
-                                <StackPanel>
-                                    <Border Height="110" Background="#02040A" CornerRadius="6">
-                                        <Image Source="{Binding Picture}" Stretch="Uniform"/>
-                                    </Border>
-                                    <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" Margin="4,8,4,2"/>
-                                </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
+    <ScrollViewer Background="{StaticResource Ground}" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="1120" Margin="48,52,48,120">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="350"/>
+                    <ColumnDefinition Width="56"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{Binding L_StartTitle}" Style="{StaticResource PageTitle}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding L_StartIntro}" Style="{StaticResource Note}" FontSize="14" LineHeight="21" Margin="0,12,0,28"/>
+                    <Button Content="{Binding L_StartAdd}" Command="{Binding AddPhotosCommand}" Style="{StaticResource PrimaryButtonStyle}" FontSize="15" Padding="28,13,28,14" HorizontalAlignment="Left" AutomationProperties.HelpText="{Binding L_StartAddDesc}"/>
+                    <TextBlock Text="{Binding L_StartAddDesc}" Style="{StaticResource Note}" Margin="0,11,0,30"/>
+                    <Button Content="{Binding L_StartStack}" ToolTip="{Binding L_StartStackDesc}" Tag="&#xE81E;" Command="{Binding OpenStackingCommand}" Style="{StaticResource WayStyle}" AutomationProperties.Name="{Binding L_StartStack}"/>
+                    <Button Content="{Binding L_StartLight}" ToolTip="{Binding L_StartLightDesc}" Tag="&#xE706;" Command="{Binding OpenLightCommand}" Style="{StaticResource WayStyle}" AutomationProperties.Name="{Binding L_StartLight}"/>
+                    <Button Content="{Binding L_StartSky}" ToolTip="{Binding L_StartSkyDesc}" Tag="&#xE774;" Command="{Binding OpenSkyCommand}" Style="{StaticResource WayStyle}" AutomationProperties.Name="{Binding L_StartSky}"/>
+                </StackPanel>
+
+                <Grid Grid.Column="2" Height="430" VerticalAlignment="Top">
+                    <!-- Nothing added yet: the Great Bear waits for company -->
+                    <Button ui:Motion.Shown="{Binding HasNoLibraryPhotos}" Command="{Binding AddPhotosCommand}" Style="{StaticResource CardButtonStyle}" Padding="0" AutomationProperties.Name="{Binding L_DropHere}">
+                        <Border Background="{StaticResource Well}" CornerRadius="8" Height="430">
+                            <StackPanel VerticalAlignment="Center">
+                                <ContentControl ContentTemplate="{StaticResource GreatBear}" Focusable="False" Height="170"/>
+                                <TextBlock Text="{Binding L_DropHere}" FontSize="15" Foreground="{StaticResource Haze}" HorizontalAlignment="Center" Margin="0,34,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Button>
+                    <!-- The photo added last -->
+                    <ItemsControl ItemsSource="{Binding LatestPhotoCards}" ui:Motion.Shown="{Binding HasLibraryPhotos}" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:GlidePanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.OpenPhotoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ui:PhotoMenu.For="{Binding}"
+                                        Style="{StaticResource CardButtonStyle}" Padding="0" AutomationProperties.Name="{Binding Name}">
+                                    <StackPanel>
+                                        <Border Height="390" Background="{StaticResource Well}" CornerRadius="8">
+                                            <Border CornerRadius="8" ui:Motion.Picture="{Binding Picture}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        </Border>
+                                        <DockPanel Margin="4,10,4,8">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Panel.StatusText}" FontSize="13" Foreground="{Binding Panel.StatusBrush}" Margin="16,0,0,0"/>
+                                            <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </Grid>
+
+            <ui:Reveal Open="{Binding HasRecentPhotos}">
+                <StackPanel Margin="0,30,0,0">
+                    <TextBlock Text="{Binding L_StartRecent}" Style="{StaticResource SectionTitle}" Margin="0,0,0,14"/>
+                    <ItemsControl ItemsSource="{Binding RecentPhotoCards}" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:GlidePanel Columns="5" Gap="16"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.OpenPhotoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ui:PhotoMenu.For="{Binding}"
+                                        Style="{StaticResource CardButtonStyle}" Padding="0" AutomationProperties.Name="{Binding Name}">
+                                    <StackPanel>
+                                        <Border Height="112" Background="{StaticResource Well}" CornerRadius="8">
+                                            <Border CornerRadius="8" ui:Motion.Picture="{Binding Picture}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" Margin="4,8,4,7"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ui:Reveal>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

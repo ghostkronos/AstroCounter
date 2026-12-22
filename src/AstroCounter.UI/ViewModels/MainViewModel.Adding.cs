@@ -138,6 +138,13 @@ public partial class MainViewModel
     {
         _offeredPhotos = files;
         _offerIsSeries = series;
+        if (files.Count == 0)
+        {
+            // The question fades away with the words it had.
+            OnPropertyChanged(nameof(IsAskingAboutPhotos));
+            return;
+        }
+
         OnPropertyChanged(nameof(CanCombineOffered));
         OnPropertyChanged(nameof(OfferTitle));
         OnPropertyChanged(nameof(OfferNote));

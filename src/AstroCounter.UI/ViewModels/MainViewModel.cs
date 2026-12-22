@@ -224,7 +224,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_ConstellationsToolTip => IsTurkish ? "Takımyıldızların çizgilerini ve adlarını gösterir" : "Shows the lines and names of the constellations";
     public string L_DsoMarkers => IsTurkish ? "Galaksi, bulutsu ve kümeler" : "Galaxies, nebulae and clusters";
     public string L_DsoMarkersToolTip => IsTurkish ? "Galaksi, bulutsu ve yıldız kümelerinin yerini ve adını gösterir" : "Shows where galaxies, nebulae and star clusters are, with their names";
-    public string L_PhotoOpacityLabel => IsTurkish ? "Görünürlük:" : "Solid:";
+    public string L_PhotoOpacityLabel => IsTurkish ? "Görünürlük" : "Solid";
     public string L_PhotoOpacityToolTip => IsTurkish ? "Azaltınca arkadaki yıldız haritası görünür; fotoğrafın doğru yerde olup olmadığını böyle anlayabilirsiniz" : "Less lets the star map behind show through, which tells you whether a photo is in the right place";
     public string L_SphericalGridToolTip => IsTurkish ? "Gökyüzünün enlem ve boylam çizgilerini gösterir" : "Shows the sky's lines of latitude and longitude";
     public string L_RemovePanel => IsTurkish ? "Haritadan çıkar (Fotoğraflarım'da kalır)" : "Take off the map (stays in My photos)";
@@ -235,7 +235,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_MoveDown => IsTurkish ? "Arkaya gönder" : "Move back";
 
     public string L_SharedStarsToolTip => IsTurkish ? "Birden çok fotoğrafta görünen, bir kez sayılan yıldızlar" : "Stars that appear in several photos and were counted once";
-    public string L_TotalObjects => IsTurkish ? "TOPLAM YILDIZ" : "STARS IN ALL";
+    public string L_TotalObjects => IsTurkish ? "yıldız ve gök cismi" : "stars and objects";
     public string L_Tier1Label => IsTurkish ? "Belirgin" : "Clear";
     public string L_Tier1ToolTip => IsTurkish ? "Gökyüzü zemininden çok net ayrılan yıldızlar (kumlanmanın 10 katından parlak)" : "Stars that stand out clearly (more than 10 times the noise)";
     public string L_Tier2Label => IsTurkish ? "Orta" : "Medium";
@@ -352,7 +352,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         SelectMosaicPanelCommand = new RelayCommand(p => ExecuteSelectMosaicPanel(p as MosaicPanel));
         CountMosaicAtlasCommand = new RelayCommand(async () => await ExecuteAnalyzeAsync(), () => MosaicProject.Count > 0 && !IsLoading);
         AddPhotosCommand = new RelayCommand(ExecuteAddPhotos);
-        ClearAllPanelsCommand = new RelayCommand(ExecuteClearMosaic, () => !IsExporting);
+        ClearAllPanelsCommand = new RelayCommand(ExecuteClearMosaic, () => !IsExporting && (MosaicProject.Count > 0 || !string.IsNullOrEmpty(SelectedImagePath)));
         PlateSolveAllPanelsCommand = new RelayCommand(async () => await ExecutePlateSolveAllPanelsAsync(), () => MosaicProject.Count > 0 && !IsLoading);
         ToggleFeatheredBlendingCommand = new RelayCommand(() => UseFeatheredBlending = !UseFeatheredBlending);
         SelectAllPanelsCommand = new RelayCommand(SelectAllPanels, () => MosaicProject.Count > 0);
@@ -388,7 +388,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
         UpdateHarmonizeStatusText();
 
-        if (string.IsNullOrEmpty(SelectedImagePath))
+        if (Library.Photos.Count > 0)
+        {
+            // What was said before stands in the other language; running work says something new by itself.
+            if (!IsLoading && !IsExporting) StatusMessage = HasMissingPhotos ? MissingPhotosText : LibrarySummary;
+        }
+        else if (string.IsNullOrEmpty(SelectedImagePath))
         {
             StatusMessage = IsTurkish
                 ? "Bir ya da birkaç fotoğraf bırakın veya 'Fotoğraf ekle'ye basın."
@@ -418,10 +423,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
+        // Only texts change, and the map is drawn again once below.
+        _isRenaming = true;
         foreach (var p in MosaicProject.Panels)
         {
             p.NotifyLocalizationChanged();
         }
+
+        _isRenaming = false;
 
         // Notify WPF to refresh all bindings on MainViewModel
         OnPropertyChanged(string.Empty);
@@ -801,9 +810,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ? $"%{(int)Math.Round(_confidenceThreshold * 100)}"
         : $"{(int)Math.Round(_confidenceThreshold * 100)}%";
 
-    private static readonly SolidColorBrush CyanConfidenceBrush = new(Color.FromRgb(0x00, 0xE5, 0xFF));
-    private static readonly SolidColorBrush YellowConfidenceBrush = new(Color.FromRgb(0xFF, 0xD6, 0x00));
-    private static readonly SolidColorBrush RedConfidenceBrush = new(Color.FromRgb(0xEF, 0x44, 0x44));
+    private static readonly SolidColorBrush CyanConfidenceBrush = new(Color.FromRgb(0xF5, 0xF3, 0xEE));
+    private static readonly SolidColorBrush YellowConfidenceBrush = new(Color.FromRgb(0xF3, 0xBC, 0x74));
+    private static readonly SolidColorBrush RedConfidenceBrush = new(Color.FromRgb(0xF2, 0x8F, 0x7C));
 
     static MainViewModel()
     {
@@ -1010,9 +1019,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         ScanTool.Rectangle => IsTurkish ? "Sürükleyerek dikdörtgen çizin." : "Drag to draw a rectangle.",
         ScanTool.Polygon => IsTurkish
-            ? "Noktaları tıklayın · sağ tık / çift tık / Enter ile kapatın · Esc iptal."
-            : "Click vertices · right-click / double-click / Enter to close · Esc to cancel.",
-        _ => IsTurkish ? "Sol tuş: kaydır · Tekerlek: yakınlaştır" : "Left-drag: pan · Wheel: zoom"
+            ? "Noktaları tıklayın. Sağ tık, çift tık ya da Enter kapatır, Esc vazgeçer."
+            : "Click the corners. Right-click, double-click or Enter closes it, Esc cancels.",
+        _ => IsTurkish ? "Sürükleyerek gezin, tekerlekle yakınlaştırın." : "Drag to move, use the wheel to zoom."
     };
 
     public IReadOnlyList<SelectionRegion> RegionSnapshot
@@ -1028,7 +1037,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (_mask.IsEmpty) return IsTurkish ? "Tüm kare" : "Full frame";
             int include = _mask.Regions.Count(r => r.Kind == RegionKind.Include);
             int exclude = _mask.Regions.Count - include;
-            return IsTurkish ? $"{include} tara · {exclude} hariç" : $"{include} scan · {exclude} exclude";
+            return IsTurkish ? $"{include} taranacak, {exclude} hariç" : $"{include} to scan, {exclude} left out";
         }
     }
 
@@ -1404,7 +1413,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public string ExportProgressPercentText => $"{(int)Math.Round(_exportProgressValue)}%";
+    public string ExportProgressPercentText => IsTurkish ? $"%{Math.Round(_exportProgressValue):0}" : $"{Math.Round(_exportProgressValue):0}%";
 
     public string ExportProgressStage
     {
@@ -1430,7 +1439,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             double mp = bounds.TotalPixels / 1_000_000.0;
             return IsTurkish
                 ? $"Asıl boyutta {bounds.PixelWidth:N0} × {bounds.PixelHeight:N0} piksel, {Math.Max(1, bounds.ActivePanelCount)} fotoğraf"
-                : $"{bounds.PixelWidth:N0} × {bounds.PixelHeight:N0} pixels at full size, {Math.Max(1, bounds.ActivePanelCount)} photo(s)";
+                : $"{bounds.PixelWidth:N0} × {bounds.PixelHeight:N0} pixels at full size, {Math.Max(1, bounds.ActivePanelCount)} {(bounds.ActivePanelCount > 1 ? "photos" : "photo")}";
         }
     }
 
@@ -1457,12 +1466,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         : $"A small AstroCounter mark and the star count ({TotalCount:N0}) are added in an empty corner.";
 
     public string L_PerformExport => IsTurkish ? "Dosyaya kaydet…" : "Save to a file…";
-    public string L_ExportProjectionLabel => IsTurkish ? "Ne kaydedilsin:" : "What to save:";
+    public string L_ExportProjectionLabel => IsTurkish ? "Ne kaydedilsin" : "What to save";
     public string L_ExportProj2D => IsTurkish ? "Fotoğrafların olduğu bölge" : "The area of the photos";
     public string L_ExportProj360 => IsTurkish ? "Bütün gökyüzü (360°)" : "The whole sky (360°)";
-    public string L_ExportFormatLabel => IsTurkish ? "Dosya türü:" : "File type:";
-    public string L_ExportLayersLabel => IsTurkish ? "Üzerine çizilsin:" : "Draw on it:";
-    public string L_ExportScaleLabel => IsTurkish ? "Boyut:" : "Size:";
+    public string L_ExportFormatLabel => IsTurkish ? "Dosya türü" : "File type";
+    public string L_ExportLayersLabel => IsTurkish ? "Üzerine çizilsin" : "Draw on it";
+    public string L_ExportScaleLabel => IsTurkish ? "Boyut" : "Size";
     public string L_FormatTiffLossless => IsTurkish ? "TIFF (en iyi)" : "TIFF (best)";
     public string L_ExportBoxes => IsTurkish ? "Sayılan yıldızlar" : "Counted stars";
     public string L_ExportLabels => IsTurkish ? "Yıldızların yazıları" : "Text at the stars";
@@ -1470,7 +1479,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_ExportConstellations => IsTurkish ? "Takımyıldızlar" : "Constellations";
     public string L_ExportDso => IsTurkish ? "Galaksi, bulutsu ve kümeler" : "Galaxies, nebulae and clusters";
     public string L_ExportHarmonize => IsTurkish ? "Gökyüzü renklerini eşitle" : "Even out the sky";
-    public string L_ExportJpgQuality => IsTurkish ? "JPG kalitesi:" : "JPG quality:";
+    public string L_ExportJpgQuality => IsTurkish ? "JPG kalitesi" : "JPG quality";
     public string L_ResNative => IsTurkish ? "Asıl boyut" : "Full size";
     public string L_Res1x => "1x (2K)";
     public string L_Res2x => "2x (4K)";
@@ -1543,8 +1552,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (ReferenceEquals(_changeMessage, message) && !_isBatchImporting) StatusMessage = message;
     }
 
+    private bool _isRenaming;
+
     private void OnMosaicPanelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (_isRenaming) return;
         if (e.PropertyName is nameof(MosaicPanel.IsSelected))
         {
             // Whoever changes the selection redraws the map afterwards, once for all photos.
@@ -3263,6 +3275,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             SelectedMosaicPanel = null;
         }
 
+        await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
         RefreshMosaicProperties();
         BusyText = B_Placing;
 
@@ -3375,6 +3388,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
+        await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
         RefreshMosaicProperties();
 
         CurrentWcs = ResolveCanvasWcs();
@@ -3602,6 +3616,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (MosaicProject.Count == 0) return;
         CurrentWcs = ResolveCanvasWcs();
         SolvedCoordinatesText = SolvedCenterText();
+        await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
         RefreshMosaicProperties();
         await ExecuteAnalyzeAsync();
     }
@@ -3792,8 +3807,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         await RunImageExportAsync(fmt, ExportTargetResolutionText,
             (progress, ct) => ResultExporter.ExportAdvancedImage(sourceImg, filtered, targetPath, cfg, activeWcs, activeMask, activeProject, progress, ct),
             IsTurkish
-                ? $"{fmt} ({kind} • {ExportTargetResolutionText}) kaydedildi: {Path.GetFileName(targetPath)}"
-                : $"{fmt} ({kind} • {ExportTargetResolutionText}) saved: {Path.GetFileName(targetPath)}");
+                ? $"{fmt} ({kind}, {ExportTargetResolutionText}) kaydedildi: {Path.GetFileName(targetPath)}"
+                : $"{fmt} ({kind}, {ExportTargetResolutionText}) saved: {Path.GetFileName(targetPath)}");
     }
 
     /// <summary>Writes a picture in the background behind the progress screen, where it can be cancelled.</summary>
@@ -4849,8 +4864,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    private bool _isDisposed;
+
     public void Dispose()
     {
+        _isDisposed = true;
+        _workTimer?.Stop();
         CloseLibrary();
         _stellariumPollTimer.Stop();
         _stellariumClient.Dispose();
@@ -4871,6 +4890,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        OnShownStateChanged(propertyName);
     }
 }
 

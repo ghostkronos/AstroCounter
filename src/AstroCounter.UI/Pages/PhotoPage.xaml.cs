@@ -21,6 +21,8 @@ public partial class PhotoPage : UserControl
     private bool _isFitted = true;
     private double _zoom = 1.0;
     private Point _offset;
+    private readonly Glide _glide = new();
+    private double _zoomGoal;
     private Point? _panFrom, _rectangleFrom;
     private readonly List<Vector2> _corners = [];
 
@@ -46,7 +48,9 @@ public partial class PhotoPage : UserControl
             {
                 _fittedItem = _vm.Item;
                 CancelDrawing();
-                Fit();
+                // Another photo: it fades in where it belongs, without flying there.
+                Fit(glides: false);
+                if (Motion.IsOn) Viewer.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(Motion.Slow)) { EasingFunction = Motion.Ease });
             }
         }
         else if (e.PropertyName == nameof(PhotoViewModel.Tool))
@@ -61,10 +65,33 @@ public partial class PhotoPage : UserControl
     private double FitZoom => _vm is { Width: > 0, Height: > 0 } && Viewer.ActualWidth > 0 && Viewer.ActualHeight > 0
         ? Math.Min(Viewer.ActualWidth / _vm.Width, Viewer.ActualHeight / _vm.Height) * 0.96 : 0;
 
-    private void Fit()
+    private void Fit(bool glides)
     {
         _isFitted = true;
-        if (FitZoom is var zoom and > 0) Show(zoom, new Point((Viewer.ActualWidth - (_vm!.Width * zoom)) / 2, (Viewer.ActualHeight - (_vm.Height * zoom)) / 2));
+        if (FitZoom is not (var zoom and > 0)) return;
+        var middle = new Point(_vm!.Width / 2.0, _vm.Height / 2.0);
+        if (glides) GlideTo(zoom, middle, Middle);
+        else
+        {
+            _glide.Stop();
+            Show(zoom, new Point(Middle.X - (middle.X * zoom), Middle.Y - (middle.Y * zoom)));
+        }
+    }
+
+    private Point Middle => new(Viewer.ActualWidth / 2, Viewer.ActualHeight / 2);
+
+    /// <summary>Moves until this pixel of the photo stands at this place of the viewer.</summary>
+    private void GlideTo(double zoom, Point pixel, Point at)
+    {
+        double fromZoom = _zoom;
+        var from = new Point((pixel.X * _zoom) + _offset.X, (pixel.Y * _zoom) + _offset.Y);
+        _zoomGoal = zoom;
+        _glide.Start(t =>
+        {
+            double z = fromZoom * Math.Pow(zoom / fromZoom, t);
+            var p = from + ((at - from) * t);
+            Show(z, new Point(p.X - (pixel.X * z), p.Y - (pixel.Y * z)));
+        });
     }
 
     private void Show(double zoom, Point offset)
@@ -85,8 +112,7 @@ public partial class PhotoPage : UserControl
         if (FitZoom is not (var fit and > 0)) return;
         zoom = Math.Clamp(zoom, Math.Min(fit, 1) * 0.5, MaxZoom);
         _isFitted = false;
-        var under = ToPhoto(at);
-        Show(zoom, new Point(at.X - (under.X * zoom), at.Y - (under.Y * zoom)));
+        GlideTo(zoom, ToPhoto(at), at);
     }
 
     private Point ToPhoto(Point p) => new((p.X - _offset.X) / _zoom, (p.Y - _offset.Y) / _zoom);
@@ -100,24 +126,24 @@ public partial class PhotoPage : UserControl
     private void CenterOn(Point pixel)
     {
         _isFitted = false;
-        Show(_zoom, new Point((Viewer.ActualWidth / 2) - (pixel.X * _zoom), (Viewer.ActualHeight / 2) - (pixel.Y * _zoom)));
+        GlideTo(_zoom, pixel, Middle);
     }
 
     private void Viewer_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (_vm == null) return;
-        if (_isFitted) Fit();
-        else Show(_zoom, _offset);
+        if (_isFitted) Fit(glides: false);
+        else if (!_glide.IsRunning) Show(_zoom, _offset);
     }
 
     private void Viewer_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        ZoomAt(_zoom * (e.Delta > 0 ? 1.18 : 1 / 1.18), e.GetPosition(Viewer));
+        ZoomAt((_glide.IsRunning ? _zoomGoal : _zoom) * (e.Delta > 0 ? 1.18 : 1 / 1.18), e.GetPosition(Viewer));
         e.Handled = true;
     }
 
-    private void Fit_Click(object sender, RoutedEventArgs e) => Fit();
-    private void FullSize_Click(object sender, RoutedEventArgs e) => ZoomAt(1, new Point(Viewer.ActualWidth / 2, Viewer.ActualHeight / 2));
+    private void Fit_Click(object sender, RoutedEventArgs e) => Fit(glides: true);
+    private void FullSize_Click(object sender, RoutedEventArgs e) => ZoomAt(1, Middle);
 
     /// <summary>A list inside the side panel would swallow the wheel; the panel scrolls instead.</summary>
     private void Inner_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -133,6 +159,7 @@ public partial class PhotoPage : UserControl
         if (_vm is not { HasPhoto: true } vm || e.OriginalSource != Viewer) return;
         var at = e.GetPosition(Viewer);
         e.Handled = true;
+        _glide.Stop();
         if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && (vm.IsPanTool || Keyboard.Modifiers == ModifierKeys.Alt)))
         {
             _panFrom = at;

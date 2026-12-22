@@ -3,6 +3,7 @@ namespace AstroCounter.Core.Astrometry;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using AstroCounter.Core.Models;
 
 /// <summary>
@@ -106,8 +107,8 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
         }
     }
 
-    public string CardBorderBrush => _isSelected ? "#38BDF8" : "#23324B";
-    public string CardBackground => _isSelected ? "#162A45" : "#131C2E";
+    public string CardBorderBrush => _isSelected ? "#A9C4FF" : "#2C2E32";
+    public string CardBackground => _isSelected ? "#3A3C41" : "#1E1F22";
     public double CardBorderThickness => _isSelected ? 1.8 : 1.0;
 
     public float ConfidenceThreshold
@@ -327,12 +328,12 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
         }
     }
 
-    public string StatusBrush => IsSolved ? "#34D399" : _placeSearch == PlaceSearch.Finished ? "#FBBF24" : "#94A3B8";
+    public string StatusBrush => _placeSearch == PlaceSearch.Finished && !IsSolved ? "#F3BC74" : "#B9BBC0";
 
     /// <summary>"-" while the place is unknown: an unsolved photo only carries a placeholder position.</summary>
     public string CenterCoordinatesText => IsSolved ? $"{Wcs!.CenterCoordinates.FormatRa()}  {Wcs.CenterCoordinates.FormatDec()}" : "-";
     public string ResolutionText => $"{Width} × {Height} px";
-    public string L_OpacityLabel => CataloguePlateSolver.UseTurkishLanguage ? "Görünürlük:" : "Solid:";
+    public string L_OpacityLabel => CataloguePlateSolver.UseTurkishLanguage ? "Görünürlük" : "Solid";
 
     public string FormatBadgeText
     {
@@ -622,210 +623,147 @@ public class MosaicProject
             return;
         }
 
-        var effectiveMasterWcs = masterWcs ?? ComputeMasterWcs() ?? _panels.FirstOrDefault(p => p.Wcs != null)?.Wcs;
-
-        int count = _panels.Count;
-        // Called on every change of a slider too; the layout decides everything below.
-        var layout = _panels.Select(p => ((object)p, (object?)p.Wcs, p.IsVisible, p.IsSolved, p.Width, p.Height)).ToArray();
-        var canvas = effectiveMasterWcs == null ? default : (effectiveMasterWcs.CenterCoordinates, effectiveMasterWcs.PixelScaleArcsec,
-            effectiveMasterWcs.RotationDegrees, effectiveMasterWcs.ReferencePixelX, effectiveMasterWcs.ReferencePixelY);
-        if (_overlapLayout != null && _overlapCanvas == canvas && _overlapLayout.AsSpan().SequenceEqual(layout)) return;
-
-        var places = _panels.Select((p, i) => new PanelPlacement(p, effectiveMasterWcs, i)).ToArray();
-
-        const int samplesPerSide = MosaicPanel.PerimeterSampleCount / 4; // 64 samples per edge
-        Span<double> interiorSamples = stackalloc double[] { 0.25, 0.50, 0.75 };
-
-        for (int i = 0; i < count; i++)
-        {
-            var p = _panels[i];
-            if (!p.IsVisible || p.Width <= 0 || p.Height <= 0)
-            {
-                Array.Clear(p.PerimeterOverlapMask, 0, MosaicPanel.PerimeterSampleCount);
-                Array.Clear(p.PerimeterOverlapDepth, 0, MosaicPanel.PerimeterSampleCount);
-                p.HasOverlappingPerimeter = false;
-                p.OverlapMaskHash = 0;
-                p.OverlappingEdges = EdgeOverlap.None;
-                continue;
-            }
-
-            var place = places[i];
-            var mask = p.PerimeterOverlapMask;
-            var depths = p.PerimeterOverlapDepth;
-            bool anyOverlap = false;
-            long hash = 17;
-
-            // 1. Full 256-point perimeter contour mask generation against UNDERLYING panels (j < i)
-            // Bottom-most panel (i == 0) remains 100% opaque so combined alpha never drops below 1.0 (zero dark seams).
-            // Edge 0: Top Edge (y = 0, x from 0 to Width, inward normal = +Y) -> indices 0..63
-            for (int s = 0; s < samplesPerSide; s++)
-            {
-                double t = (s + 0.5) / samplesPerSide;
-                double lx = t * p.Width;
-                double ly = 0;
-                float depth = MeasureUnderlyingOverlapDepth(lx, ly, 0.0, p.Height, place, i, places);
-                bool isInside = depth > 0f;
-                mask[s] = isInside;
-                depths[s] = depth;
-                if (isInside) anyOverlap = true;
-                hash = unchecked((hash * 31) + (isInside ? (1 + (int)(depth * 100f)) : 0));
-            }
-
-            // Edge 1: Right Edge (x = Width, y from 0 to Height, inward normal = -X) -> indices 64..127
-            for (int s = 0; s < samplesPerSide; s++)
-            {
-                int idx = samplesPerSide + s;
-                double t = (s + 0.5) / samplesPerSide;
-                double lx = p.Width;
-                double ly = t * p.Height;
-                float depth = MeasureUnderlyingOverlapDepth(lx, ly, -p.Width, 0.0, place, i, places);
-                bool isInside = depth > 0f;
-                mask[idx] = isInside;
-                depths[idx] = depth;
-                if (isInside) anyOverlap = true;
-                hash = unchecked((hash * 31) + (isInside ? (1 + (int)(depth * 100f)) : 0));
-            }
-
-            // Edge 2: Bottom Edge (y = Height, x from Width down to 0, inward normal = -Y) -> indices 128..191
-            for (int s = 0; s < samplesPerSide; s++)
-            {
-                int idx = (2 * samplesPerSide) + s;
-                double t = 1.0 - ((s + 0.5) / samplesPerSide);
-                double lx = t * p.Width;
-                double ly = p.Height;
-                float depth = MeasureUnderlyingOverlapDepth(lx, ly, 0.0, -p.Height, place, i, places);
-                bool isInside = depth > 0f;
-                mask[idx] = isInside;
-                depths[idx] = depth;
-                if (isInside) anyOverlap = true;
-                hash = unchecked((hash * 31) + (isInside ? (1 + (int)(depth * 100f)) : 0));
-            }
-
-            // Edge 3: Left Edge (x = 0, y from Height down to 0, inward normal = +X) -> indices 192..255
-            for (int s = 0; s < samplesPerSide; s++)
-            {
-                int idx = (3 * samplesPerSide) + s;
-                double t = 1.0 - ((s + 0.5) / samplesPerSide);
-                double lx = 0;
-                double ly = t * p.Height;
-                float depth = MeasureUnderlyingOverlapDepth(lx, ly, p.Width, 0.0, place, i, places);
-                bool isInside = depth > 0f;
-                mask[idx] = isInside;
-                depths[idx] = depth;
-                if (isInside) anyOverlap = true;
-                hash = unchecked((hash * 31) + (isInside ? (1 + (int)(depth * 100f)) : 0));
-            }
-
-            p.HasOverlappingPerimeter = anyOverlap;
-            p.OverlapMaskHash = hash;
-
-            // 2. 4-Edge rectilinear bitmask flags for UI status and cards
-            EdgeOverlap overlap = EdgeOverlap.None;
-
-            // Left Edge (x = 0, y in [0, Height])
-            foreach (double t in interiorSamples)
-            {
-                double lx = 0;
-                double ly = t * p.Height;
-                if (IsUnderAnyOtherPanel(lx, ly, place, i, places))
-                {
-                    overlap |= EdgeOverlap.Left;
-                    break;
-                }
-            }
-
-            // Right Edge (x = Width, y in [0, Height])
-            foreach (double t in interiorSamples)
-            {
-                double lx = p.Width;
-                double ly = t * p.Height;
-                if (IsUnderAnyOtherPanel(lx, ly, place, i, places))
-                {
-                    overlap |= EdgeOverlap.Right;
-                    break;
-                }
-            }
-
-            // Top Edge (y = 0, x in [0, Width])
-            foreach (double t in interiorSamples)
-            {
-                double lx = t * p.Width;
-                double ly = 0;
-                if (IsUnderAnyOtherPanel(lx, ly, place, i, places))
-                {
-                    overlap |= EdgeOverlap.Top;
-                    break;
-                }
-            }
-
-            // Bottom Edge (y = Height, x in [0, Width])
-            foreach (double t in interiorSamples)
-            {
-                double lx = t * p.Width;
-                double ly = p.Height;
-                if (IsUnderAnyOtherPanel(lx, ly, place, i, places))
-                {
-                    overlap |= EdgeOverlap.Bottom;
-                    break;
-                }
-            }
-
-            p.OverlappingEdges = overlap;
-        }
-
-        _overlapLayout = layout;
-        _overlapCanvas = canvas;
+        if (OverlapsToMeasure(masterWcs) is { } job) Apply(job, job.Measure());
     }
 
-    private (object Panel, object? Wcs, bool Visible, bool Solved, int Width, int Height)[]? _overlapLayout;
-    private (CelestialCoordinates Center, double Scale, double Turn, double X, double Y) _overlapCanvas;
-
-    private float MeasureUnderlyingOverlapDepth(
-        double edgeLx, double edgeLy,
-        double inwardVecX, double inwardVecY,
-        PanelPlacement place,
-        int currentPanelIndex,
-        PanelPlacement[] places)
+    /// <summary>The same as <see cref="UpdatePanelEdgeOverlaps"/>, measured in the background. Call it where the panels are changed.</summary>
+    public async Task UpdatePanelEdgeOverlapsAsync(WcsMatrix? masterWcs = null)
     {
-        if (!IsOverAnyLowerPanel(edgeLx, edgeLy)) return 0f;
+        if (_panels.Count <= 1 || OverlapsToMeasure(masterWcs) is not { } job) return;
+        var found = await Task.Run(job.Measure);
+        // Photos that were changed meanwhile are measured again when they are drawn.
+        if (job.Layout.AsSpan().SequenceEqual(Layout())) Apply(job, found);
+    }
 
-        // Probe inward along the panel normal to find how deep the underlying panel extends
-        float maxDepth = 0.02f;
-        ReadOnlySpan<float> stepFractions = stackalloc float[] { 0.04f, 0.06f, 0.09f, 0.12f, 0.16f, 0.22f, 0.30f, 0.35f };
-        foreach (float f in stepFractions)
-        {
-            if (!IsOverAnyLowerPanel(edgeLx + (inwardVecX * f), edgeLy + (inwardVecY * f))) break;
-            maxDepth = f;
-        }
-        return maxDepth;
+    private (object Panel, object? Wcs, bool Visible, bool Solved, int Width, int Height)[] Layout() =>
+        _panels.Select(p => ((object)p, (object?)p.Wcs, p.IsVisible, p.IsSolved, p.Width, p.Height)).ToArray();
 
-        bool IsOverAnyLowerPanel(double lx, double ly)
+    /// <summary>Null when nothing changed since the last time.</summary>
+    private OverlapJob? OverlapsToMeasure(WcsMatrix? masterWcs)
+    {
+        var canvasWcs = masterWcs ?? ComputeMasterWcs() ?? _panels.FirstOrDefault(p => p.Wcs != null)?.Wcs;
+        // Called on every change of a slider too; the layout decides everything that is measured.
+        var layout = Layout();
+        var canvas = canvasWcs == null ? default : (canvasWcs.CenterCoordinates, canvasWcs.PixelScaleArcsec,
+            canvasWcs.RotationDegrees, canvasWcs.ReferencePixelX, canvasWcs.ReferencePixelY);
+        if (_overlapLayout != null && _overlapCanvas == canvas && _overlapLayout.AsSpan().SequenceEqual(layout)) return null;
+        return new OverlapJob(layout, canvas, _panels.ToArray(), canvasWcs);
+    }
+
+    private void Apply(OverlapJob job, (float[] Depths, EdgeOverlap Edges)[] found)
+    {
+        for (int i = 0; i < found.Length; i++)
         {
-            if (!place.ToCanvas(lx, ly, out double cx, out double cy)) return false;
-            for (int j = 0; j < currentPanelIndex; j++)
+            var p = job.Panels[i];
+            var depths = found[i].Depths;
+            bool any = false;
+            long hash = 17;
+            for (int s = 0; s < depths.Length; s++)
             {
-                if (IsInside(j, cx, cy, places)) return true;
+                bool isInside = depths[s] > 0f;
+                p.PerimeterOverlapMask[s] = isInside;
+                p.PerimeterOverlapDepth[s] = depths[s];
+                any |= isInside;
+                hash = unchecked((hash * 31) + (isInside ? (1 + (int)(depths[s] * 100f)) : 0));
             }
+
+            bool isShown = p.IsVisible && p.Width > 0 && p.Height > 0;
+            p.HasOverlappingPerimeter = any;
+            p.OverlapMaskHash = isShown ? hash : 0;
+            p.OverlappingEdges = found[i].Edges;
+        }
+
+        _overlapLayout = job.Layout;
+        _overlapCanvas = job.Canvas;
+    }
+
+    /// <summary>Measures where the edges of the photos lie on other photos. Every point asks each photo below it, so it uses all cores.</summary>
+    private sealed class OverlapJob(
+        (object Panel, object? Wcs, bool Visible, bool Solved, int Width, int Height)[] layout,
+        (CelestialCoordinates Center, double Scale, double Turn, double X, double Y) canvas,
+        MosaicPanel[] panels,
+        WcsMatrix? canvasWcs)
+    {
+        private const int Side = MosaicPanel.PerimeterSampleCount / 4;
+        private static readonly float[] Steps = [0.04f, 0.06f, 0.09f, 0.12f, 0.16f, 0.22f, 0.30f, 0.35f];
+        private PanelPlacement[] _places = [];
+
+        public (object Panel, object? Wcs, bool Visible, bool Solved, int Width, int Height)[] Layout => layout;
+        public (CelestialCoordinates Center, double Scale, double Turn, double X, double Y) Canvas => canvas;
+        public MosaicPanel[] Panels => panels;
+
+        public (float[] Depths, EdgeOverlap Edges)[] Measure()
+        {
+            _places = panels.Select((p, i) => new PanelPlacement(p, canvasWcs, i)).ToArray();
+            var found = panels.Select(_ => (Depths: new float[MosaicPanel.PerimeterSampleCount], Edges: EdgeOverlap.None)).ToArray();
+
+            // The lowest photo stays fully opaque (nothing lies below it), so there are no dark seams.
+            Parallel.For(0, panels.Length * MosaicPanel.PerimeterSampleCount, n =>
+            {
+                int i = n / MosaicPanel.PerimeterSampleCount, s = n % MosaicPanel.PerimeterSampleCount;
+                if (!IsShown(i)) return;
+                double w = layout[i].Width, h = layout[i].Height, t = ((s % Side) + 0.5) / Side;
+                // Around the photo: top, right, bottom, left; each point looks towards the opposite side.
+                found[i].Depths[s] = (s / Side) switch
+                {
+                    0 => DepthOverLower(i, t * w, 0, 0, h),
+                    1 => DepthOverLower(i, w, t * h, -w, 0),
+                    2 => DepthOverLower(i, (1 - t) * w, h, 0, -h),
+                    _ => DepthOverLower(i, 0, (1 - t) * h, w, 0)
+                };
+            });
+
+            Parallel.For(0, panels.Length, i =>
+            {
+                if (!IsShown(i)) return;
+                double w = layout[i].Width, h = layout[i].Height;
+                foreach (double t in (double[])[0.25, 0.50, 0.75])
+                {
+                    if (IsOverOther(i, 0, t * h)) found[i].Edges |= EdgeOverlap.Left;
+                    if (IsOverOther(i, w, t * h)) found[i].Edges |= EdgeOverlap.Right;
+                    if (IsOverOther(i, t * w, 0)) found[i].Edges |= EdgeOverlap.Top;
+                    if (IsOverOther(i, t * w, h)) found[i].Edges |= EdgeOverlap.Bottom;
+                }
+            });
+            return found;
+        }
+
+        private bool IsShown(int i) => layout[i].Visible && layout[i].Width > 0 && layout[i].Height > 0;
+
+        /// <summary>How deep the photos below reach under this one, from a point of its edge inwards.</summary>
+        private float DepthOverLower(int i, double x, double y, double inwardX, double inwardY)
+        {
+            if (!IsOver(i, x, y, i)) return 0f;
+            float depth = 0.02f;
+            foreach (float f in Steps)
+            {
+                if (!IsOver(i, x + (inwardX * f), y + (inwardY * f), i)) break;
+                depth = f;
+            }
+
+            return depth;
+        }
+
+        private bool IsOverOther(int i, double x, double y) => IsOver(i, x, y, panels.Length);
+
+        /// <summary>
+        /// The point has to be 1% inside the other photo, so that outer edges that only touch (such as the top and bottom of
+        /// photos side by side) are never softened.
+        /// </summary>
+        private bool IsOver(int i, double x, double y, int end)
+        {
+            if (!_places[i].ToCanvas(x, y, out double cx, out double cy)) return false;
+            for (int j = 0; j < end; j++)
+            {
+                if (j != i && IsShown(j) && _places[j].Covers(cx, cy, 0.01)) return true;
+            }
+
             return false;
         }
     }
 
-    private bool IsUnderAnyOtherPanel(double lx, double ly, PanelPlacement place, int currentPanelIndex, PanelPlacement[] places)
-    {
-        if (!place.ToCanvas(lx, ly, out double cx, out double cy)) return false;
-        for (int j = 0; j < _panels.Count; j++)
-        {
-            if (j != currentPanelIndex && IsInside(j, cx, cy, places)) return true;
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// The point has to be 1% inside, so that outer edges that only touch (such as the top and bottom of photos
-    /// side by side) are never softened.
-    /// </summary>
-    private bool IsInside(int index, double cx, double cy, PanelPlacement[] places) =>
-        _panels[index].IsVisible && _panels[index].Width > 0 && _panels[index].Height > 0 && places[index].Covers(cx, cy, 0.01);
+    private (object Panel, object? Wcs, bool Visible, bool Solved, int Width, int Height)[]? _overlapLayout;
+    private (CelestialCoordinates Center, double Scale, double Turn, double X, double Y) _overlapCanvas;
 
     public bool BringToFront(MosaicPanel panel)
     {
