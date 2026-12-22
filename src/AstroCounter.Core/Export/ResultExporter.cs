@@ -64,7 +64,8 @@ public record ExportConfig(
     double FallbackContrast = 1.0,
     bool IncludeDsoMarkers = false,
     bool UseTurkishLanguage = false,
-    bool HarmonizeMosaicExposure = false
+    bool HarmonizeMosaicExposure = false,
+    bool IncludeCountInWatermark = true
 );
 
 public static class ResultExporter
@@ -604,7 +605,7 @@ public static class ResultExporter
         {
             ReportProgress(progress, 88, "watermark", config.UseTurkishLanguage ? "Boş köşeye filigran yerleştiriliyor..." : "Placing watermark in empty corner...");
             int count = config.TotalDetectedCount ?? objList.Count;
-            DrawSmartEmptyCornerWatermark(bitmap, canvas, markerPoints, count, config.UseTurkishLanguage, uniformScale);
+            DrawSmartEmptyCornerWatermark(bitmap, canvas, markerPoints, config.IncludeCountInWatermark ? count : null, config.UseTurkishLanguage, uniformScale);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -2107,7 +2108,7 @@ public static class ResultExporter
         SKBitmap bitmap,
         SKCanvas canvas,
         IReadOnlyList<(float X, float Y)> markerPoints,
-        int detectedCount,
+        int? detectedCount,
         bool useTurkish,
         float baseScale,
         bool isPanorama = false)
@@ -2122,7 +2123,8 @@ public static class ResultExporter
         }
 
         string title = WatermarkBrand;
-        string countText = useTurkish
+        // Without a count the photo's stars were not counted, which is not the same as none found.
+        string countText = detectedCount == null ? "" : useTurkish
             ? $"{detectedCount:N0} Gök Cismi Tespit Edildi"
             : $"{detectedCount:N0} Celestial Objects Detected";
         string metaText = isPanorama
@@ -2223,6 +2225,8 @@ public static class ResultExporter
 
         canvas.DrawText(title, textLeft, by + (23.5f * uiScale), SKTextAlign.Left, titleFont, titlePaint);
         canvas.DrawText(metaText, bx + badgeW - padX, by + (22.5f * uiScale), SKTextAlign.Right, metaFont, metaPaint);
+
+        if (countText.Length == 0) return;
 
         // Draw crisp 5-point vector star glyph instead of Unicode '★' (avoids missing-glyph box across Skia fonts)
         float sx5 = textLeft + (5.2f * uiScale);

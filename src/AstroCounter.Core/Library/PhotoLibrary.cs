@@ -45,7 +45,7 @@ public sealed class PhotoLibrary(MosaicProject map)
         var item = new PhotoItem(panel) { Stamp = FileStamp.Of(panel.FilePath) };
         if (Find(panel.FilePath) is { } old)
         {
-            item.SetSourceFrames(old.SourceFrames);
+            item.SetSourceFrames(old.SourceFrames, old.Recipe);
             _photos[_photos.IndexOf(old)] = item;
             int layer = Map.IndexOf(old.Panel);
             Map.RemovePanel(old.Panel);
@@ -57,6 +57,31 @@ public sealed class PhotoLibrary(MosaicProject map)
             if (onMap) Map.AddPanel(panel);
         }
 
+        Changed?.Invoke();
+        return item;
+    }
+
+    /// <summary>
+    /// Puts a newly made picture in the place of an older one, as when frames are combined again: same entry in the
+    /// list, no second copy. It is off the map, since its place in the sky has to be found anew.
+    /// </summary>
+    public PhotoItem Renew(PhotoItem old, MosaicPanel panel)
+    {
+        ArgumentNullException.ThrowIfNull(panel);
+        int index = _photos.IndexOf(old);
+        if (index < 0) return Add(panel, onMap: false);
+
+        var item = new PhotoItem(panel) { Stamp = FileStamp.Of(panel.FilePath) };
+        _photos[index] = item;
+        Map.RemovePanel(old.Panel);
+        foreach (var copy in _photos.Where(p => p != item && SameFile(p.FilePath, panel.FilePath ?? "")).ToList())
+        {
+            _photos.Remove(copy);
+            Map.RemovePanel(copy.Panel);
+        }
+
+        // Undoing an earlier removal must not bring the old picture back.
+        _lastRemoval = _lastRemoval.Where(r => r.Item != old).ToList();
         Changed?.Invoke();
         return item;
     }
@@ -174,5 +199,5 @@ public sealed class PhotoLibrary(MosaicProject map)
     }
 
     private static bool SameFile(string? a, string b) =>
-        !string.IsNullOrEmpty(a) && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+        !string.IsNullOrEmpty(a) && b.Length > 0 && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 }

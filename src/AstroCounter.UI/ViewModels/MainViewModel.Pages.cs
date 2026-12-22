@@ -55,11 +55,14 @@ public partial class MainViewModel
         get => _page;
         set
         {
+            var before = _page;
             if (!SetProperty(ref _page, value)) return;
             OnPropertyChanged(nameof(IsStartPage));
             OnPropertyChanged(nameof(IsPhotosPage));
             OnPropertyChanged(nameof(IsSkyPage));
             OnPropertyChanged(nameof(IsLearnPage));
+            OnPropertyChanged(nameof(IsPhotoPage));
+            OnPageChanged(before);
         }
     }
 
@@ -129,28 +132,31 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(L_AddAllToMap));
     }
 
-    /// <summary>The stacking tool is a window of its own; the main window opens it.</summary>
-    public event Action<IReadOnlyList<string>>? RequestOpenStacking;
-
     private ICommand? _openStackingCommand, _openLightCommand, _openSkyCommand, _showPhotoCommand, _addToMapCommand, _addAllToMapCommand;
-    public ICommand OpenStackingCommand => _openStackingCommand ??= new RelayCommand(() => RequestOpenStacking?.Invoke([]));
+    public ICommand OpenStackingCommand => _openStackingCommand ??= new RelayCommand(() => OpenStacking([]));
     public ICommand OpenSkyCommand => _openSkyCommand ??= new RelayCommand(() => Page = AppPage.Sky);
     public ICommand OpenLightCommand => _openLightCommand ??= new RelayCommand(
         () =>
         {
-            Page = AppPage.Sky;
-            IsLightPanelOpen = true;
+            // With several photos the user picks one from the list first.
+            var present = Library.Photos.Where(p => !p.IsMissing).ToList();
+            if (present.Count == 1) OpenPhoto(present[0]);
+            else
+            {
+                Page = AppPage.Photos;
+                StatusMessage = IsTurkish ? "Işığını düzenlemek istediğiniz fotoğrafa tıklayın." : "Click the photo whose light you want to adjust.";
+            }
         },
-        () => MosaicProject.Count > 0);
+        () => HasLibraryPhotos);
     public ICommand ShowPhotoCommand => _showPhotoCommand ??= new RelayCommand(
-        p => ShowPhoto(((PhotoCard)p!).Photo), p => p is PhotoCard);
+        p => ShowOnMap(((PhotoCard)p!).Photo), p => p is PhotoCard);
     public ICommand AddToMapCommand => _addToMapCommand ??= new RelayCommand(
         p => _ = PlaceOnMapAsync([((PhotoCard)p!).Photo]),
         p => p is PhotoCard { CanGoOnMap: true } card && card.Photo.Panel.PlaceSearch != PlaceSearch.Running && !IsExporting);
     public ICommand AddAllToMapCommand => _addAllToMapCommand ??= new RelayCommand(
         () => _ = PlaceOnMapAsync(PhotosOffMap), () => HasSeveralOffMap && !IsExporting);
 
-    private void ShowPhoto(PhotoItem photo)
+    internal void ShowOnMap(PhotoItem photo)
     {
         // Until it is on the map, its card is all there is to show.
         Page = Library.IsOnMap(photo) ? AppPage.Sky : AppPage.Photos;

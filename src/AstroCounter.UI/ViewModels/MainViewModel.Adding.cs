@@ -85,7 +85,9 @@ public partial class MainViewModel
     private bool _offerIsSeries;
 
     public bool IsAskingAboutPhotos => _offeredPhotos.Count > 0;
-    public bool CanCombineOffered => _offeredPhotos.Count > 1;
+    /// <summary>Only one stack is made at a time.</summary>
+    public bool CanCombineOffered => _offeredPhotos.Count > 1 && _photo is not { IsStacking: true };
+    internal void OnStackingChanged() => OnPropertyChanged(nameof(CanCombineOffered));
 
     public string OfferTitle => _offeredPhotos.Count == 1
         ? (IsTurkish ? $"'{Path.GetFileName(_offeredPhotos[0])}' ile ne yapalım?" : $"What shall we do with '{Path.GetFileName(_offeredPhotos[0])}'?")
@@ -140,7 +142,7 @@ public partial class MainViewModel
     }
 
     private ICommand? _offerCombineCommand, _offerMapCommand, _offerListCommand, _offerCancelCommand;
-    public ICommand OfferCombineCommand => _offerCombineCommand ??= new RelayCommand(() => RequestOpenStacking?.Invoke(TakeOffer()));
+    public ICommand OfferCombineCommand => _offerCombineCommand ??= new RelayCommand(() => OpenStacking(TakeOffer()));
     public ICommand OfferMapCommand => _offerMapCommand ??= new RelayCommand(() => _ = LoadImagesAsync(TakeOffer(), toMap: true));
     public ICommand OfferListCommand => _offerListCommand ??= new RelayCommand(() => _ = LoadImagesAsync(TakeOffer(), toMap: false));
     public ICommand OfferCancelCommand => _offerCancelCommand ??= new RelayCommand(() => TakeOffer());
@@ -255,14 +257,7 @@ public partial class MainViewModel
                     StatusMessage = IsTurkish
                         ? $"'{photo.Name}' gökyüzünde aranıyor… ({i + 1}/{photos.Count})"
                         : $"Looking for '{photo.Name}' in the sky… ({i + 1}/{photos.Count})";
-                    photo.Panel.PlaceSearch = PlaceSearch.Running;
-                    if (!await FindPlaceAsync(photo.Panel, token))
-                    {
-                        await AlignToNeighborsAsync(photo.Panel, MosaicProject.Panels.Where(p => p.IsSolved && p.Wcs != null).ToList());
-                    }
-
-                    token.ThrowIfCancellationRequested();
-                    photo.Panel.PlaceSearch = PlaceSearch.Finished;
+                    await SearchPlaceAsync(photo.Panel, token);
                 }
 
                 if (Library.PlaceOnMap(photo)) placed.Add(photo);
