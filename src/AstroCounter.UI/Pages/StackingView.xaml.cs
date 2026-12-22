@@ -399,7 +399,7 @@ public partial class StackingView : UserControl
             _isTaking = true;
             Say("Fotoğraflarım'a ekleniyor…", "Adding it to My photos…");
             Refresh();
-            var made = await vm.StackFinishedAsync(_renews ? _photoId : null, result.PreviewPath, frames, recipe);
+            var made = await vm.StackFinishedAsync(_renews ? _photoId : null, result.PreviewPath, frames, recipe, SourceFrame.From(result.Frames, recipe));
             if (made != null) (_photoId, _renews) = (made.Id, true);
             ShowResult(result);
             message = Summary(result);

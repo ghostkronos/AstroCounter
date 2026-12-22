@@ -413,6 +413,8 @@
                                 </local:Reveal>
                                 <local:Reveal Open="{Binding HasDiagnosticWarning}"><TextBlock Text="{Binding DiagnosticWarningText}" Foreground="{StaticResource Arcturus}" TextWrapping="Wrap" Margin="0,12,0,0"/></local:Reveal>
                                 <TextBlock Style="{StaticResource Note}" FontSize="12" Margin="0,12,0,0" ToolTip="{Binding HardwareInfo}"><Run Text="{Binding ProcessingTimeText, Mode=OneWay}"/>, <Run Text="{Binding TileCountText, Mode=OneWay}"/></TextBlock>
+                                <local:Reveal Open="{Binding HasOutdatedCounts}"><TextBlock Text="{Binding OutdatedCountsText}" Style="{StaticResource Note}" Foreground="{StaticResource Arcturus}" Margin="0,12,0,0"/></local:Reveal>
+                                <Button Content="{Binding L_CountAllAgain}" ToolTip="{Binding L_CountAllAgainToolTip}" Command="{Binding CountMosaicAtlasCommand}" Style="{StaticResource ModernButtonStyle}" HorizontalAlignment="Left" Margin="0,14,0,0"/>
 
                                 <TextBlock Text="{Binding Photo.L_Sensitivity}" Style="{StaticResource GroupTitle}"/>
                                 <local:Reveal Open="{Binding HasLoadedImage}">
@@ -650,6 +652,15 @@
                     <StackPanel>
                         <!-- The page for combining has its main button above the steps -->
                         <local:Reveal Open="{Binding Photo.IsCombineStep}"><Border Height="62"/></local:Reveal>
+                        <!-- The other steps may have the list of frames there -->
+                        <local:Reveal Open="{Binding Photo.IsNotCombineStep}">
+                            <local:Reveal Open="{Binding Photo.HasFrames}">
+                                <StackPanel>
+                                    <local:Reveal Open="{Binding Photo.ShowsFrames}"><Border Height="200"/></local:Reveal>
+                                    <Border Height="48"/>
+                                </StackPanel>
+                            </local:Reveal>
+                        </local:Reveal>
                         <Border Height="58"/>
                     </StackPanel>
                 </local:Reveal>

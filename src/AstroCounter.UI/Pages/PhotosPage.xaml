@@ -66,8 +66,12 @@
                                     <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
                                     <TextBlock Text="{Binding MissingText}" FontSize="13" Foreground="{StaticResource Arcturus}" Margin="0,2,0,0"
                                                Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}"/>
+                                    <TextBlock Text="{Binding ChangedText}" FontSize="13" Foreground="{StaticResource Arcturus}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChangedText}" Margin="0,2,0,0"
+                                               Visibility="{Binding IsChanged, Converter={StaticResource BoolToVis}}"/>
                                     <TextBlock Text="{Binding Panel.StatusText}" FontSize="13" Foreground="{Binding Panel.StatusBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Panel.StatusText}" Margin="0,2,0,0"
                                                Visibility="{Binding IsPresent, Converter={StaticResource BoolToVis}}"/>
+                                    <TextBlock Text="{Binding FramesText}" Style="{StaticResource Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding FramesText}" Margin="0,2,0,0"
+                                               Visibility="{Binding IsStack, Converter={StaticResource BoolToVis}}"/>
                                 </StackPanel>
                             </DockPanel>
                             <StackPanel Orientation="Horizontal" Margin="-8,4,0,8">

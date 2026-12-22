@@ -85,6 +85,39 @@
                 <ColumnDefinition Width="366"/>
             </Grid.ColumnDefinitions>
 
+            <DockPanel>
+            <!-- What the photo was combined from, right below it. Not there for other photos. -->
+            <local:Reveal DockPanel.Dock="Bottom" Open="{Binding HasFrames}">
+                <Expander Header="{Binding FramesText}" IsExpanded="{Binding ShowsFrames}" ToolTip="{Binding L_FramesToolTip}" Margin="16,6,16,6">
+                    <!-- Hundreds of frames are possible: only the lines in view are made. -->
+                    <ListBox ItemsSource="{Binding FrameRows}" Height="190" Margin="0,2,-8,8" Background="Transparent" BorderThickness="0" Focusable="False"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Text}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <DockPanel Background="Transparent" ToolTip="{Binding Path}">
+                                                <TextBlock x:Name="Name" Text="{Binding Text}" FontSize="13" Foreground="{StaticResource Star}" TextTrimming="CharacterEllipsis" Margin="21,3,0,3"/>
+                                                <TextBlock x:Name="Note" Text="{Binding Note}" FontSize="13" Foreground="{StaticResource Haze}" TextTrimming="CharacterEllipsis" Margin="18,3,8,3"/>
+                                            </DockPanel>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsHeading}" Value="True">
+                                                    <Setter TargetName="Name" Property="Foreground" Value="{StaticResource Haze}"/>
+                                                    <Setter TargetName="Name" Property="Margin" Value="0,9,0,4"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsWarning}" Value="True"><Setter TargetName="Note" Property="Foreground" Value="{StaticResource Arcturus}"/></DataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                </Expander>
+            </local:Reveal>
             <Grid x:Name="Viewer" Background="{StaticResource Well}" ClipToBounds="True"
                   SizeChanged="Viewer_SizeChanged" MouseWheel="Viewer_MouseWheel" MouseDown="Viewer_MouseDown" MouseMove="Viewer_MouseMove" MouseUp="Viewer_MouseUp" LostMouseCapture="Viewer_LostMouseCapture">
                 <Canvas IsHitTestVisible="False">
@@ -114,8 +147,18 @@
                     </StackPanel>
                 </Border>
             </Grid>
+            </DockPanel>
 
             <Border Grid.Column="1" Background="{StaticResource Surface}">
+                <DockPanel>
+                <local:Reveal DockPanel.Dock="Top" Open="{Binding IsFileChanged}">
+                    <Border Background="{StaticResource Raised}" CornerRadius="10" Padding="16,13,16,14" Margin="16,16,16,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding FileChangedText}" Foreground="{StaticResource Arcturus}" TextWrapping="Wrap"/>
+                            <Button Content="{Binding L_ProcessAgain}" Command="{Binding ProcessAgainCommand}" Style="{StaticResource QuietButtonStyle}" Foreground="{StaticResource Star}" HorizontalAlignment="Left" Margin="-10,7,0,-5"/>
+                        </StackPanel>
+                    </Border>
+                </local:Reveal>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <Grid Margin="24,22,20,18">
 
@@ -277,6 +320,7 @@
                         </StackPanel>
                     </Grid>
                 </ScrollViewer>
+                </DockPanel>
             </Border>
         </Grid>
 

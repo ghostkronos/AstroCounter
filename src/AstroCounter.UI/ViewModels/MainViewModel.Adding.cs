@@ -234,11 +234,19 @@ public partial class MainViewModel
         RefreshPhotoCards();
     }
 
-    /// <summary>Returns the photo, or the one that took its place because the file changed; null when it cannot be read.</summary>
-    private async Task<PhotoItem?> ReadOffMapAsync(PhotoItem photo)
+    /// <summary>
+    /// Returns the photo, marked if its file has changed, or null when it cannot be read. With <paramref name="renew"/>
+    /// a changed one is started anew, as another photo that takes its place.
+    /// </summary>
+    private async Task<PhotoItem?> ReadOffMapAsync(PhotoItem photo, bool renew = false)
     {
         var stamp = await Task.Run(() => FileStamp.Of(photo.FilePath));
-        if (stamp != null && stamp == photo.Stamp && photo.Thumbnail != null) return photo;
+        if (stamp != null && stamp == photo.Stamp && photo.Thumbnail != null)
+        {
+            Library.MarkChanged(photo, isChanged: false);
+            return photo;
+        }
+
         var read = stamp == null ? null : await Task.Run(() => ReadSmall(photo.FilePath!));
         if (!Library.Photos.Contains(photo) || Library.IsOnMap(photo)) return null;
         if (read is not { } r)
@@ -247,7 +255,22 @@ public partial class MainViewModel
             return null;
         }
 
-        if (stamp != photo.Stamp) photo = ReplaceChangedPhoto(photo, r.Width, r.Height);
+        if (stamp != photo.Stamp)
+        {
+            await LoadSavedCountAsync(photo);
+            if (!Library.Photos.Contains(photo)) return null;
+            // With nothing found out about the old file, there is nothing to ask the user about.
+            bool hasResults = photo.Panel is { IsSolved: true } or { PlaceSearch: PlaceSearch.Finished } or { CountedStars: not null };
+            if (hasResults && !renew)
+            {
+                Library.MarkChanged(photo, isChanged: true, r.Width != photo.Panel.Width || r.Height != photo.Panel.Height);
+                photo.Thumbnail ??= r.Thumbnail;
+                return photo;
+            }
+
+            photo = ReplaceChangedPhoto(photo, r.Width, r.Height);
+        }
+
         photo.Thumbnail = r.Thumbnail;
         return photo;
     }
@@ -269,7 +292,7 @@ public partial class MainViewModel
             for (int i = 0; i < photos.Count; i++)
             {
                 if (!Library.Photos.Contains(photos[i]) || photos[i].IsMissing || Library.IsOnMap(photos[i])) continue;
-                if (await ReadOffMapAsync(photos[i]) is not { } photo) continue;
+                if (await ReadOffMapAsync(photos[i], renew: true) is not { } photo) continue;
                 if (!photo.Panel.IsSolved)
                 {
                     StatusMessage = IsTurkish
@@ -292,7 +315,7 @@ public partial class MainViewModel
             EndReading();
         }
 
-        if (placed.Count > 0) await ReadLibraryPhotosAsync(placed, changed: []);
+        if (placed.Count > 0) await ReadLibraryPhotosAsync(placed, renew: []);
         if (token.IsCancellationRequested) return;
 
         string text = placed.Count switch
