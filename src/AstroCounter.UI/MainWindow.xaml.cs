@@ -70,6 +70,7 @@ public partial class MainWindow : Window
             Vm.RequestCenterOnPixel += CenterOnPixel;
             Vm.RequestShowArea += ShowArea;
             Vm.RequestSetVisiblePixelsHeight += SetVisiblePixelsHeightFromStellarium;
+            Vm.RequestSetSkyRoll += roll => Dispatcher.Invoke(() => SphereControl.Turn(roll));
             Vm.RequestSet3DCamera += (ra, dec, fov) => Dispatcher.Invoke(() => SphereControl.SetCamera(ra, dec, fov));
             Vm.RequestScrollToMosaicPanel += ScrollToMosaicPanel;
             Vm.RequestInvalidateOverlay += () =>
@@ -88,6 +89,7 @@ public partial class MainWindow : Window
             };
         }
 
+        SphereControl.SizeChanged += (_, e) => { if (Vm != null && e.NewSize.Width > 8 && e.NewSize.Height > 8) Vm.SphereShape = e.NewSize.Height / e.NewSize.Width; };
         SphereControl.CameraMoved += (ra, dec, fov) => Vm?.OnSphereCameraMoved(ra, dec, fov);
         SphereControl.PanelDoubleClicked += panel =>
         {

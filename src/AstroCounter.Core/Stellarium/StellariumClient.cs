@@ -281,37 +281,64 @@ public sealed class StellariumClient : IStellariumClient
         }
     }
 
-    /// <summary>
-    /// Configures Stellarium for side-by-side 1:1 astrophotography comparison:
-    /// Exits fullscreen, pauses time drift so stars stay still, and disables ground/daylight obstruction.
-    /// </summary>
-    public async Task<bool> EnsureWindowedModeAsync(CancellationToken cancellationToken = default)
+    /// <summary>What <see cref="PrepareAsync"/> sets. The names were read from Stellarium 26.3.</summary>
+    private static readonly (string Id, bool Value)[] Wanted =
+    [
+        ("MainView.fullScreen", false), ("LandscapeMgr.atmosphereDisplayed", false), ("LandscapeMgr.landscapeDisplayed", false), ("LandscapeMgr.fogDisplayed", false),
+        ("StelMovementMgr.equatorialMount", true), ("StelCore.flipHorz", false), ("StelCore.flipVert", false),
+    ];
+
+    private readonly List<(string Id, bool Value)> _before = [];
+    private double? _rateBefore;
+
+    public async Task<bool> PrepareAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            await SetStelPropertyAsync("MainView.flagFullScreen", "false", cancellationToken);
-            await SetStelPropertyAsync("LandscapeMgr.atmosphereDisplayed", "false", cancellationToken);
-            await SetStelPropertyAsync("LandscapeMgr.landscapeDisplayed", "false", cancellationToken);
-            await SetStelPropertyAsync("LandscapeMgr.fogDisplayed", "false", cancellationToken);
-            await SetStelPropertyAsync("StelMovementMgr.equatorialMount", "true", cancellationToken);
-
-            // Pause time rate so the sky does not drift away during side-by-side comparison
-            using var timeContent = new FormUrlEncodedContent(new Dictionary<string, string>
+            using var doc = JsonDocument.Parse(await _httpClient.GetStringAsync($"{_serverUrl}/api/main/status?propId=-2", cancellationToken));
+            _before.Clear();
+            _rateBefore = doc.RootElement.TryGetProperty("time", out var time) && time.TryGetProperty("timerate", out var rate) ? rate.GetDouble() : null;
+            if (doc.RootElement.TryGetProperty("propertyChanges", out var all) && all.TryGetProperty("changes", out var now))
             {
-                { "timerate", "0" }
-            });
-            _ = await _httpClient.PostAsync($"{_serverUrl}/api/main/time", timeContent, cancellationToken);
+                foreach (var (id, value) in Wanted)
+                {
+                    if (!now.TryGetProperty(id, out var had) || had.ValueKind is not (JsonValueKind.True or JsonValueKind.False) || had.GetBoolean() == value) continue;
+                    _before.Add((id, had.GetBoolean()));
+                    await SetStelPropertyAsync(id, value ? "true" : "false", cancellationToken);
+                }
+            }
 
-            // Clear any sticky object selection that would fight manual panning
-            using var focusContent = new FormUrlEncodedContent(Array.Empty<KeyValuePair<string, string>>());
-            _ = await _httpClient.PostAsync($"{_serverUrl}/api/main/focus", focusContent, cancellationToken);
-
+            // The sky stands still, as in a photo, and no chosen object holds the view.
+            await PostAsync("main/time", [new("timerate", "0")], cancellationToken);
+            await PostAsync("main/focus", [], cancellationToken);
             return true;
         }
-        catch
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException)
         {
             return false;
         }
+    }
+
+    public async Task RestoreAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            foreach (var (id, value) in _before) await SetStelPropertyAsync(id, value ? "true" : "false", cancellationToken);
+            if (_rateBefore is { } rate) await PostAsync("main/time", [new("timerate", rate.ToString("R", CultureInfo.InvariantCulture))], cancellationToken);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        {
+            // Stellarium was closed; it starts with its own settings.
+        }
+
+        _before.Clear();
+        _rateBefore = null;
+    }
+
+    private async Task PostAsync(string path, KeyValuePair<string, string>[] values, CancellationToken cancellationToken)
+    {
+        using var content = new FormUrlEncodedContent(values);
+        using var response = await _httpClient.PostAsync($"{_serverUrl}/api/{path}", content, cancellationToken);
     }
 
     private async Task<bool> SetStelPropertyAsync(string id, string value, CancellationToken cancellationToken)

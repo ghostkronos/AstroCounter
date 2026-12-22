@@ -4015,7 +4015,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 if (!_isAutoRotating)
                 {
-                    _userManualAngleOffset = ((_imageRotationAngle - (_solvedCameraAngle + _stellariumSkyAngle)) % 360.0 + 360.0) % 360.0;
+                    _userManualAngleOffset = ((_imageRotationAngle - (NorthAngle + _stellariumSkyAngle)) % 360.0 + 360.0) % 360.0;
 
                     if (!_isStarPatternSolved && _currentWcs != null)
                     {
@@ -4039,10 +4039,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ApplyStellariumSkyAngle(_stellariumSkyAngle);
     }
 
+    /// <summary>The map of several photos has north up already; a single photo is turned until it has.</summary>
+    private double NorthAngle => _activeEquirectangularProjection != null ? 0 : _solvedCameraAngle;
+
     private void ApplyStellariumSkyAngle(double skyRollAngleDegrees)
     {
         _stellariumSkyAngle = ((skyRollAngleDegrees % 360.0) + 360.0) % 360.0;
-        double targetVisualAngle = Math.Round(((_solvedCameraAngle + _stellariumSkyAngle + _userManualAngleOffset) % 360.0 + 360.0) % 360.0, 1);
+        RequestSetSkyRoll?.Invoke(_stellariumSkyAngle);
+        double targetVisualAngle = Math.Round(((NorthAngle + _stellariumSkyAngle + _userManualAngleOffset) % 360.0 + 360.0) % 360.0, 1);
         if (Math.Abs(_imageRotationAngle - targetVisualAngle) >= 0.3)
         {
             _isAutoRotating = true;
@@ -4227,9 +4231,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _lastSyncTicks = now;
 
         _lastPolledStellariumCoords = coord;
-        _lastPolledStellariumFov = fovDeg;
+        _lastPolledStellariumFov = HighOf(fovDeg);
 
-        QueueStellariumFocus(coord, Math.Clamp(fovDeg, 0.5, 130.0));
+        QueueStellariumFocus(coord, Math.Clamp(HighOf(fovDeg), 0.1, 130.0));
     }
 
     private (CelestialCoordinates Coord, double Fov)? _pendingStellariumFocus;
@@ -4440,195 +4444,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         catch
         {
             return true;
-        }
-    }
-
-    private async void StellariumPollTimer_Tick(object? sender, EventArgs e)
-    {
-        if (!_isStellariumConnected || !_isStellariumSyncEnabled) return;
-        if (_currentWcs == null && !IsSphereModeActive) return;
-        if (Environment.TickCount64 - _lastSyncTicks < 450) return;
-
-        // Ticks every 220 ms but a reply can take seconds: overlapping polls finish out of order and pull the view back.
-        if (_isPollingStellarium) return;
-        _isPollingStellarium = true;
-
-        try
-        {
-            var status = await _stellariumClient.GetStatusAsync();
-            if (status.IsConnected)
-            {
-                ApplyStellariumSkyAngle(status.SkyRollAngleDegrees);
-
-                bool fovChanged = false;
-                if (_isStellariumZoomSyncEnabled && status.CurrentFovDegrees > 0.01)
-                {
-                    double fovRelDiff = Math.Abs(status.CurrentFovDegrees - _lastPolledStellariumFov) / Math.Max(0.05, _lastPolledStellariumFov);
-                    if (fovRelDiff > 0.015)
-                    {
-                        _lastPolledStellariumFov = status.CurrentFovDegrees;
-                        fovChanged = true;
-                        double pixelsPerDegree = _activeEquirectangularProjection?.PixelsPerDegreeY
-                            ?? (_currentWcs != null && HasSkySolution && _currentWcs.PixelScaleArcsec > 0.01
-                                ? 3600.0 / _currentWcs.PixelScaleArcsec
-                                : 0.0);
-                        if (pixelsPerDegree > 0.0)
-                        {
-                            double targetVisiblePixelsH = status.CurrentFovDegrees * pixelsPerDegree;
-                            _isSyncingFromStellarium = true;
-                            RequestSetVisiblePixelsHeight?.Invoke(targetVisiblePixelsH);
-                            _isSyncingFromStellarium = false;
-                        }
-                    }
-                }
-
-                double dRa = Math.Abs(status.CurrentCoordinates.RaDegrees - _lastPolledStellariumCoords.RaDegrees);
-                if (dRa > 180.0) dRa = 360.0 - dRa;
-                double dDec = Math.Abs(status.CurrentCoordinates.DecDegrees - _lastPolledStellariumCoords.DecDegrees);
-
-                double moveThresholdDeg = Math.Max(0.001, status.CurrentFovDegrees * 0.002);
-                if (dRa > moveThresholdDeg || dDec > moveThresholdDeg || fovChanged)
-                {
-                    _lastPolledStellariumCoords = status.CurrentCoordinates;
-                    _isSyncingFromStellarium = true;
-                    try
-                    {
-                        // Always sync the 3D celestial sphere camera when Stellarium moves
-                        RequestSet3DCamera?.Invoke(
-                            status.CurrentCoordinates.RaDegrees,
-                            status.CurrentCoordinates.DecDegrees,
-                            status.CurrentFovDegrees > 0.5 ? status.CurrentFovDegrees : _sphereCameraFov);
-
-                        // Also sync the 2D canvas if WCS is available
-                        double px = 0, py = 0;
-                        bool onCanvas = _activeEquirectangularProjection != null
-                            ? _activeEquirectangularProjection.EquatorialToCanvas(status.CurrentCoordinates.RaDegrees, status.CurrentCoordinates.DecDegrees, out px, out py)
-                            : _currentWcs != null && HasSkySolution && _currentWcs.EquatorialToPixel(status.CurrentCoordinates, out px, out py);
-                        if (onCanvas)
-                        {
-                            double cw = Math.Max(1.0, CanvasWidth);
-                            double ch = Math.Max(1.0, CanvasHeight);
-                            if (px >= -cw * 1.5 && px <= cw * 2.5 &&
-                                py >= -ch * 1.5 && py <= ch * 2.5)
-                            {
-                                RequestCenterOnPixel?.Invoke(px, py);
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        _isSyncingFromStellarium = false;
-                    }
-                }
-            }
-        }
-        catch
-        {
-            // Ignore background polling issues
-        }
-        finally
-        {
-            _isPollingStellarium = false;
-        }
-    }
-
-    private bool _isPollingStellarium;
-    private bool _isStellariumConnecting;
-
-    public async Task ToggleStellariumAsync()
-    {
-        // Connecting can wait several seconds for Stellarium to start; a second click must not launch it again.
-        if (_isStellariumConnecting) return;
-        _isStellariumConnecting = true;
-        try
-        {
-            await ToggleStellariumCoreAsync();
-        }
-        finally
-        {
-            _isStellariumConnecting = false;
-        }
-    }
-
-    private async Task ToggleStellariumCoreAsync()
-    {
-        if (IsStellariumConnected)
-        {
-            _stellariumPollTimer.Stop();
-            IsStellariumConnected = false;
-            StellariumStatusText = IsTurkish ? "Stellarium'a bağlan" : "Connect to Stellarium";
-            StatusMessage = IsTurkish ? "Stellarium bağlantısı kesildi." : "Stellarium disconnected.";
-            return;
-        }
-
-        StatusMessage = IsTurkish ? "Stellarium kontrol ediliyor..." : "Checking Stellarium connection...";
-        bool ok = await _stellariumClient.CheckConnectionAsync();
-
-        if (!ok)
-        {
-            // Stellarium is not responding. Check if installed and launch in windowed mode.
-            string? exe = StellariumLauncher.FindStellariumExecutable();
-            if (exe != null)
-            {
-                StatusMessage = IsTurkish
-                    ? "Stellarium açılıyor, lütfen bekleyin…"
-                    : "Starting Stellarium, please wait…";
-                bool launched = StellariumLauncher.LaunchWindowed(exe);
-                if (launched)
-                {
-                    // Wait for Stellarium to start and initialize HTTP server (up to 12 seconds)
-                    for (int i = 0; i < 12; i++)
-                    {
-                        await Task.Delay(1000);
-                        ok = await _stellariumClient.CheckConnectionAsync();
-                        if (ok) break;
-                    }
-                }
-            }
-        }
-
-        if (ok)
-        {
-            IsStellariumConnected = true;
-            StellariumStatusText = IsTurkish ? "Stellarium bağlı" : "Stellarium connected";
-            _stellariumPollTimer.Start();
-
-            // Ensure windowed mode, dark sky, and paused clock via API
-            await _stellariumClient.EnsureWindowedModeAsync();
-
-            if (_currentWcs != null || IsSphereModeActive)
-            {
-                StatusMessage = IsTurkish
-                    ? "Stellarium bağlandı; aynı yere bakılıyor…"
-                    : "Stellarium is connected; turning to the same place…";
-                await SyncCurrentCenterToStellariumAsync();
-            }
-            else if (!string.IsNullOrEmpty(SelectedImagePath))
-            {
-                StatusMessage = IsTurkish
-                    ? "Stellarium bağlandı; fotoğrafın yeri aranıyor…"
-                    : "Stellarium is connected; looking for the place of the photo…";
-                await ExecutePlateSolveAsync();
-            }
-            else
-            {
-                var status = await _stellariumClient.GetStatusAsync();
-                if (status.IsConnected)
-                {
-                    ApplyStellariumSkyAngle(status.SkyRollAngleDegrees);
-                }
-                StatusMessage = IsTurkish
-                    ? "Stellarium bağlı. İkisi birlikte hareket ediyor."
-                    : "Stellarium is connected. The two move together.";
-            }
-        }
-        else
-        {
-            IsStellariumConnected = false;
-            StellariumStatusText = IsTurkish ? "Stellarium bulunamadı" : "Stellarium not found";
-            StatusMessage = IsTurkish
-                ? "Stellarium bulunamadı ya da açılamadı. Kuruluysa içindeki 'Uzaktan Kontrol' eklentisinin açık olduğuna bakın (kapı 8090)."
-                : "Stellarium was not found or could not be reached. If it is installed, check that its 'Remote Control' plugin is on (port 8090).";
         }
     }
 
@@ -4851,6 +4666,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 targetCoords = _currentWcs!.CenterCoordinates;
             }
 
+            if (IsSphereModeActive) fov = HighOf(fov);
             _lastPolledStellariumCoords = targetCoords;
             _lastPolledStellariumFov = fov;
             _lastSyncTicks = Environment.TickCount64;
@@ -4879,6 +4695,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _workTimer?.Stop();
         CloseLibrary();
         _stellariumPollTimer.Stop();
+        // Stellarium stays open, so it gets its own settings back.
+        if (IsStellariumConnected) Task.Run(() => _stellariumClient.RestoreAsync()).Wait(1500);
         _stellariumClient.Dispose();
         _originalSkBitmap?.Dispose();
         _engine?.Dispose();
