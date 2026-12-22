@@ -68,6 +68,10 @@
                                 <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" Margin="4,10,4,0"/>
                                 <TextBlock Text="{Binding MissingText}" FontSize="12.5" Foreground="#FBBF24" Margin="4,3,4,0"
                                            Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="{Binding FramesText}" FontSize="12.5" Foreground="#A9B7CB" TextTrimming="CharacterEllipsis" ToolTip="{Binding FramesText}" Margin="4,3,4,0"
+                                           Visibility="{Binding IsStack, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="{Binding ChangedText}" FontSize="12.5" Foreground="#FBBF24" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChangedText}" Margin="4,3,4,0"
+                                           Visibility="{Binding IsChanged, Converter={StaticResource BoolToVis}}"/>
                                 <TextBlock Text="{Binding Panel.StatusText}" FontSize="12.5" Foreground="{Binding Panel.StatusBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Panel.StatusText}" Margin="4,3,4,0"
                                            Visibility="{Binding IsPresent, Converter={StaticResource BoolToVis}}"/>
                                 <DockPanel Margin="4,12,0,2" LastChildFill="False">

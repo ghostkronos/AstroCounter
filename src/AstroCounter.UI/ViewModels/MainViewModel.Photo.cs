@@ -79,18 +79,18 @@ public partial class MainViewModel
         // The selection may have changed in My photos.
         RequestInvalidateOverlay?.Invoke();
         if (_mapLightIsStale) ScheduleMosaicDisplayRefresh(immediate: true);
-        if (_mapCountIsStale && MosaicProject.Count > 0 && !_isBatchImporting) _ = ExecuteAnalyzeAsync();
+        if (_mapCountIsStale && MosaicProject.Count > 0 && !_isBatchImporting) _ = ExecuteAnalyzeAsync(_methodChanged ? CountReuse.Current : CountReuse.All);
         else if (_mapFilterIsStale) ApplyLiveFilter();
-        _mapLightIsStale = _mapFilterIsStale = _mapCountIsStale = false;
+        _mapLightIsStale = _mapFilterIsStale = _mapCountIsStale = _methodChanged = false;
     }
 
     /// <summary>Returns the photo as its file is now, or null when that is gone or cannot be read.</summary>
     internal async Task<PhotoItem?> CheckFileAsync(PhotoItem photo)
     {
         if (!Library.IsOnMap(photo)) await ReadOffMapAsync(photo);
-        else if (await Task.Run(() => FileStamp.Of(photo.FilePath)) != photo.Stamp)
+        else if (await Task.Run(() => FileStamp.Of(photo.FilePath)) is var stamp && (stamp == null || stamp == photo.Stamp == photo.IsChanged))
         {
-            await RunInTurnAsync(() => ReadLibraryPhotosAsync([photo], changed: []));
+            await RunInTurnAsync(() => ReadLibraryPhotosAsync([photo], renew: []));
         }
 
         return Library.Photos.FirstOrDefault(p => p.Id == photo.Id && !p.IsMissing);
@@ -161,7 +161,8 @@ public partial class MainViewModel
     }
 
     /// <summary>Looks for the place of one photo, without putting it on the map.</summary>
-    public Task FindPlaceOfAsync(PhotoItem photo) => BlockedByExport() ? Task.CompletedTask : RunInTurnAsync(async () =>
+    public Task FindPlaceOfAsync(PhotoItem photo) => BlockedByExport() ? Task.CompletedTask
+        : photo.IsChanged ? ProcessAgainAsync([photo], findPlace: true) : RunInTurnAsync(async () =>
     {
         if (!Library.Photos.Contains(photo) || photo.IsMissing) return;
         var token = BeginReading(B_Placing);
@@ -203,46 +204,61 @@ public partial class MainViewModel
 
     /// <summary>Whether the stars of a photo were counted with the method that is chosen now.</summary>
     internal bool IsCountCurrent(MosaicPanel panel) =>
-        panel.CountedStars != null && panel.CountedStarsKey == MosaicStarCounter.CountKey(_selectedEngineMode, CountConfig, panel.FilePath);
+        panel.CountedStars != null && panel.CountedStarsKey == MosaicStarCounter.CountKey(_selectedEngineMode, CountConfig, panel.FilePath, _customModel);
 
     /// <summary>Photos that are only in the list get their saved count when they are opened.</summary>
-    internal void LoadSavedCount(PhotoItem photo)
-    {
-        if (photo.Panel.CountedStars != null || _store?.LoadCount(photo.Id, photo.Stamp) is not { } count) return;
-        photo.Panel.CountedStars = count.Stars;
-        photo.Panel.CountedStarsKey = count.Key;
-    }
+    internal Task LoadSavedCountOfAsync(PhotoItem photo) => LoadSavedCountAsync(photo);
 
-    /// <summary>Counts the stars of one photo; null when that did not work. The map uses the same count.</summary>
+    /// <summary>
+    /// Counts the stars of one photo; null when that did not work, or when the photo was started anew because its file
+    /// had changed. The map uses the same count.
+    /// </summary>
     internal async Task<DetectionResult?> CountStarsOfAsync(PhotoItem photo)
     {
-        DetectionResult? result = null;
-        await RunInTurnAsync(async () =>
+        if (photo.IsChanged)
         {
-            if (!Library.Photos.Contains(photo) || photo.IsMissing) return;
-            if (_engine == null) InitializeEngine();
-            if (_engine is not { } engine) return;
-            engine.Mode = _selectedEngineMode;
-            string key = MosaicStarCounter.CountKey(engine.Mode, CountConfig, photo.FilePath);
-            var token = BeginReading(B_Counting);
-            StatusMessage = IsTurkish ? $"'{photo.Name}' yıldızları sayılıyor…" : $"Counting the stars of '{photo.Name}'…";
-            try
-            {
-                result = await engine.ProcessImageAsync(photo.FilePath!, CountConfig,
-                    new Progress<float>(done => { if (IsLoading) ProgressValue = done * 100.0; }), token);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            finally
-            {
-                EndReading();
-            }
+            await ProcessAgainAsync([photo], count: true);
+            return null;
+        }
 
-            KeepCount(photo.Panel, result, key);
-            StatusMessage = IsTurkish ? $"'{photo.Name}' yıldızları sayıldı." : $"Counted the stars of '{photo.Name}'.";
-        }, photoCount: 1);
+        DetectionResult? result = null;
+        await RunInTurnAsync(async () => result = await CountStarsCoreAsync(photo), photoCount: 1);
+        return result;
+    }
+
+    private async Task<DetectionResult?> CountStarsCoreAsync(PhotoItem photo)
+    {
+        if (!Library.Photos.Contains(photo) || photo.IsMissing) return null;
+        if (_engine == null) InitializeEngine();
+        if (_engine is not { } engine) return null;
+        engine.Mode = _selectedEngineMode;
+        string key = MosaicStarCounter.CountKey(engine.Mode, CountConfig, photo.FilePath, _customModel);
+        var token = BeginReading(B_Counting);
+        StatusMessage = IsTurkish ? $"'{photo.Name}' yıldızları sayılıyor…" : $"Counting the stars of '{photo.Name}'…";
+        DetectionResult result;
+        try
+        {
+            result = await engine.ProcessImageAsync(photo.FilePath!, CountConfig,
+                new Progress<float>(done => { if (IsLoading) ProgressValue = done * 100.0; }), token);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        finally
+        {
+            EndReading();
+        }
+
+        KeepCount(photo.Panel, result, key);
+        if (Library.IsOnMap(photo))
+        {
+            // The map shows the new count too: at once, or when it comes into view.
+            if (IsSkyPage) await ExecuteAnalyzeAsync();
+            else _mapCountIsStale = true;
+        }
+
+        StatusMessage = IsTurkish ? $"'{photo.Name}' yıldızları sayıldı." : $"Counted the stars of '{photo.Name}'.";
         return result;
     }
 
@@ -250,6 +266,7 @@ public partial class MainViewModel
     {
         panel.CountedStars = result.AllObjects;
         panel.CountedStarsKey = key;
+        panel.CountedNoise = result.NoisePeakSnrs;
         panel.DetectedStars ??= result.AllObjects;
         panel.AutoConfidenceThreshold = result.RecommendedConfidence;
     }
@@ -294,7 +311,8 @@ public partial class MainViewModel
     /// Takes the result of combining frames into the list. Frames combined again renew their photo: the light
     /// settings stay, and if it was on the map it goes back there once its place is found.
     /// </summary>
-    public async Task<PhotoItem?> TakeStackAsync(string? renewId, string path, IReadOnlyList<string> frames, StackRecipe recipe)
+    public async Task<PhotoItem?> TakeStackAsync(
+        string? renewId, string path, IReadOnlyList<string> frames, StackRecipe recipe, IReadOnlyList<SourceFrame>? outcome = null)
     {
         PhotoItem? made = null;
         bool wasOnMap = false;
@@ -323,7 +341,7 @@ public partial class MainViewModel
                 made = Library.Renew(old, panel);
             }
 
-            made.SetSourceFrames(frames, recipe);
+            made.SetSourceFrames(frames, recipe, outcome);
             made.Thumbnail = read.Thumbnail;
             RefreshPhotoCards();
             StatusMessage = IsTurkish

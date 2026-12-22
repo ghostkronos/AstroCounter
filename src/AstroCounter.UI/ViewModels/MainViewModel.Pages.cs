@@ -43,6 +43,10 @@ public sealed class PhotoCard(PhotoItem photo, bool isOnMap)
     public bool IsMissing => Photo.IsMissing;
     public bool IsPresent => !Photo.IsMissing;
     public string MissingText => CataloguePlateSolver.UseTurkishLanguage ? "Dosyası yerinde değil" : "File not found";
+    public bool IsChanged => Photo is { IsChanged: true, IsMissing: false };
+    public string ChangedText => CataloguePlateSolver.UseTurkishLanguage ? "Dosyası değişmiş, sonuçlar eski" : "File has changed, results are old";
+    public bool IsStack => Photo.IsStack;
+    public string FramesText => SourceFrameRow.Short(Photo);
 }
 
 /// <summary>The menu on the left and what the pages behind it need.</summary>

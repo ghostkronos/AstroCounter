@@ -71,6 +71,17 @@ public class MosaicCountingResult
     }
 }
 
+/// <summary>Which of the counts that photos already have are used, instead of looking for their stars again.</summary>
+public enum CountReuse
+{
+    /// <summary>Only those made the way that is chosen now.</summary>
+    Current,
+    /// <summary>All of them, also out of date ones. The user is told and decides when to count again.</summary>
+    All,
+    /// <summary>None: the user asked to count again.</summary>
+    None,
+}
+
 /// <summary>
 /// High-throughput parallel astronomical photometric star counter for multi-tile mosaic sky atlases.
 /// Analyzes each mosaic tile at 100% full sensor resolution (no downsampling) in parallel,
@@ -81,11 +92,29 @@ public class MosaicCountingResult
 public static class MosaicStarCounter
 {
     /// <summary>
+    /// To be raised whenever the search for stars would find others than before in the same photo. Counts are kept
+    /// between two runs of the app; those of an older version are then shown as out of date.
+    /// </summary>
+    public const int CountingVersion = 1;
+
+    /// <summary>To be raised when the stars of several photos are put together in another way; that is then done again by itself.</summary>
+    public const int MergingVersion = 1;
+
+    /// <summary>
     /// Says how the stars of a photo were counted. A stored count (<see cref="MosaicPanel.CountedStarsKey"/>) with
     /// another key is out of date.
     /// </summary>
-    public static string CountKey(AstroCounter.Core.Inference.DetectionEngineMode? mode, TilingConfig config, string? filePath) =>
-        $"{mode}|{config.MinConfidence:F3}|{filePath}";
+    /// <param name="mode">The method.</param>
+    /// <param name="config">Its settings.</param>
+    /// <param name="filePath">The photo.</param>
+    /// <param name="model">The AI model, when it is not the one that comes with the app.</param>
+    public static string CountKey(AstroCounter.Core.Inference.DetectionEngineMode? mode, TilingConfig config, string? filePath, string? model = null) =>
+        // The first version wrote no number; counts of that time are recognised by its absence.
+        $"{mode}{(CountingVersion > 1 ? $"#{CountingVersion}" : "")}{(model == null ? "" : $"+{model}")}|{config.MinConfidence:F3}|{filePath}";
+
+    /// <summary>The key of a count after its photo was moved to another folder: it still is the same photo.</summary>
+    public static string? MovedKey(string? key, string? from, string? to) =>
+        key != null && !string.IsNullOrEmpty(from) && key.EndsWith("|" + from, StringComparison.Ordinal) ? key[..^from.Length] + to : key;
 
     /// <summary>
     /// Analyzes all visible panels in the mosaic project at full resolution in parallel,
@@ -99,6 +128,8 @@ public static class MosaicStarCounter
         WcsMatrix? targetWcs = null,
         AstroCounter.Core.Inference.IInferenceEngine? engine = null,
         EquirectangularProjection? equirectangularProjection = null,
+        CountReuse reuse = CountReuse.Current,
+        string? model = null,
         CancellationToken cancellationToken = default)
     {
         if (mosaicProject == null) throw new ArgumentNullException(nameof(mosaicProject));
@@ -118,6 +149,8 @@ public static class MosaicStarCounter
                         activePanels[0].Wcs ??
                         new WcsMatrix(new CelestialCoordinates(180, 30), 1000, 1000, 2.5, 0, 2000, 2000);
 
+        // Taken now: the user may move layers while the rest runs in the background.
+        var allPanels = mosaicProject.Panels.ToList();
         int totalPanels = activePanels.Count;
         int completedCount = 0;
         int rawDetectionsSum = 0;
@@ -153,16 +186,17 @@ public static class MosaicStarCounter
                 // Detection runs on the thread pool so the caller (the UI) stays responsive.
                 await Task.Run(async () =>
                 {
-                    string countKey = CountKey(engine?.Mode, config, panel.FilePath);
-                    var stars = panel.CountedStarsKey == countKey ? panel.CountedStars : null;
+                    string countKey = CountKey(engine?.Mode, config, panel.FilePath, model);
+                    var stars = reuse == CountReuse.All || (reuse == CountReuse.Current && panel.CountedStarsKey == countKey) ? panel.CountedStars : null;
 
                     if (stars == null)
                     {
-                        (stars, float recommended) = await DetectPanelStarsAsync(panel, config, engine, cancellationToken);
+                        (stars, float recommended, var noise) = await DetectPanelStarsAsync(panel, config, engine, cancellationToken);
                         if (stars != null)
                         {
                             panel.CountedStars = stars;
                             panel.CountedStarsKey = countKey;
+                            panel.CountedNoise = noise;
                             panel.DetectedStars ??= stars;
                             recommendedThresholds[panel.Id] = recommended;
                         }
@@ -225,10 +259,13 @@ public static class MosaicStarCounter
         var projectionWcs = targetWcs ?? masterWcs;
 
         // Same rule and same panel indexes as the viewer, so each star lands on its own photo.
-        var (deduplicatedStars, overlapCount, panelDetails) = MergeAndDeduplicate(
-            activePanels, mosaicProject.Panels, panelDetectionResults, matchToleranceArcsec,
-            mosaicProject.Count > 1 && !mosaicProject.Panels.Any(p => p.IsSolved) ? null : projectionWcs,
-            equirectangularProjection);
+        // It takes seconds for a large map, so not on the caller's thread.
+        var (deduplicatedStars, overlapCount, panelDetails) = await Task.Run(
+            () => MergeAndDeduplicate(
+                activePanels, allPanels, panelDetectionResults, matchToleranceArcsec,
+                allPanels.Count > 1 && !allPanels.Exists(p => p.IsSolved) ? null : projectionWcs,
+                equirectangularProjection),
+            cancellationToken);
 
         stopwatch.Stop();
 
@@ -249,7 +286,7 @@ public static class MosaicStarCounter
             masterWcs);
     }
 
-    private static async Task<(IReadOnlyList<AstrophotographyObject>? Stars, float Recommended)> DetectPanelStarsAsync(
+    private static async Task<(IReadOnlyList<AstrophotographyObject>? Stars, float Recommended, IReadOnlyList<float>? Noise)> DetectPanelStarsAsync(
         MosaicPanel panel,
         TilingConfig config,
         AstroCounter.Core.Inference.IInferenceEngine? engine,
@@ -259,7 +296,7 @@ public static class MosaicStarCounter
         if (engine != null && hasFile)
         {
             var result = await engine.ProcessImageAsync(panel.FilePath!, config, null, cancellationToken);
-            return (result.AllObjects, result.RecommendedConfidence);
+            return (result.AllObjects, result.RecommendedConfidence, result.NoisePeakSnrs);
         }
 
         var cached = panel.CachedSkiaBitmap as SKBitmap ?? panel.CachedBitmap as SKBitmap;
@@ -268,16 +305,16 @@ public static class MosaicStarCounter
             return Measure(cached);
         }
 
-        if (!hasFile) return (null, 0f);
+        if (!hasFile) return (null, 0f, null);
 
         using var bmp = ImagePreprocessor.LoadImage(panel.FilePath!);
         return Measure(bmp);
 
-        (IReadOnlyList<AstrophotographyObject>, float) Measure(SKBitmap bitmap)
+        (IReadOnlyList<AstrophotographyObject>, float, IReadOnlyList<float>?) Measure(SKBitmap bitmap)
         {
             var found = PhotometricStarFinder.Detect(bitmap, config, null, cancellationToken, panel.IsLossyFormat);
-            return (found.Stars, AutoConfidenceCalculator.ComputeOptimalThreshold(
-                found.Stars, panel.IsLossyFormat, found.NoiseIsReliable ? found.NoisePeakSnrs : null));
+            var noise = found.NoiseIsReliable ? found.NoisePeakSnrs : null;
+            return (found.Stars, AutoConfidenceCalculator.ComputeOptimalThreshold(found.Stars, panel.IsLossyFormat, noise), noise);
         }
     }
 
