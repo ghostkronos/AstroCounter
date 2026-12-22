@@ -4,7 +4,7 @@ Tarih: 2026-12-20. Dal: `feature/ui-redesign` (`preview/v2` üzerinden, `2d7d58a
 Durum: 1. aşama (ortak fotoğraf kaydı), 2. aşama (otomatik kayıt), 3. aşama (sol menü ve sayfalar), 4. aşama (Fotoğraflarım ve Başla: kartlar, bırakma, yükleme sırası), 5. aşama (fotoğraf ekranı, adım şeridi, birleştirme bu ekranda, Gökyüzüm'de tek yan panel), 6. aşama (bağlantılar: tek fotoğraf menüsü, ortak seçim, haritada ekleme listesi ve sürükleme, geri alınabilen bildirimler), 7. aşama (Öğren, sade TR/EN metinler, klavye, küçük pencere, README) ve 8. aşama (yanlış yer hatası) bitti, 2026-12-22.
 Görünüm, hareket ve uzun işlemler (bölüm 9) de bitti, 2026-12-22.
 Saklanan sonuçlar ve birleştirilen fotoğrafın kareleri (bölüm 10) bu dala birleştirildi ve yeni görünüme uyduruldu, 2026-12-22.
-Sıradaki: kullanıcının incelemesi. Hiçbir şey push edilmedi.
+Tamamı `main` dalına alındı, 2026-12-22.
 
 ## 1. Yapı
 
