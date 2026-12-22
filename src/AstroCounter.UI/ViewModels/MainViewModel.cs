@@ -1601,7 +1601,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
 
-            if (e.PropertyName == nameof(MosaicPanel.IsVisible) || e.PropertyName == nameof(MosaicPanel.Opacity))
+            if (e.PropertyName == nameof(MosaicPanel.Opacity))
+            {
+                // Nothing moves, only the picture of the map changes.
+                if (p.IsSelected) RefreshChosenOpacity();
+                if (IsSkyPage) ScheduleMosaicDisplayRefresh(immediate: false);
+                else _mapLightIsStale = true;
+                return;
+            }
+
+            if (e.PropertyName == nameof(MosaicPanel.IsVisible))
             {
                 RefreshMosaicProperties();
                 return;
@@ -1620,7 +1629,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 MosaicProject.UseFeatheredBlending = value;
                 OnPropertyChanged(nameof(UseFeatheredBlending));
-                RefreshMosaicProperties();
+                ScheduleMosaicDisplayRefresh(immediate: true);
                 StatusMessage = value
                     ? (IsTurkish ? "Fotoğrafların kenarları yumuşatılıyor." : "The edges between photos are softened.")
                     : (IsTurkish ? "Fotoğrafların kenarları keskin gösteriliyor." : "The edges between photos are sharp.");
@@ -2320,6 +2329,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         return dispatcher.InvokeAsync(action).Task;
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (object? Base, PhotoLook Look, string Alike, BitmapSource Picture)> _finishedPictures = new();
+
     private void ScheduleMosaicDisplayRefresh(bool immediate)
     {
         _displayRefreshCts?.Cancel();
@@ -2370,6 +2381,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 .Select(p => (Panel: p, p.Look))
                 .ToList();
             string? pictureKey = MapPictureKey(renderPanels, eqProj);
+            // Changing one photo must not make all others anew.
+            var finished = _finishedPictures;
             var store = _store;
 
             var result = await Task.Run(() =>
@@ -2413,6 +2426,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
                     ct.ThrowIfCancellationRequested();
 
+                    string alike = harmonize ? string.Join("|", panelSettings.Select(s => $"{s.Panel.Id}:{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(s.Panel.DisplayBaseSkiaBitmap)}")) : "";
+                    var ready = new BitmapSource?[panelSettings.Count];
+                    for (int i = 0; i < ready.Length; i++)
+                    {
+                        if (finished.TryGetValue(panelSettings[i].Panel.Id, out var f) && f.Look == panelSettings[i].Look && f.Alike == alike
+                            && ReferenceEquals(f.Base, panelSettings[i].Panel.DisplayBaseSkiaBitmap)) ready[i] = f.Picture;
+                    }
+
+                    bool allReady = ready.All(r => r != null);
+
                     // 2. Shared mosaic sky-tone harmonization FIRST (identical to Export pipeline)
                     MosaicHarmonizationResult? harmRes = null;
                     var validIndices = new List<int>(panelSettings.Count);
@@ -2426,7 +2449,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                         }
                     }
 
-                    if (harmonize && validBmps.Count >= 2)
+                    if (harmonize && allReady) harmRes = _lastHarmonizationResult;
+                    else if (harmonize && validBmps.Count >= 2)
                     {
                         harmRes = MosaicSkyHarmonizer.HarmonizeBitmaps(validBmps);
                         for (int k = 0; k < validIndices.Count; k++)
@@ -2444,6 +2468,13 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                         var wb = workingBmps[i];
                         if (wb == null) return;
                         var ps = panelSettings[i];
+                        if (ready[i] is { } same && same.PixelWidth == wb.Width && same.PixelHeight == wb.Height)
+                        {
+                            same.CopyPixels(new Int32Rect(0, 0, wb.Width, wb.Height), wb.GetPixels(), wb.ByteCount, wb.RowBytes);
+                            perPanelWpf[i] = same;
+                            return;
+                        }
+
                         if (!ps.Look.IsOriginal)
                         {
                             var toned = ps.Look.Apply(wb);
@@ -2452,6 +2483,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                             workingBmps[i] = wb;
                         }
                         perPanelWpf[i] = ConvertToWpfBitmap(wb);
+                        finished[ps.Panel.Id] = (ps.Panel.DisplayBaseSkiaBitmap, ps.Look, alike, perPanelWpf[i]!);
                     });
 
                     ct.ThrowIfCancellationRequested();
@@ -2503,6 +2535,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             await RunOnUiThreadAsync(() =>
             {
                 if (ct.IsCancellationRequested) return;
+                foreach (string id in _finishedPictures.Keys.Except(MosaicProject.Panels.Select(p => p.Id)).ToList()) _finishedPictures.TryRemove(id, out _);
 
                 for (int i = 0; i < panelSettings.Count; i++)
                 {
@@ -2553,7 +2586,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (_lastDetectionResult == null || _lastDetectionResult.AllObjects.Count == 0) return;
         var proj = _activeEquirectangularProjection;
-        if (proj == null) return;
+        if (proj == null || (ReferenceEquals(_reprojected.Result, _lastDetectionResult) && proj.Equals(_reprojected.Projection))) return;
 
         int cw = Math.Max(1, proj.CanvasWidth);
         int ch = Math.Max(1, proj.CanvasHeight);
@@ -2580,7 +2613,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
-        if (!anyChanged) return;
+        if (!anyChanged)
+        {
+            _reprojected = (_lastDetectionResult, proj);
+            return;
+        }
 
         _lastDetectionResult = new DetectionResult(
             mapped,
@@ -2593,8 +2630,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             NoisePeakSnrs = _lastDetectionResult.NoisePeakSnrs
         };
+        _reprojected = (_lastDetectionResult, proj);
         ApplyLiveFilter();
     }
+
+    // The result whose stars already stand where this projection puts them; there can be hundreds of thousands.
+    private (DetectionResult? Result, EquirectangularProjection? Projection) _reprojected;
 
     private static SKBitmap EnsureBgraAndDispose(SKBitmap src)
     {
@@ -4004,12 +4045,42 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (SetProperty(ref _photoOpacity, Math.Clamp(value, 0.05, 1.0)))
             {
-                OnPropertyChanged(nameof(PhotoOpacityPercentText));
+                RefreshChosenOpacity();
             }
         }
     }
 
-    public string PhotoOpacityPercentText => $"{(int)Math.Round(_photoOpacity * 100)}%";
+    /// <summary>The slider among the layers: the selected photos if there are any, otherwise all of them together.</summary>
+    public double ChosenOpacity
+    {
+        get => ChosenOnMap is [var first, ..] ? first.Opacity : _photoOpacity;
+        set
+        {
+            var chosen = ChosenOnMap;
+            if (chosen.Count == 0) PhotoOpacity = value;
+            foreach (var p in chosen) p.Opacity = value;
+            RefreshChosenOpacity();
+        }
+    }
+
+    private List<MosaicPanel> ChosenOnMap => MosaicProject.Panels.Where(p => p.IsSelected).ToList();
+
+    private void RefreshChosenOpacity()
+    {
+        OnPropertyChanged(nameof(ChosenOpacity));
+        OnPropertyChanged(nameof(PhotoOpacityPercentText));
+        OnPropertyChanged(nameof(ChosenOpacityText));
+    }
+
+    /// <summary>Says which photos the slider is for.</summary>
+    public string ChosenOpacityText => ChosenOnMap switch
+    {
+        [] => IsTurkish ? "Bütün fotoğraflar için. Yalnızca birini değiştirmek için haritada ona tıklayın." : "For all photos. Click one on the map to change only that one.",
+        [var one] => IsTurkish ? $"Yalnızca seçili fotoğraf için: {one.Name}" : $"Only for the selected photo: {one.Name}",
+        var several => IsTurkish ? $"Seçili {several.Count} fotoğraf için" : $"For the {several.Count} selected photos",
+    };
+
+    public string PhotoOpacityPercentText => IsTurkish ? $"%{(int)Math.Round(ChosenOpacity * 100)}" : $"{(int)Math.Round(ChosenOpacity * 100)}%";
 
     public bool ShowSphericalGrid
     {

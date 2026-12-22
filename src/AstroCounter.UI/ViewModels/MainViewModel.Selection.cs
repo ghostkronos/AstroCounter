@@ -27,6 +27,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectionText));
         OnPropertyChanged(nameof(ActivePanelDisplayName));
+        RefreshChosenOpacity();
         CommandManager.InvalidateRequerySuggested();
     }
 
