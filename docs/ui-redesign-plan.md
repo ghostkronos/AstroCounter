@@ -2,6 +2,7 @@
 
 Tarih: 2026-12-20. Dal: `feature/ui-redesign` (`preview/v2` üzerinden, `2d7d58a`).
 Durum: 1. aşama (ortak fotoğraf kaydı), 2. aşama (otomatik kayıt), 3. aşama (sol menü ve sayfalar), 4. aşama (Fotoğraflarım ve Başla: kartlar, bırakma, yükleme sırası), 5. aşama (fotoğraf ekranı, adım şeridi, birleştirme bu ekranda, Gökyüzüm'de tek yan panel), 6. aşama (bağlantılar: tek fotoğraf menüsü, ortak seçim, haritada ekleme listesi ve sürükleme, geri alınabilen bildirimler), 7. aşama (Öğren, sade TR/EN metinler, klavye, küçük pencere, README) ve 8. aşama (yanlış yer hatası) bitti, 2026-12-22.
+Görünüm, hareket ve uzun işlemler (bölüm 9) de bitti, 2026-12-22.
 Sıradaki: kullanıcının incelemesi. Hiçbir şey push edilmedi.
 
 ## 1. Yapı
@@ -204,3 +205,45 @@ Yer doğruluğu: yıldızı keskin karelerde sapma ortada 0,4-0,8, kenarda 0,4-0
 - Yapay kareler yeniden ölçüldü: 516/516 bulundu; ayrı 866 karede bulunan 405 → 454, kaybolan 0, yanlış yer 0.
 - Bedeli: yer bulunamayan fotoğrafta bir arama daha yapılır, süre yaklaşık iki katına çıkar. 35 mm balıkgözünde köşe sapması 0,1'den 2,4 piksele çıktı; gürültülü şehir göğünde bazı köşeler iyileşti, bazıları kötüleşti (en çok 73 piksel).
 - Testler: `HardPhotoTests.cs`.
+
+## 9. Görünüm, hareket ve uzun işlemler (2026-12-22)
+
+Kullanıcının isteği: modern ve sade bir görünüm, hiçbir şeyin bir anda atlamaması, uzun işlerde uygulamanın donmadığının açıkça görünmesi.
+
+### Görünüm
+
+- Arayüz renksiz gridir; renk yalnızca gökyüzünde, fotoğraflarda ve durum işaretlerindedir. Bütün renkler `Theme.xaml` içinde adlıdır.
+- Üç çeşit düğme vardır: sayfanın asıl işi için beyaz, diğer işler için gri, ikincil işler için zeminsiz. Çerçeve, gölge ve renk geçişi yoktur.
+- Pencere çerçevesi de uygulamayla aynı renktedir (Windows 11; eski sürümlerde Windows'un rengi kalır).
+
+### Hareket
+
+`Motion/` klasöründedir. Yeni bir şey gösterirken `Visibility` yerine bunlar kullanılır:
+
+| Araç | Ne yapar |
+|---|---|
+| `Motion.Shown`, `Motion.From` | Yumuşakça belirir ve kaybolur |
+| `Reveal` | Yer açarak açılır, çevresindekiler kayar |
+| `GlidePanel` | Kartlar yeni yerlerine kayar |
+| `Rail` | Seçim işareti düğmeler arasında kayar |
+| `Motion.Text`, `Number`, `Value`, `Picture` | Yazı, sayı, çubuk ve resim yumuşakça değişir |
+| `Glide` | Harita ve küre yeni bakışa kayar |
+
+Windows'ta animasyonlar kapalıysa hepsi anında olur.
+
+### Uzun işlemler
+
+- Dönen yıldız izleri (`StarTrail`), yüzde, o anki iş ve geçen süre birlikte görünür. İzler kendi iş parçacığında çizilir; ekran meşgulken de döner.
+- Birleştirme sayfasının ortasında, harita kaydederken bütün pencerede, diğer işlerde altta bir kartta durur. Başka sayfaya geçilince kart görünmeye devam eder.
+
+### Kaldırılan donmalar
+
+14 gerçek fotoğrafla ölçüldü. Bilgisayar o sırada başka programlarla yüklüydü, süreler üst sınır sayılmalıdır.
+
+| Ne zaman | Önce | Sonra |
+|---|---|---|
+| Sayım bitince | 8,9 sn | 0,2-0,6 sn |
+| Kütüphane açılırken | 4,1 + 3,2 sn | 0,6-0,7 sn |
+| Dil değişince | 2,6 sn | yaklaşık 0,25 sn |
+
+Kenar geçişlerinin yeni hesabı 12 rastgele haritada (90 fotoğraf) eskisiyle birebir aynı sonucu verdi. Pencere ilk açılırken yaklaşık 3 saniye boyunca açılış ekranı görünür; bu süre kısaltılmadı.
