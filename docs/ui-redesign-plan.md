@@ -260,3 +260,17 @@ Kenar geçişlerinin yeni hesabı 12 rastgele haritada (90 fotoğraf) eskisiyle 
 - **Kareler:** Uygulamada birleştirilen fotoğrafın altında hangi karelerden yapıldığı yazar: birleştirilenler, kullanılmayanlar ve nedeni, dark ve flat kareler, yerinde olmayan dosyalar. Bu bilgi kaydedilmeden önce birleştirilenlerde yalnızca verilen kareler gösterilir ve hangilerinin kullanıldığının bilinmediği söylenir. Başka fotoğraflarda bu bölüm hiç yoktur.
 
 Ölçüm (15 fotoğraf, haritada 88.770 yıldız, aynı bilgisayar): açılış önce 32-33 sn, sonra yaklaşık 4 sn. Yeni sürümün ilk açılışı eski sayımları çevirdiği için yaklaşık 28 sn sürer.
+
+## 11. İkinci tur (2026-12-22 ve 23, dal `feature/v2`)
+
+Kullanıcının denemeden sonra verdiği listedeki işler. "Öğren" sayfasının adı artık "Yardım"dır.
+
+- **İşaretler:** Düz harita, gök küresi ve fotoğraf aynı işaret katmanını çizer. Yazılar üst üste gelmez; tıklanınca küçük bir bilgi kartı açılır, kaydırınca ya da uzaklaşınca kapanır. Katmanlar gruplara ayrılır.
+- **Işık:** Köşe kararması ve kumlanma için ayrı ayar vardır. Fotoğrafa basılı tutunca aslı görünür. Görünürlük gibi ayarlar seçili fotoğraflara uygulanır.
+- **Çok karanlık fotoğraf:** Ham dosyada okunurken, ötekilerde pozlama ayarıyla aydınlatılır (`DarkPhoto`); birleştirmede hizalamadan önce yapılır. DNG sayımlarının sürümü bu yüzden bir ileridedir (`MosaicStarCounter.VersionFor`). JPG'nin çekim yönü uygulanır.
+- **Stellarium:** Eklentiyi ve Stellarium'u program açar, gökyüzünün duruşunu ondan alır, bağlantı bitince kuzey yine yukarıdadır. Ayrıntı: `docs/stellarium.tr.md`.
+- **Harita dosyası (`.astromap`):** Fotoğraf kopyaları, yerleri ve sayımlarıyla tek dosya. Ayrı pencerede, ayrı bir klasörden açılır; açanın kendi kütüphanesine dokunmaz. Windows'ta dosya türü olarak kaydedilmez.
+- **Öğretici:** Her sayfa ilk açılışta kendini tanıtır; atlanabilir, tümden kapatılabilir, menüden yeniden açılır. `Tour.Spot` ile işaretlenen parça aydınlık kalır.
+- **Gözlem defteri:** 26 başarım (`Core/Library/Logbook.cs`). Öğretici açıkken bildirim gösterilmez.
+- **Oyun:** Uzun işlerde arkada kayan yıldızlar geçer, tıklanınca yakalanır.
+- **Sayılar** programın dilinde yazılır (`Numbers`), Windows ayarına bakılmaz.

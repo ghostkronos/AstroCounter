@@ -28,6 +28,9 @@
     <None Include="..\AstroCounter.Core\catalogs\README.md" Link="catalogs\README.md">
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
+    <None Include="..\..\THIRD-PARTY-NOTICES.md;..\..\LICENSE" Link="%(FileName)%(Extension)">
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
     <None Include="..\AstroCounter.Core\catalogs\gaia_deep.bin" Link="catalogs\gaia_deep.bin">
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>

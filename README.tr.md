@@ -16,13 +16,13 @@ Gökyüzü fotoğraflarınız için ücretsiz bir Windows programı. Art arda ç
 
 ## Neler yapabilirsiniz?
 
-**Kareleri birleştirin.** Aynı yerin birçok karesini verin; program onları yıldızlara göre hizalar, uydu izlerini ayıklar, kumlanmayı azaltır. Araya karışan dark kareleri kendisi tanır, kenar kararmasını ve şehir ışığını giderir.
+**Kareleri birleştirin.** Aynı yerin birçok karesini verin; program onları yıldızlara göre hizalar, uydu izlerini ayıklar, kumlanmayı azaltır. Araya karışan dark kareleri kendisi tanır, kenar kararmasını ve şehir ışığını giderir. Çok karanlık çıkmış kareleri önce aydınlatır.
 
 **Fotoğraflarınız bir arada dursun.** Eklediğiniz her fotoğraf Fotoğraflarım'da kalır ve çalışmanız kendiliğinden kaydedilir. Asıl dosyalarınız hiç değiştirilmez ve silinmez.
 
 ![Fotoğraflarım](assets/screenshots/v2/tr_02_photos.png)
 
-**Bir fotoğrafla ilgili her şey tek ekranda.** Işığını düzenleyin, yerini bulun, içindeki galaksi, bulutsu ve takımyıldızları görün, yıldızlarını sayın, yeni bir dosyaya kaydedin.
+**Bir fotoğrafla ilgili her şey tek ekranda.** Işığını düzenleyin, köşe kararmasını giderin, kumlanmayı istediğiniz kadar azaltın; aslıyla karşılaştırmak için fotoğrafa basılı tutun. Yerini bulun, bir galaksiye, bulutsuya ya da yıldıza tıklayıp ne olduğunu okuyun. Yıldızlarını sayın, yeni bir dosyaya kaydedin.
 
 ![Fotoğraf ekranı](assets/screenshots/v2/tr_05_photo.png)
 
@@ -30,11 +30,17 @@ Gökyüzü fotoğraflarınız için ücretsiz bir Windows programı. Art arda ç
 
 ![Düz harita](assets/screenshots/v2/tr_03_map.png)
 
-**Gök küresinin içinden bakın.** Aynı harita, çevrenizde dönen bir gökyüzü olarak da görünür. Bilgisayarınızda [Stellarium](https://stellarium.org/) varsa ikisi birlikte hareket edebilir.
+**Gök küresinin içinden bakın.** Aynı harita, çevrenizde dönen bir gökyüzü olarak da görünür. Bilgisayarınızda [Stellarium](https://stellarium.org/) varsa ikisi birlikte ve aynı duruşla hareket edebilir.
 
 ![Gök küresi](assets/screenshots/v2/tr_04_dome.png)
 
-**Haritayı kaydedin.** Fotoğrafların olduğu bölgeyi ya da bütün gökyüzünü PNG, TIFF veya JPG olarak, yıldız listesini CSV veya JSON olarak alın.
+**Gökyüzünüzü paylaşın.** Bütün haritayı tek bir `.astromap` dosyası olarak kaydedin. Dosyayı AstroCounter'da açan kişi, fotoğrafları ve sayımlarıyla birlikte sizin gökyüzünüzde gezer; kendi haritası değişmez. Dosyada fotoğrafların kopyaları vardır; klasör adları ve çekim yeri gibi kamera bilgileri yoktur. Haritayı PNG, TIFF veya JPG olarak, yıldız listesini CSV veya JSON olarak da alabilirsiniz.
+
+**Gözlem defterinizi doldurun.** Kaç yıldız, takımyıldız ve Messier cismi topladığınızı gösterir; ulaşılacak 26 başarım vardır.
+
+![Gözlem defteri](assets/screenshots/v2/tr_06_logbook.png)
+
+**Kaybolmazsınız.** Her sayfa ilk açılışta kendini tanıtır. Öğreticiyi atlayabilir, tümden kapatabilir ya da **Bu sayfayı tanıt** ile yeniden açabilirsiniz. Program çalışırken gökyüzüne de bakın: kayan yıldızlar yakalanabilir.
 
 ## Kurulum
 
@@ -42,11 +48,13 @@ Windows 10 veya 11 (64 bit) gerekir. [Releases](https://github.com/ghostkronos/A
 
 **Açılan dosyalar:** DNG, FITS, TIFF, PNG, JPG, BMP. CR2, NEF ve ARW henüz açılmaz; önce DNG'ye çevirin.
 
-Programdaki **Öğren** sayfasında (F1) ilk adımlar, çekim önerileri, sık karşılaşılan sorunlar, sözlük ve klavye kısayolları vardır.
+Programdaki **Yardım** sayfasında (F1) ilk adımlar, çekim önerileri, sık karşılaşılan sorunlar, sözlük ve klavye kısayolları vardır.
 
 ## Stellarium ile kullanma
 
-Gökyüzüm sayfasında yan paneldeki Katmanlar bölümünden **Stellarium'a bağlan**'a basın. Stellarium `C:\Program Files\Stellarium` klasöründe kuruluysa program onu gerekli ayarla kendisi açar. Başka yerde kuruluysa Stellarium'daki Uzaktan Kontrol eklentisini 8090 numaralı kapıda açın.
+Gökyüzüm sayfasında yan paneldeki Katmanlar bölümünden **Stellarium'a bağlan**'a basın. Program, Stellarium'un Uzaktan Kontrol eklentisini açar, eski ayarların bir kopyasını saklar ve Stellarium'u başlatır.
+
+Elle nasıl yapılır, bağlanmazsa ne yapmalı, tam olarak ne değişir: [AstroCounter ve Stellarium](docs/stellarium.tr.md).
 
 ## Nasıl çalışır?
 
@@ -81,7 +89,8 @@ Yapay zekâ modelini SDSS DR16 kareleriyle yeniden eğitmek için:
 
 ```powershell
 pip install ultralytics onnx onnxruntime requests pillow numpy
-python scripts/train_real_astro_dataset.py
+python scripts/download_real_astro_dataset.py
+python scripts/train.py
 ```
 
 | Klasör | İçinde ne var |
@@ -93,6 +102,8 @@ python scripts/train_real_astro_dataset.py
 
 ## Lisans
 
-Program [MIT lisansı](LICENSE) altındadır.
+Program kodu [MIT lisansı](LICENSE) altındadır.
 
 Yıldız katalogları bu lisansın dışındadır: **ESA/Gaia/DPAC** verisidir, [CC BY-NC 3.0 IGO](https://creativecommons.org/licenses/by-nc/3.0/igo/) ile dağıtılır ve ticari amaçla kullanılamaz. Kaynak ve atıf metni: [catalogs/README.md](src/AstroCounter.Core/catalogs/README.md).
+
+Gök cismi kataloğunun (OpenNGC), takımyıldız çizgilerinin ve YOLO modelinin de kendi koşulları vardır: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). AstroCounter'ın Stellarium projesiyle bir bağı yoktur ve proje tarafından onaylanmış değildir.

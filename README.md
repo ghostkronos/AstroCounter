@@ -16,13 +16,13 @@ A free Windows app for your photos of the night sky. It combines frames you took
 
 ## What you can do
 
-**Combine frames.** Give it many frames of the same sky; it lines them up by their stars, removes satellite trails and reduces noise. It recognises dark frames among them and evens out dark corners and city light.
+**Combine frames.** Give it many frames of the same sky; it lines them up by their stars, removes satellite trails and reduces noise. It recognises dark frames among them and evens out dark corners and city light. Frames that came out far too dark are brightened first.
 
 **Keep your photos together.** Every photo you add stays in My photos and your work is saved by itself: places and counts are there at the next start and are only worked out again when you ask. Under a combined photo you can see which frames it was made from. Your original files are never changed or deleted.
 
 ![My photos](assets/screenshots/v2/en_02_photos.png)
 
-**Everything about a photo on one screen.** Adjust its light, find its place, see the galaxies, nebulae and constellations in it, count its stars and save it to a new file.
+**Everything about a photo on one screen.** Adjust its light, lighten dark corners, smooth the noise as much as you like, and hold the mouse on the picture to compare it with the original. Find its place and click a galaxy, nebula or star to read what it is. Count its stars and save it to a new file.
 
 ![Photo page](assets/screenshots/v2/en_05_photo.png)
 
@@ -30,11 +30,17 @@ A free Windows app for your photos of the night sky. It combines frames you took
 
 ![Flat map](assets/screenshots/v2/en_03_map.png)
 
-**Look from inside the sky dome.** The same map can surround you as a turning sky. If you have [Stellarium](https://stellarium.org/), the two can move together.
+**Look from inside the sky dome.** The same map can surround you as a turning sky. If you have [Stellarium](https://stellarium.org/), the two can move together, held the same way up.
 
 ![Sky dome](assets/screenshots/v2/en_04_dome.png)
 
-**Save the map.** Get the area of your photos or the whole sky as PNG, TIFF or JPG, and the star list as CSV or JSON.
+**Share your sky.** Save the whole map as one `.astromap` file. Whoever opens it in AstroCounter can look around in your sky, with its photos and counts, without changing their own map. The file holds copies of the photos in it, but no folder names and no camera data such as the place where a photo was taken. You can also save the map as PNG, TIFF or JPG, and the star list as CSV or JSON.
+
+**Fill your logbook.** It shows how many stars, constellations and Messier objects you have gathered, and has 26 achievements to go for.
+
+![Logbook](assets/screenshots/v2/en_06_logbook.png)
+
+**Never lost.** Each page introduces itself on your first visit. You can skip that, switch it off for good, or open it again with **Show me around**. And while the app is working, keep an eye on the sky: shooting stars can be caught.
 
 ## Installation
 
@@ -42,11 +48,13 @@ You need Windows 10 or 11 (64-bit). Download the portable version from [Releases
 
 **Files that open:** DNG, FITS, TIFF, PNG, JPG, BMP. CR2, NEF and ARW do not open yet; convert them to DNG first.
 
-The **Learn** page of the app (F1) has the first steps, tips for taking photos, help with common problems, a list of words and the keyboard shortcuts.
+The **Help** page of the app (F1) has the first steps, tips for taking photos, help with common problems, a list of words and the keyboard shortcuts.
 
 ## Using it with Stellarium
 
-On the My sky page, open Layers in the side panel and press **Connect to Stellarium**. If Stellarium is installed in `C:\Program Files\Stellarium`, the app starts it with the right setting. If it is somewhere else, turn on the Remote Control plugin in Stellarium on port 8090.
+On the My sky page, open Layers in the side panel and press **Connect to Stellarium**. The app switches on Stellarium's Remote Control plugin, keeps a copy of the old settings and starts Stellarium.
+
+How to do it by hand, what to do when it does not connect, and what exactly is changed: [AstroCounter and Stellarium](docs/stellarium.md).
 
 ## How it works
 
@@ -81,7 +89,8 @@ To train the AI model again on SDSS DR16 images:
 
 ```powershell
 pip install ultralytics onnx onnxruntime requests pillow numpy
-python scripts/train_real_astro_dataset.py
+python scripts/download_real_astro_dataset.py
+python scripts/train.py
 ```
 
 | Folder | What is in it |
@@ -93,6 +102,8 @@ python scripts/train_real_astro_dataset.py
 
 ## License
 
-The app is under the [MIT License](LICENSE).
+The program code is under the [MIT License](LICENSE).
 
 The star catalogues are not covered by it: they are **ESA/Gaia/DPAC** data, distributed under [CC BY-NC 3.0 IGO](https://creativecommons.org/licenses/by-nc/3.0/igo/), and may not be used commercially. Source and credit text: [catalogs/README.md](src/AstroCounter.Core/catalogs/README.md).
+
+The object catalogue (OpenNGC), the constellation lines and the YOLO model have terms of their own as well: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). AstroCounter is not affiliated with or endorsed by the Stellarium project.

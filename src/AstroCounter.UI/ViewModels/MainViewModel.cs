@@ -3427,6 +3427,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         importToken.ThrowIfCancellationRequested();
         await ExecuteAnalyzeAsync();
         AppendEstimateNote();
+        StatusMessage += BrightenedNote(newlyAdded.Count(p => p.Exposure > 1.0));
         }
         catch (OperationCanceledException) when (importToken.IsCancellationRequested)
         {
@@ -3446,6 +3447,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             CommandManager.InvalidateRequerySuggested();
         }
     }
+
+    /// <summary>Says that very dark photos are shown brighter than they are, and how to take that back.</summary>
+    private string BrightenedNote(int photos) => photos == 0 ? "" : IsTurkish
+        ? $" Çok karanlık {photos} fotoğraf aydınlatılarak gösteriliyor; Işık bölümünden geri alabilirsiniz."
+        : $" {photos} very dark {(photos == 1 ? "photo is" : "photos are")} shown brighter; you can undo this under Light.";
 
     /// <summary>Tells the user about file-name guesses that were deliberately not treated as solutions.</summary>
     private void AppendEstimateNote()
