@@ -45,7 +45,7 @@ public sealed class PhotoLibrary(MosaicProject map)
         var item = new PhotoItem(panel) { Stamp = FileStamp.Of(panel.FilePath) };
         if (Find(panel.FilePath) is { } old)
         {
-            item.SetSourceFrames(old.SourceFrames, old.Recipe);
+            item.SetSourceFrames(old.SourceFrames, old.Recipe, old.Frames);
             _photos[_photos.IndexOf(old)] = item;
             int layer = Map.IndexOf(old.Panel);
             Map.RemovePanel(old.Panel);
@@ -115,11 +115,26 @@ public sealed class PhotoLibrary(MosaicProject map)
         Changed?.Invoke();
     }
 
-    /// <summary>The file of a missing photo was found: it goes back to where it was.</summary>
+    /// <summary>
+    /// Notes whether the file of a photo still is the one its place and its count belong to. They are kept either way.
+    /// </summary>
+    public void MarkChanged(PhotoItem photo, bool isChanged, bool hasOtherSize = false)
+    {
+        if (photo.IsChanged == isChanged && photo.HasOtherSize == hasOtherSize) return;
+        (photo.IsChanged, photo.HasOtherSize) = (isChanged, hasOtherSize);
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The file of a missing photo was found: it goes back to where it was. A file of the same length counts as the
+    /// same picture, since moving often changes its date; with any other, the results stay those of the old file.
+    /// </summary>
     public void MarkFound(PhotoItem photo, string path)
     {
+        photo.Panel.CountedStarsKey = MosaicStarCounter.MovedKey(photo.Panel.CountedStarsKey, photo.Panel.FilePath, path);
         photo.Panel.FilePath = path;
-        photo.Stamp = FileStamp.Of(path);
+        var stamp = FileStamp.Of(path);
+        if (photo.Stamp == null || stamp?.Length == photo.Stamp.Length) photo.Stamp = stamp;
         photo.IsMissing = false;
         if (photo.OnMapWhenFound) Map.InsertPanel(photo.LayerWhenFound, photo.Panel);
         Changed?.Invoke();

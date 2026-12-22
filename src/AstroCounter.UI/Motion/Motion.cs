@@ -69,6 +69,12 @@ public static class Motion
         var gone = GetKeepsSpace(d) ? Visibility.Hidden : Visibility.Collapsed;
         if (element.GetValue(TakesClicksProperty) is null) element.SetValue(TakesClicksProperty, element.IsHitTestVisible);
         bool takesClicks = element.GetValue(TakesClicksProperty) is true;
+        // The fade below takes the place of the one between two texts, which then never reports its end.
+        if (element is TextBlock text && (bool)text.GetValue(IsSwappingProperty))
+        {
+            text.SetValue(IsSwappingProperty, false);
+            text.Text = GetText(text) ?? "";
+        }
 
         if (e.OldValue == null || !IsSeen(element))
         {
@@ -143,7 +149,8 @@ public static class Motion
         string now = e.NewValue as string ?? "", before = e.OldValue as string ?? "";
         if ((bool)block.GetValue(IsSwappingProperty)) return; // the newest text is taken when the old one is gone
         // A counting number inside the sentence only ticks on.
-        if (!IsSeen(block) || !block.IsVisible || WithoutDigits(now) == WithoutDigits(before))
+        // One that is just fading away is left to it, or it would come back.
+        if (!IsSeen(block) || !block.IsVisible || GetShown(block) == false || WithoutDigits(now) == WithoutDigits(before))
         {
             block.Text = now;
             return;
@@ -174,7 +181,9 @@ public static class Motion
         double now = (double)e.NewValue;
         if (double.IsNaN(now))
         {
+            // Back to the start, so that the same number as before is seen as a change too.
             block.BeginAnimation(RollingProperty, null);
+            block.ClearValue(RollingProperty);
             block.Text = "–";
             return;
         }
@@ -187,6 +196,7 @@ public static class Motion
             return;
         }
 
+        if (double.IsNaN((double)e.OldValue)) block.Text = 0.ToString("N0", CultureInfo.CurrentCulture);
         To(block, RollingProperty, now, 700);
     }
 

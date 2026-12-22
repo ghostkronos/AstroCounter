@@ -3,6 +3,7 @@
 Tarih: 2026-12-20. Dal: `feature/ui-redesign` (`preview/v2` üzerinden, `2d7d58a`).
 Durum: 1. aşama (ortak fotoğraf kaydı), 2. aşama (otomatik kayıt), 3. aşama (sol menü ve sayfalar), 4. aşama (Fotoğraflarım ve Başla: kartlar, bırakma, yükleme sırası), 5. aşama (fotoğraf ekranı, adım şeridi, birleştirme bu ekranda, Gökyüzüm'de tek yan panel), 6. aşama (bağlantılar: tek fotoğraf menüsü, ortak seçim, haritada ekleme listesi ve sürükleme, geri alınabilen bildirimler), 7. aşama (Öğren, sade TR/EN metinler, klavye, küçük pencere, README) ve 8. aşama (yanlış yer hatası) bitti, 2026-12-22.
 Görünüm, hareket ve uzun işlemler (bölüm 9) de bitti, 2026-12-22.
+Saklanan sonuçlar ve birleştirilen fotoğrafın kareleri (bölüm 10) bu dala birleştirildi ve yeni görünüme uyduruldu, 2026-12-22.
 Sıradaki: kullanıcının incelemesi. Hiçbir şey push edilmedi.
 
 ## 1. Yapı
@@ -247,3 +248,15 @@ Windows'ta animasyonlar kapalıysa hepsi anında olur.
 | Dil değişince | 2,6 sn | yaklaşık 0,25 sn |
 
 Kenar geçişlerinin yeni hesabı 12 rastgele haritada (90 fotoğraf) eskisiyle birebir aynı sonucu verdi. Pencere ilk açılırken yaklaşık 3 saniye boyunca açılış ekranı görünür; bu süre kısaltılmadı.
+
+## 10. Saklanan sonuçlar ve birleştirilen fotoğrafın kareleri
+
+İşlenmiş bir fotoğraf her açılışta yeniden işlenmez. Sonuç, kullanıcı yeniden isteyene kadar olduğu gibi kalır.
+
+- **Saklananlar:** yer (aranıp bulunamadıysa o da), yıldız sayımı ve ölçülen kumlanma, haritadaki ortak sayım ve çizilmiş harita resmi. Son ikisi `map/` klasöründe birer dosyadır; neyden yapıldıkları değişince (`MapKey`) kendiliğinden yenilenir, harita boşalınca silinir. Bozuk ya da eksik dosya yeniden yapılır (`CheckedFile`: sonunda sağlama toplamı).
+- **Asıl fotoğrafın ekran resmi ayrıca saklanmaz:** 15 fotoğrafı okumak yaklaşık 0,8 sn tutuyor.
+- **Eski sayım:** Yöntem, ayar, model ya da sayım sürümü (`MosaicStarCounter.CountingVersion`) farklıysa eski sayım gösterilir, "güncel değil" denir ve "Yeniden say" önerilir. Kendiliğinden sayılmaz. Yıldız arama değişirse `CountingVersion`, yıldız birleştirme değişirse `MergingVersion`, harita çizimi değişirse `MapKey.DrawingVersion` artırılmalıdır.
+- **Dosyası değişen fotoğraf:** Eski yer ve sayım korunur, açıkça söylenir ve "Yeniden işle" önerilir. Boyutu da değiştiyse eski sonuçlar yeni resmin üzerine çizilmez ve harita kaydedilmez.
+- **Kareler:** Uygulamada birleştirilen fotoğrafın altında hangi karelerden yapıldığı yazar: birleştirilenler, kullanılmayanlar ve nedeni, dark ve flat kareler, yerinde olmayan dosyalar. Bu bilgi kaydedilmeden önce birleştirilenlerde yalnızca verilen kareler gösterilir ve hangilerinin kullanıldığının bilinmediği söylenir. Başka fotoğraflarda bu bölüm hiç yoktur.
+
+Ölçüm (15 fotoğraf, haritada 88.770 yıldız, aynı bilgisayar): açılış önce 32-33 sn, sonra yaklaşık 4 sn. Yeni sürümün ilk açılışı eski sayımları çevirdiği için yaklaşık 28 sn sürer.

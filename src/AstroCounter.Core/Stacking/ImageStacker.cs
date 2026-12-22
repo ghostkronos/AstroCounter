@@ -21,10 +21,24 @@ public sealed record StackingOptions(
 
 public readonly record struct StackingProgress(double Fraction, string Message);
 
+/// <summary>Why a photo was left out of a stack. The names are saved with the photo: do not change them.</summary>
+public enum FrameProblem
+{
+    None,
+    Unreadable,
+    OtherSize,
+    TooFewStars,
+    NoMatch,
+    Blurred,
+    Clouded,
+}
+
 /// <summary>What happened to one photo. <see cref="Problem"/> is a sentence for the user, null when it was used.</summary>
 /// <param name="IsDark">Recognised as a dark frame among the photos and used to clean the others.</param>
 public sealed record StackedFrame(string Path, string? Problem, int Stars, double AlignmentErrorPixels, bool IsDark = false)
 {
+    /// <summary>The same as <see cref="Problem"/>, whatever the language.</summary>
+    public FrameProblem Reason { get; init; }
     public bool Used => Problem == null && !IsDark;
 }
 
@@ -57,7 +71,9 @@ public static class ImageStacker
     private sealed class Frame(string path)
     {
         public string Path { get; } = path;
-        public string? Problem { get; set; }
+        public string? Problem { get; private set; }
+        public FrameProblem Reason { get; private set; }
+        public void LeaveOut(FrameProblem reason, string problem) => (Reason, Problem) = (reason, problem);
         public StoredFrame? Data { get; set; }
 
         /// <summary>Set when the photo is kept as raw sensor values instead of colours.</summary>
@@ -159,7 +175,7 @@ public static class ImageStacker
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
-                f.Problem = T("Dosya okunamadı", "The file could not be read");
+                f.LeaveOut(FrameProblem.Unreadable, T("Dosya okunamadı", "The file could not be read"));
             }
 
             int count = Interlocked.Increment(ref done);
@@ -178,9 +194,9 @@ public static class ImageStacker
         (session.Width, session.Height) = (width, height);
         foreach (var f in readable.Where(f => f.Size != (width, height)))
         {
-            f.Problem = T(
+            f.LeaveOut(FrameProblem.OtherSize, T(
                 $"Boyutu diğerlerinden farklı ({f.Size.Width}×{f.Size.Height})",
-                $"Its size differs from the others ({f.Size.Width}×{f.Size.Height})");
+                $"Its size differs from the others ({f.Size.Width}×{f.Size.Height})"));
             f.Data!.Dispose();
         }
 
@@ -227,7 +243,7 @@ public static class ImageStacker
             session.Return(image);
             if (f.Stars.Count < MinStars)
             {
-                f.Problem = T("Yeterince yıldız bulunamadı", "Too few stars were found");
+                f.LeaveOut(FrameProblem.TooFewStars, T("Yeterince yıldız bulunamadı", "Too few stars were found"));
                 f.Data!.Dispose();
             }
 
@@ -265,7 +281,7 @@ public static class ImageStacker
             var source = f.Data!;
             if (f.Transform == null)
             {
-                f.Problem = T("Yıldızları diğer fotoğraflarla eşleşmedi", "Its stars did not match the other photos");
+                f.LeaveOut(FrameProblem.NoMatch, T("Yıldızları diğer fotoğraflarla eşleşmedi", "Its stars did not match the other photos"));
             }
             else
             {
@@ -353,7 +369,7 @@ public static class ImageStacker
 
         return new StackingResult(
             preview, linear, width, height,
-            frames.Select(f => new StackedFrame(f.Path, f.Problem, f.Stars.Count, f.Transform?.RmsPixels ?? 0, f.IsDark)).ToList(),
+            frames.Select(f => new StackedFrame(f.Path, f.Problem, f.Stars.Count, f.Transform?.RmsPixels ?? 0, f.IsDark) { Reason = f.Reason }).ToList(),
             after > 0 ? before / after : 1.0);
     }
 
@@ -698,11 +714,11 @@ public static class ImageStacker
         {
             if (f.Spread > normalSpread * 1.5)
             {
-                f.Problem = T("Bulanık ya da yıldızları iz yapmış", "Blurred, or its stars are trailed");
+                f.LeaveOut(FrameProblem.Blurred, T("Bulanık ya da yıldızları iz yapmış", "Blurred, or its stars are trailed"));
             }
             else if (f.Stars.Count < normalCount * 0.35)
             {
-                f.Problem = T("Çok az yıldız var (bulut olabilir)", "Very few stars (clouds, perhaps)");
+                f.LeaveOut(FrameProblem.Clouded, T("Çok az yıldız var (bulut olabilir)", "Very few stars (clouds, perhaps)"));
             }
         }
     }

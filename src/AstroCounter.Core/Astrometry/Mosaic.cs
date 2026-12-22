@@ -444,6 +444,9 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
     /// <summary>Engine settings and source file that produced <see cref="CountedStars"/>.</summary>
     public string? CountedStarsKey { get; set; }
 
+    /// <summary>What noise alone produced during that count; null when it is unknown or could not be measured.</summary>
+    public IReadOnlyList<float>? CountedNoise { get; set; }
+
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     protected virtual void OnPropertyChanged(string propertyName)
     {

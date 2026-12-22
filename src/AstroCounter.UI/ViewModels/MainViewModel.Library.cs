@@ -37,7 +37,9 @@ public partial class MainViewModel
             var photos = saved.Photos.Select(p => p.CreatePhoto()).ToList();
             foreach (var photo in photos) photo.Panel.PropertyChanged += OnMosaicPanelPropertyChanged;
             Library.Restore(photos);
-            foreach (var photo in photos) photo.Thumbnail = await Task.Run(() => _store.LoadThumbnail(photo.Id));
+            var store = _store;
+            var thumbnails = await Task.Run(() => photos.Select(p => store.LoadThumbnail(p.Id)).ToList());
+            for (int i = 0; i < photos.Count; i++) photos[i].Thumbnail = thumbnails[i];
         }
 
         if (_store.CanSave)
@@ -52,8 +54,8 @@ public partial class MainViewModel
         if (Library.Photos.Count > 0)
         {
             await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
-            RefreshMosaicProperties();
-            await RunInTurnAsync(() => ReadLibraryPhotosAsync(Library.Photos.ToList(), changed: []));
+            RefreshMosaicProperties(draw: false);
+            await RunInTurnAsync(() => ReadLibraryPhotosAsync(Library.Photos.ToList(), renew: []));
             _ = RunInTurnAsync(ReadOffMapPhotosAsync);
         }
 
@@ -92,7 +94,7 @@ public partial class MainViewModel
 
     private List<LibraryStore.PhotoCount> CaptureCounts() => Library.Photos
         .Where(p => p.Panel is { CountedStars: not null, CountedStarsKey: not null } && p.Stamp != null)
-        .Select(p => new LibraryStore.PhotoCount(p.Id, p.Panel.CountedStarsKey!, p.Stamp!, p.Panel.CountedStars!))
+        .Select(p => new LibraryStore.PhotoCount(p.Id, p.Panel.CountedStarsKey!, p.Stamp!, p.Panel.CountedStars!) { Noise = p.Panel.CountedNoise })
         .ToList();
 
     private List<LibraryStore.PhotoThumbnail> CaptureThumbnails() => Library.Photos
@@ -106,15 +108,20 @@ public partial class MainViewModel
         var library = CaptureLibrary();
         var counts = CaptureCounts();
         var thumbnails = CaptureThumbnails();
-        if (library.SameAs(_lastSaved) && counts.TrueForAll(store.HasCount) && thumbnails.TrueForAll(store.HasThumbnail)) return;
-        _saving = SaveAsync(store, library, counts, thumbnails);
+        var map = TakeMapToSave();
+        if (map == null && library.SameAs(_lastSaved) && counts.TrueForAll(store.HasCount) && thumbnails.TrueForAll(store.HasThumbnail)) return;
+        _saving = SaveAsync(store, library, counts, thumbnails, map);
     }
 
-    private async Task SaveAsync(LibraryStore store, SavedLibrary library, List<LibraryStore.PhotoCount> counts, List<LibraryStore.PhotoThumbnail> thumbnails)
+    private async Task SaveAsync(LibraryStore store, SavedLibrary library, List<LibraryStore.PhotoCount> counts, List<LibraryStore.PhotoThumbnail> thumbnails, Action<LibraryStore>? map)
     {
         try
         {
-            await Task.Run(() => store.Save(library, counts, thumbnails));
+            await Task.Run(() =>
+            {
+                store.Save(library, counts, thumbnails);
+                map?.Invoke(store);
+            });
             _lastSaved = library;
             _saveFailed = false;
         }
@@ -139,7 +146,8 @@ public partial class MainViewModel
         var library = CaptureLibrary();
         var counts = CaptureCounts();
         var thumbnails = CaptureThumbnails();
-        if (!store.CanSave || (_saving.IsCompleted && library.SameAs(_lastSaved)
+        var map = TakeMapToSave();
+        if (!store.CanSave || (map == null && _saving.IsCompleted && library.SameAs(_lastSaved)
             && counts.TrueForAll(store.HasCount) && thumbnails.TrueForAll(store.HasThumbnail)))
         {
             store.Dispose();
@@ -149,7 +157,11 @@ public partial class MainViewModel
         try
         {
             // Off the UI thread, behind a save that may still be writing.
-            Task.Run(() => store.Save(library, counts, thumbnails)).Wait(TimeSpan.FromSeconds(20));
+            Task.Run(() =>
+            {
+                store.Save(library, counts, thumbnails);
+                map?.Invoke(store);
+            }).Wait(TimeSpan.FromSeconds(20));
         }
         catch (AggregateException ex)
         {
@@ -162,10 +174,13 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Reads the files of photos that are already in the library. A photo whose file is gone is kept as missing;
-    /// one whose file now holds another picture keeps its light settings but loses its position and count.
+    /// Reads the files of photos that are already in the library, with the places and counts found earlier. A photo
+    /// whose file is gone is kept as missing. One whose file has changed keeps its results too and is marked, so that
+    /// the user can have it processed again. Only what was never finished is done now.
     /// </summary>
-    private async Task ReadLibraryPhotosAsync(IReadOnlyList<PhotoItem> photos, HashSet<PhotoItem> changed)
+    /// <param name="photos">The photos.</param>
+    /// <param name="renew">Those to start anew with: only the light settings stay.</param>
+    private async Task ReadLibraryPhotosAsync(IReadOnlyList<PhotoItem> photos, HashSet<PhotoItem> renew)
     {
         _isBatchImporting = true;
         BusyText = B_Reading;
@@ -184,12 +199,25 @@ public partial class MainViewModel
             for (int i = 0; i < photos.Count; i++)
             {
                 if (stamps[i] == null) Library.MarkMissing(photos[i]);
-                else if (stamps[i] != photos[i].Stamp) changed.Add(photos[i]);
-
-                if (stamps[i] != null && Library.IsOnMap(photos[i])) toRead.Add(photos[i]);
+                else if (Library.IsOnMap(photos[i]))
+                {
+                    toRead.Add(photos[i]);
+                    bool isChanged = stamps[i] != photos[i].Stamp;
+                    Library.MarkChanged(photos[i], isChanged, isChanged && photos[i].HasOtherSize);
+                }
             }
 
-            var decoded = await DecodePhotosAsync(toRead.Select(p => p.FilePath!).ToList());
+            await LoadSavedCountsAsync(toRead.Where(p => !renew.Contains(p)).ToList());
+            token.ThrowIfCancellationRequested();
+            // Without a count there is no result that the user would have to give up first.
+            renew.UnionWith(toRead.Where(p => p.IsChanged && p.Panel.CountedStars == null));
+
+            CurrentWcs = ResolveCanvasWcs();
+            foreach (var photo in toRead) photo.Panel.CachedBitmap ??= new PhotoCard(photo, isOnMap: false).Picture;
+            await ShowSavedMapPictureAsync();
+            token.ThrowIfCancellationRequested();
+
+            var decoded = await DecodePhotosAsync(toRead.Select(p => p.FilePath!).ToList(), findStars: false);
             if (token.IsCancellationRequested)
             {
                 foreach (var d in decoded)
@@ -199,17 +227,6 @@ public partial class MainViewModel
                 }
 
                 token.ThrowIfCancellationRequested();
-            }
-
-            // The counts of large photos take a while to read as well.
-            var wanted = toRead.Where(p => !changed.Contains(p)).Select(p => (p.Id, p.Stamp)).ToList();
-            var counts = new System.Collections.Concurrent.ConcurrentDictionary<string, (string Key, IReadOnlyList<AstrophotographyObject> Stars)>();
-            if (_store is { } store)
-            {
-                await Task.Run(() => Parallel.ForEach(wanted, new ParallelOptions { MaxDegreeOfParallelism = 4 }, p =>
-                {
-                    if (store.LoadCount(p.Id, p.Stamp) is { } count) counts[p.Id] = count;
-                }));
             }
 
             for (int i = 0; i < toRead.Count; i++)
@@ -228,20 +245,25 @@ public partial class MainViewModel
                     continue;
                 }
 
-                if (changed.Contains(photo) || d.Width != photo.Panel.Width || d.Height != photo.Panel.Height)
+                if (renew.Contains(photo))
                 {
                     photo = ReplaceChangedPhoto(photo, d.Width, d.Height);
                 }
-                else if (counts.TryGetValue(photo.Id, out var count))
+                else if (d.Width != photo.Panel.Width || d.Height != photo.Panel.Height)
                 {
-                    photo.Panel.CountedStars = count.Stars;
-                    photo.Panel.CountedStarsKey = count.Key;
+                    Library.MarkChanged(photo, isChanged: true, hasOtherSize: true);
+                    // The new picture does not fit where the old one was; its small copy does.
+                    if (photo.Thumbnail != null && SkiaSharp.SKBitmap.Decode(photo.Thumbnail) is { } old)
+                    {
+                        d.ProxySkBmp?.Dispose();
+                        old = EnsureBgraAndDispose(old);
+                        d = d with { ProxySkBmp = old, WpfPreview = ConvertToWpfBitmap(old) };
+                    }
                 }
 
                 photo.Thumbnail ??= d.Thumbnail;
                 photo.Panel.CachedBitmap = d.WpfPreview;
                 photo.Panel.DisplayBaseSkiaBitmap = d.ProxySkBmp;
-                photo.Panel.DetectedStars = d.Stars;
                 DetectionOverlay.CachePanelBitmap(photo.FilePath, d.WpfPreview);
             }
 
@@ -256,15 +278,31 @@ public partial class MainViewModel
 
             if (MosaicProject.Count == 1) ShowSettingsOf(MosaicProject.Panels[0]);
             await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
-            RefreshMosaicProperties();
+            RefreshMosaicProperties(draw: false);
 
             var unsearched = MosaicProject.Panels.Where(p => !p.IsSolved && p.PlaceSearch == PlaceSearch.NotStarted).ToList();
-            if (unsearched.Count > 0) await SolveAllPanelsCoreAsync(unsearched);
+            if (unsearched.Count > 0)
+            {
+                BusyText = B_Placing;
+                await SolveAllPanelsCoreAsync(unsearched);
+                token.ThrowIfCancellationRequested();
+                // As with photos that are added: without a place in the sky there is none on the map either.
+                var notFound = unsearched.Where(p => !p.IsSolved).Select(Library.Find).OfType<PhotoItem>().ToList();
+                if (notFound.Count > 0)
+                {
+                    ForgetPictures(notFound);
+                    Library.LeaveOffMap(notFound);
+                    RenewMapAfterTaking(notFound);
+                    ShowPlaced([], notFound);
+                }
+            }
+
             token.ThrowIfCancellationRequested();
 
             CurrentWcs = ResolveCanvasWcs();
             SolvedCoordinatesText = SolvedCenterText();
             await MosaicProject.UpdatePanelEdgeOverlapsAsync(CurrentWcs);
+            // Drawn once for all: twice would only be the same picture again.
             RefreshMosaicProperties();
             OnPropertyChanged(nameof(CanvasWidth));
             OnPropertyChanged(nameof(CanvasHeight));
@@ -300,6 +338,26 @@ public partial class MainViewModel
         var photo = Library.Add(panel, onMap: false);
         photo.Thumbnail = null;
         return photo;
+    }
+
+    private Task LoadSavedCountAsync(PhotoItem photo) => LoadSavedCountsAsync([photo]);
+
+    /// <summary>Gives photos the counts of earlier runs. They are large, so they are read in the background and only when needed.</summary>
+    private async Task LoadSavedCountsAsync(IReadOnlyList<PhotoItem> photos)
+    {
+        if (_store is not { } store) return;
+        var wanted = photos.Where(p => p.Panel.CountedStars == null).Select(p => (Photo: p, p.Id, p.Stamp)).ToList();
+        if (wanted.Count == 0) return;
+        var counts = await Task.Run(() => wanted.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Clamp(Environment.ProcessorCount / 2, 1, 4))
+            .Select(p => store.LoadCount(p.Id, p.Stamp)).ToList());
+        for (int i = 0; i < wanted.Count; i++)
+        {
+            var panel = wanted[i].Photo.Panel;
+            if (counts[i] is not { } count || panel.CountedStars != null) continue;
+            panel.CountedStars = count.Stars;
+            panel.CountedStarsKey = count.Key;
+            panel.CountedNoise = count.Noise;
+        }
     }
 
     /// <summary>Lets the light and sensitivity controls show the settings of a photo.</summary>
@@ -361,8 +419,9 @@ public partial class MainViewModel
         }
 
         var found = new List<PhotoItem>();
-        var changed = new HashSet<PhotoItem>();
-        if (FileStamp.Of(path)?.Length != photo.Stamp?.Length) changed.Add(photo);
+        // Its count is read while the photo still says what it belongs to.
+        await LoadSavedCountsAsync(MissingPhotos.ToList());
+        if (!photo.IsMissing) return;
         Library.MarkFound(photo, path);
         found.Add(photo);
 
@@ -370,13 +429,14 @@ public partial class MainViewModel
         string folder = Path.GetDirectoryName(path) ?? "";
         foreach (var p in MissingPhotos.ToList())
         {
+            if (p == photo) continue;
             string candidate = Path.Combine(folder, Path.GetFileName(p.FilePath) ?? "");
             if (p.Stamp == null || FileStamp.Of(candidate)?.Length != p.Stamp.Length || Library.Find(candidate) != null) continue;
             Library.MarkFound(p, candidate);
             found.Add(p);
         }
 
-        await RunInTurnAsync(() => ReadLibraryPhotosAsync(found, changed));
+        await RunInTurnAsync(() => ReadLibraryPhotosAsync(found, renew: []));
         await RunInTurnAsync(ReadOffMapPhotosAsync);
     }
 }

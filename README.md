@@ -18,7 +18,7 @@ A free Windows app for your photos of the night sky. It combines frames you took
 
 **Combine frames.** Give it many frames of the same sky; it lines them up by their stars, removes satellite trails and reduces noise. It recognises dark frames among them and evens out dark corners and city light.
 
-**Keep your photos together.** Every photo you add stays in My photos and your work is saved by itself. Your original files are never changed or deleted.
+**Keep your photos together.** Every photo you add stays in My photos and your work is saved by itself: places and counts are there at the next start and are only worked out again when you ask. Under a combined photo you can see which frames it was made from. Your original files are never changed or deleted.
 
 ![My photos](assets/screenshots/v2/en_02_photos.png)
 

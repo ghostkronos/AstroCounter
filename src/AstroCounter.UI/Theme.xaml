@@ -579,14 +579,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Expander">
                     <StackPanel>
-                        <ToggleButton Style="{StaticResource ModernToggleButtonStyle}" HorizontalAlignment="Left" Margin="-14,0,0,0"
+                        <ToggleButton Style="{StaticResource ModernToggleButtonStyle}" HorizontalAlignment="Left" Margin="-14,0,0,0" AutomationProperties.Name="{TemplateBinding Header}"
                                       IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
-                            <StackPanel Orientation="Horizontal">
+                            <DockPanel>
                                 <TextBlock Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Margin="0,1,10,0" RenderTransformOrigin="0.5,0.5">
                                     <TextBlock.RenderTransform><RotateTransform x:Name="Turn"/></TextBlock.RenderTransform>
                                 </TextBlock>
-                                <TextBlock Text="{TemplateBinding Header}"/>
-                            </StackPanel>
+                                <TextBlock Text="{TemplateBinding Header}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
                         </ToggleButton>
                         <ui:Reveal Open="{TemplateBinding IsExpanded}"><ContentPresenter/></ui:Reveal>
                     </StackPanel>
@@ -601,19 +601,41 @@
         </Setter>
     </Style>
 
-    <!-- Told wherever photos are listed: some files are not where they were -->
+    <!-- Told wherever photos are listed: some files are not where they were, or no longer what was processed -->
     <DataTemplate x:Key="MissingPhotosNotice">
-        <ui:Reveal Open="{Binding HasMissingPhotos}">
-            <Border Background="{StaticResource Raised}" CornerRadius="10" Padding="16,13,16,14" Margin="0,0,0,14">
-                <StackPanel>
-                    <TextBlock Text="{Binding MissingPhotosText}" Foreground="{StaticResource Arcturus}" FontSize="13" TextWrapping="Wrap"/>
-                    <WrapPanel Margin="-10,7,0,-5">
-                        <Button Content="{Binding L_FindFile}" Command="{Binding FindMissingFileCommand}" Style="{StaticResource QuietButtonStyle}" Foreground="{StaticResource Star}"/>
-                        <Button Content="{Binding L_RemoveMissing}" Command="{Binding RemoveMissingPhotosCommand}" Style="{StaticResource QuietButtonStyle}"/>
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
-        </ui:Reveal>
+        <StackPanel>
+            <ui:Reveal Open="{Binding HasChangedPhotos}">
+                <Border Background="{StaticResource Raised}" CornerRadius="10" Padding="16,13,16,14" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ChangedPhotosText}" Foreground="{StaticResource Arcturus}" FontSize="13" TextWrapping="Wrap"/>
+                        <WrapPanel Margin="-10,7,0,-5">
+                            <Button Content="{Binding L_ProcessAgain}" Command="{Binding ProcessChangedCommand}" Style="{StaticResource QuietButtonStyle}" Foreground="{StaticResource Star}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </ui:Reveal>
+            <ui:Reveal Open="{Binding HasOutdatedCounts}">
+                <Border Background="{StaticResource Raised}" CornerRadius="10" Padding="16,13,16,14" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{Binding OutdatedCountsText}" Foreground="{StaticResource Arcturus}" FontSize="13" TextWrapping="Wrap"/>
+                        <WrapPanel Margin="-10,7,0,-5">
+                            <Button Content="{Binding L_CountAgain}" Command="{Binding CountOutdatedCommand}" Style="{StaticResource QuietButtonStyle}" Foreground="{StaticResource Star}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </ui:Reveal>
+            <ui:Reveal Open="{Binding HasMissingPhotos}">
+                <Border Background="{StaticResource Raised}" CornerRadius="10" Padding="16,13,16,14" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{Binding MissingPhotosText}" Foreground="{StaticResource Arcturus}" FontSize="13" TextWrapping="Wrap"/>
+                        <WrapPanel Margin="-10,7,0,-5">
+                            <Button Content="{Binding L_FindFile}" Command="{Binding FindMissingFileCommand}" Style="{StaticResource QuietButtonStyle}" Foreground="{StaticResource Star}"/>
+                            <Button Content="{Binding L_RemoveMissing}" Command="{Binding RemoveMissingPhotosCommand}" Style="{StaticResource QuietButtonStyle}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </ui:Reveal>
+        </StackPanel>
     </DataTemplate>
 
     <!-- Where no photo is yet: the Great Bear waits for company -->

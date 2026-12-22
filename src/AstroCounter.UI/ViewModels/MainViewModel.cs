@@ -104,6 +104,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public Brush FormatBadgeBorder => _formatBadgeBorder;
     public Brush FormatBadgeForeground => _formatBadgeForeground;
     private string? _modelPath;
+    /// <summary>The name of the model the user chose; null while the one of the app is used.</summary>
+    private string? _customModel;
 
     private ScanTool _tool = ScanTool.Pan;
     private RegionKind _regionKind = RegionKind.Exclude;
@@ -306,7 +308,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         };
         _stellariumPollTimer.Tick += StellariumPollTimer_Tick;
 
-        AnalyzeCommand = new RelayCommand(async () => await ExecuteAnalyzeAsync(), () => !IsLoading && !string.IsNullOrEmpty(SelectedImagePath));
+        AnalyzeCommand = new RelayCommand(async () => await CountMapAgainAsync(), () => !IsLoading && !string.IsNullOrEmpty(SelectedImagePath));
         ExportCsvCommand = new RelayCommand(ExecuteExportCsv, () => _lastDetectionResult != null && TotalCount > 0);
         ExportImageCommand = new RelayCommand(ExecuteExportImage, () => _lastDetectionResult != null && !string.IsNullOrEmpty(SelectedImagePath));
         SelectCustomModelCommand = new RelayCommand(ExecuteSelectCustomModel);
@@ -350,7 +352,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         BringMosaicPanelToFrontCommand = new RelayCommand(p => ExecuteBringMosaicPanelToFront(p as MosaicPanel));
         SendMosaicPanelToBackCommand = new RelayCommand(p => ExecuteSendMosaicPanelToBack(p as MosaicPanel));
         SelectMosaicPanelCommand = new RelayCommand(p => ExecuteSelectMosaicPanel(p as MosaicPanel));
-        CountMosaicAtlasCommand = new RelayCommand(async () => await ExecuteAnalyzeAsync(), () => MosaicProject.Count > 0 && !IsLoading);
+        CountMosaicAtlasCommand = new RelayCommand(async () => await CountMapAgainAsync(), () => MosaicProject.Count > 0 && !IsLoading);
         AddPhotosCommand = new RelayCommand(ExecuteAddPhotos);
         ClearAllPanelsCommand = new RelayCommand(ExecuteClearMosaic, () => !IsExporting && (MosaicProject.Count > 0 || !string.IsNullOrEmpty(SelectedImagePath)));
         PlateSolveAllPanelsCommand = new RelayCommand(async () => await ExecutePlateSolveAllPanelsAsync(), () => MosaicProject.Count > 0 && !IsLoading);
@@ -375,6 +377,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_lastDetectionResult != null)
         {
             TileCountText = CountedPhotosText;
+            if (_showsSavedCount) ProcessingTimeText = SavedCountText;
         }
 
         if (!IsStellariumConnected)
@@ -453,8 +456,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     _engine.Mode = value;
                     HardwareInfo = _engine.ExecutionProviderName;
                 }
-                if (!IsSkyPage) _mapCountIsStale = MosaicProject.Count > 0;
-                else if (!string.IsNullOrEmpty(SelectedImagePath)) _ = ExecuteAnalyzeAsync();
+                if (!IsSkyPage) _mapCountIsStale = _methodChanged = MosaicProject.Count > 0;
+                else if (!string.IsNullOrEmpty(SelectedImagePath)) _ = ExecuteAnalyzeAsync(CountReuse.Current);
             }
         }
     }
@@ -510,12 +513,13 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
             _modelPath = dialog.FileName;
+            _customModel = Path.GetFileName(_modelPath);
             InitializeEngine();
             if (IsPhotometricMode)
             {
                 SelectedEngineMode = DetectionEngineMode.HybridFusion;
             }
-            _ = ExecuteAnalyzeAsync();
+            _ = ExecuteAnalyzeAsync(CountReuse.Current);
         }
     }
 
@@ -842,10 +846,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         get => _isLoading;
         private set
         {
-            if (SetProperty(ref _isLoading, value))
-            {
-                CommandManager.InvalidateRequerySuggested();
-            }
+            if (SetProperty(ref _isLoading, value)) RefreshKeptState();
         }
     }
 
@@ -1862,7 +1863,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public void RefreshMosaicProperties()
+    /// <param name="draw">False while the photos of the map are still to be read: drawing would read them a second time.</param>
+    public void RefreshMosaicProperties(bool draw = true)
     {
         MosaicProject.UpdatePanelEdgeOverlaps(CurrentWcs);
         var nextEqProj = EquirectangularProjection.CreateForPanels(MosaicProject.Panels, CurrentWcs, targetMaxDim: 3200);
@@ -1883,7 +1885,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsPlaceholderVisible));
         RefreshPhotoCards();
         RefreshExportPreviewProperties();
-        ScheduleMosaicDisplayRefresh(immediate: true);
+        if (draw) ScheduleMosaicDisplayRefresh(immediate: true);
     }
 
     private double GetCurrentExportNaturalAspect()
@@ -1991,6 +1993,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     DropOutdatedNotices();
                     OnPropertyChanged(nameof(HasMissingPhotos));
                     OnPropertyChanged(nameof(MissingPhotosText));
+                    RefreshKeptState();
                     RefreshPhotoCards();
                     // WPF only asks again after user input, which may already be over.
                     CommandManager.InvalidateRequerySuggested();
@@ -2369,6 +2372,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     Exposure: p.Exposure,
                     Contrast: p.Contrast))
                 .ToList();
+            string? pictureKey = MapPictureKey(renderPanels, eqProj);
+            var store = _store;
 
             var result = await Task.Run(() =>
             {
@@ -2468,7 +2473,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                             }
                         }
 
-                        if (pairList.Count > 0)
+                        if (pictureKey != null && store?.LoadMapPicture(pictureKey) is { } kept)
+                        {
+                            compositeWpf = ToWpfBitmap(kept);
+                        }
+                        else if (pairList.Count > 0)
                         {
                             using var compSk = ResultExporter.RenderEquirectangularCompositeBitmap(
                                 eqProj,
@@ -2478,6 +2487,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                                 transparentBackground: true,
                                 ct);
                             compositeWpf = ConvertToWpfBitmap(compSk);
+                            // A photo that could not be read is missing in it.
+                            if (pictureKey != null && pairList.Count == panelSettings.Count) KeepMapPicture(pictureKey, compSk);
                         }
                     }
 
@@ -2731,7 +2742,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         return resized != null ? ConvertToWpfBitmap(resized) : ConvertToWpfBitmap(skBitmap);
     }
 
-    public async Task ExecuteAnalyzeAsync()
+    /// <summary>Shows the count of the map. Photos that have a count keep it, unless <paramref name="reuse"/> says otherwise.</summary>
+    public async Task ExecuteAnalyzeAsync(CountReuse reuse = CountReuse.All)
     {
         if (string.IsNullOrEmpty(SelectedImagePath) || !File.Exists(SelectedImagePath))
             return;
@@ -2740,20 +2752,13 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _analysisCts = new CancellationTokenSource();
         var token = _analysisCts.Token;
 
-        BusyText = B_Counting;
+        bool looksForStars = MosaicProject.Count == 0 || MosaicProject.Panels.Any(p => p.IsVisible && !UsesKeptCount(p, reuse));
+        BusyText = looksForStars ? B_Counting : B_Opening;
         IsLoading = true;
         ProgressValue = 0;
-        StatusMessage = IsHybridFusionMode
-            ? (IsTurkish
-                ? "Yıldızlar sayılıyor…"
-                : "Counting the stars…")
-            : (IsPhotometricMode
-                ? (IsTurkish
-                    ? "Yıldızlar sayılıyor…"
-                    : "Counting the stars…")
-                : (IsTurkish
-                    ? "Yıldızlar sayılıyor…"
-                    : "Counting the stars…"));
+        StatusMessage = looksForStars
+            ? (IsTurkish ? "Yıldızlar sayılıyor…" : "Counting the stars…")
+            : (IsTurkish ? "Kayıtlı sayım açılıyor…" : "Opening the saved count…");
 
         var progress = new Progress<float>(percent =>
         {
@@ -2783,15 +2788,20 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (MosaicProject.Count > 1)
         {
             ProgressValue = 40.0;
-            StatusMessage = IsTurkish
-                ? $"{MosaicProject.Count} fotoğraftaki yıldızlar sayılıyor…"
-                : $"Counting the stars in {MosaicProject.Count} photos…";
+            if (looksForStars)
+            {
+                StatusMessage = IsTurkish
+                    ? $"{MosaicProject.Count} fotoğraftaki yıldızlar sayılıyor…"
+                    : $"Counting the stars in {MosaicProject.Count} photos…";
+            }
+
             await Task.Yield();
 
             var mosaicProgress = new Progress<MosaicCountingProgress>(p =>
             {
                 if (token.IsCancellationRequested) return;
                 ProgressValue = 40.0 + (p.OverallPercent * 60.0);
+                if (!looksForStars) return;
                 StatusMessage = IsTurkish
                     ? $"Yıldızlar sayılıyor ({p.CompletedPanels}/{p.TotalPanels}): {p.CurrentPanelName}, şimdiye kadar {p.TotalRawStars:N0}"
                     : $"Counting the stars ({p.CompletedPanels}/{p.TotalPanels}): {p.CurrentPanelName}, {p.TotalRawStars:N0} so far";
@@ -2810,28 +2820,43 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 var eqProj = EquirectangularProjection.CreateForPanels(MosaicProject.Panels, masterWcs ?? _currentWcs, targetMaxDim: 3200);
                 ActiveEquirectangularProjection = eqProj;
 
-                var mosaicResult = await MosaicStarCounter.CountMosaicStarsAsync(
-                    MosaicProject,
-                    mosaicConfig,
-                    matchToleranceArcsec: 3.0,
-                    progress: mosaicProgress,
-                    targetWcs: masterWcs,
-                    engine: _engine,
-                    equirectangularProjection: eqProj,
-                    cancellationToken: token);
-
+                var kept = looksForStars ? null : await LoadMapCountAsync(masterWcs, eqProj);
                 if (token.IsCancellationRequested) return;
+                if (kept == null)
+                {
+                    if (!looksForStars)
+                    {
+                        BusyText = B_Merging;
+                        StatusMessage = IsTurkish ? "Birden çok fotoğrafta görünen yıldızlar eşleştiriliyor…" : "Matching the stars that several photos share…";
+                    }
+
+                    var fresh = await MosaicStarCounter.CountMosaicStarsAsync(
+                        MosaicProject,
+                        mosaicConfig,
+                        matchToleranceArcsec: 3.0,
+                        progress: mosaicProgress,
+                        targetWcs: masterWcs,
+                        engine: _engine,
+                        equirectangularProjection: eqProj,
+                        reuse: reuse,
+                        model: _customModel,
+                        cancellationToken: token);
+                    if (token.IsCancellationRequested) return;
+                    kept = new LibraryStore.MapCount(fresh.AllObjects, fresh.RawDetectionsCount, fresh.OverlapDetectionsCount, fresh.ElapsedTime);
+                    await KeepMapCountAsync(kept, masterWcs, eqProj);
+                    if (token.IsCancellationRequested) return;
+                }
 
                 _hasMosaicCount = true;
-                MosaicRawStarsCount = mosaicResult.RawDetectionsCount;
-                MosaicOverlapStarsCount = mosaicResult.OverlapDetectionsCount;
+                MosaicRawStarsCount = kept.Found;
+                MosaicOverlapStarsCount = kept.Repeated;
 
                 var mosaicDetectionResult = new DetectionResult(
-                    mosaicResult.AllObjects,
+                    kept.Stars,
                     (int)Math.Max(1, CanvasWidth),
                     (int)Math.Max(1, CanvasHeight),
                     MosaicProject.Count,
-                    mosaicResult.ElapsedTime,
+                    kept.Elapsed,
                     HardwareInfo,
                     _confidenceThreshold);
 
@@ -2850,14 +2875,19 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     OnPropertyChanged(nameof(ConfidenceStatusText));
                     _suppressConfidenceSync = false;
                 }
-                ProcessingTimeText = $"{mosaicResult.ElapsedTime.TotalSeconds:F1} s";
+                _showsSavedCount = !looksForStars;
+                ProcessingTimeText = _showsSavedCount ? SavedCountText : $"{kept.Elapsed.TotalSeconds:F1} s";
                 TileCountText = CountedPhotosText;
 
                 ApplyLiveFilter();
 
-                StatusMessage = IsTurkish
-                    ? $"{MosaicProject.Count} fotoğrafta {TotalCount:N0} yıldız sayıldı. Birden çok fotoğrafta görünen {mosaicResult.OverlapDetectionsCount:N0} yıldız bir kez sayıldı ({ProcessingTimeText})."
-                    : $"Counted {TotalCount:N0} stars in {MosaicProject.Count} photos. {mosaicResult.OverlapDetectionsCount:N0} that appear in several photos were counted once ({ProcessingTimeText}).";
+                StatusMessage = _showsSavedCount
+                    ? (IsTurkish
+                        ? $"{MosaicProject.Count} fotoğrafta {TotalCount:N0} yıldız var (kayıtlı sayım). Birden çok fotoğrafta görünenler bir kez sayıldı."
+                        : $"{TotalCount:N0} stars in {MosaicProject.Count} photos (saved count). Those that appear in several photos were counted once.")
+                    : (IsTurkish
+                        ? $"{MosaicProject.Count} fotoğrafta {TotalCount:N0} yıldız sayıldı. Birden çok fotoğrafta görünen {kept.Repeated:N0} yıldız bir kez sayıldı ({ProcessingTimeText})."
+                        : $"Counted {TotalCount:N0} stars in {MosaicProject.Count} photos. {kept.Repeated:N0} that appear in several photos were counted once ({ProcessingTimeText}).");
 
                 int unsolvedCount = MosaicProject.Panels.Count(p => p.IsVisible && !p.IsSolved);
                 if (unsolvedCount > 0)
@@ -2879,16 +2909,26 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     IsLoading = false;
                     ProgressValue = 100;
                 }
+
+                RefreshKeptState();
             }
             return;
         }
 
         string countedPath = SelectedImagePath;
-        string countKey = MosaicStarCounter.CountKey(_engine!.Mode, CountConfig, countedPath);
-        var result = await _engine.ProcessImageAsync(countedPath, CountConfig, progress, token);
+        string countKey = MosaicStarCounter.CountKey(_engine!.Mode, CountConfig, countedPath, _customModel);
+        var keptPanel = GetActiveMosaicPanel() is { CountedStars: not null } p1 && UsesKeptCount(p1, reuse)
+            && string.Equals(p1.FilePath, countedPath, StringComparison.OrdinalIgnoreCase) ? p1 : null;
+        _showsSavedCount = keptPanel != null;
+        var result = keptPanel != null
+            ? new DetectionResult(keptPanel.CountedStars!, keptPanel.Width, keptPanel.Height, 1, TimeSpan.Zero, HardwareInfo, keptPanel.AutoConfidenceThreshold)
+            {
+                NoisePeakSnrs = keptPanel.CountedNoise
+            }
+            : await _engine.ProcessImageAsync(countedPath, CountConfig, progress, token);
 
             if (token.IsCancellationRequested) return;
-            if (GetActiveMosaicPanel() is { } counted && string.Equals(counted.FilePath, countedPath, StringComparison.OrdinalIgnoreCase))
+            if (keptPanel == null && GetActiveMosaicPanel() is { } counted && string.Equals(counted.FilePath, countedPath, StringComparison.OrdinalIgnoreCase))
             {
                 KeepCount(counted, result, countKey);
             }
@@ -2948,15 +2988,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 OnPropertyChanged(nameof(ConfidenceStatusText));
                 _suppressConfidenceSync = false;
             }
-            ProcessingTimeText = $"{result.ElapsedTime.TotalMilliseconds:F0} ms";
+            ProcessingTimeText = _showsSavedCount ? SavedCountText : $"{result.ElapsedTime.TotalMilliseconds:F0} ms";
             TileCountText = CountedPhotosText;
 
             ReprojectDetectionResultForActiveProjection();
             ApplyLiveFilter();
 
-            StatusMessage = IsTurkish
-                ? $"{TotalCount:N0} yıldız sayıldı ({ProcessingTimeText})."
-                : $"Counted {TotalCount:N0} stars ({ProcessingTimeText}).";
+            StatusMessage = _showsSavedCount
+                ? (IsTurkish ? $"Fotoğrafta {TotalCount:N0} yıldız var (kayıtlı sayım)." : $"{TotalCount:N0} stars in the photo (saved count).")
+                : (IsTurkish ? $"{TotalCount:N0} yıldız sayıldı ({ProcessingTimeText})." : $"Counted {TotalCount:N0} stars ({ProcessingTimeText}).");
+            RefreshKeptState();
         }
         catch (OperationCanceledException)
         {
@@ -3041,7 +3082,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (noise == null)
         {
-            CountReliabilityText = IsTurkish ? "Doğruluk ölçülemedi (gökyüzü tam siyah)" : "Accuracy unknown (sky is pure black)";
+            // Counts saved by earlier versions do not say how much noise there was.
+            CountReliabilityText = _showsSavedCount ? "" : IsTurkish ? "Doğruluk ölçülemedi (gökyüzü tam siyah)" : "Accuracy unknown (sky is pure black)";
             return;
         }
 
@@ -3057,7 +3099,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private sealed record DecodedPhoto(string Path, int Width, int Height, BitmapSource? WpfPreview, SKBitmap? KeptSkBmp, SKBitmap? ProxySkBmp, IReadOnlyList<AstrophotographyObject>? Stars, string? Error, byte[]? Thumbnail = null);
 
     /// <summary>Reads photos from disk in the background. Only the first keeps its full-size bitmap.</summary>
-    private static Task<DecodedPhoto[]> DecodePhotosAsync(IReadOnlyList<string> paths)
+    /// <param name="paths">The files.</param>
+    /// <param name="findStars">
+    /// Whether to look for the brightest stars as well. They are only needed to place a photo beside its neighbours,
+    /// and are looked for then if they are not there.
+    /// </param>
+    private static Task<DecodedPhoto[]> DecodePhotosAsync(IReadOnlyList<string> paths, bool findStars = true)
     {
         // Decode images in parallel on background worker threads (bounded concurrency to avoid OOM on 8-16GB devices)
         int maxDecoders = Math.Clamp(Environment.ProcessorCount / 2, 1, 3);
@@ -3080,9 +3127,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     var proxySk = CreateDownscaledSkiaProxy(sk, 1600);
                     var wpfPreview = ConvertToWpfBitmap(proxySk);
                     var thumbnail = Thumbnail.Make(proxySk);
-                    var stars = PhotometricStarFinder.DetectStarsFast(
-                        sk,
-                        new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f));
+                    var stars = findStars
+                        ? PhotometricStarFinder.DetectStarsFast(sk, new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f))
+                        : null;
 
                     // Only the previewed photo keeps its full-size bitmap; everything else is re-read from disk
                     // when needed, so no bitmap ever has two owners.
@@ -3458,6 +3505,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public async Task ExecutePlateSolveAllPanelsAsync()
     {
         if (MosaicProject.Count == 0) return;
+        await RenewChangedOnMapAsync();
         BusyText = B_Placing;
         IsLoading = true;
         try
@@ -3499,37 +3547,27 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         return true;
     }
 
+    /// <summary>The stars for comparing a photo with its neighbours, looked for once and only when they are needed.</summary>
+    private async Task<IReadOnlyList<AstrophotographyObject>?> FindBrightStarsAsync(MosaicPanel panel)
+    {
+        if (panel.DetectedStars is { Count: >= 4 } known) return known;
+        var picture = panel.CachedSkiaBitmap as SKBitmap ?? panel.CachedBitmap as SKBitmap;
+        if (picture == null && (string.IsNullOrEmpty(panel.FilePath) || !File.Exists(panel.FilePath))) return panel.DetectedStars;
+
+        StatusMessage = IsTurkish
+            ? $"'{panel.Name}' fotoğrafındaki yıldızlar aranıyor…"
+            : $"Looking for the stars in '{panel.Name}'…";
+        return panel.DetectedStars = await Task.Run(() =>
+        {
+            using var read = picture == null ? ImagePreprocessor.LoadImage(panel.FilePath!) : null;
+            return PhotometricStarFinder.DetectStarsFast(picture ?? read!, new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f));
+        });
+    }
+
     /// <summary>Places a photo by the stars it shares with photos whose place is known.</summary>
     private async Task<bool> AlignToNeighborsAsync(MosaicPanel panel, IReadOnlyList<MosaicPanel> solvedNeighbors)
     {
-        IReadOnlyList<AstrophotographyObject>? detectedStars = panel.DetectedStars;
-        if (detectedStars == null || detectedStars.Count < 4)
-        {
-            SkiaSharp.SKBitmap? bmp = (panel.CachedSkiaBitmap as SkiaSharp.SKBitmap) ?? (panel.CachedBitmap as SkiaSharp.SKBitmap);
-            bool shouldDisposeBmp = false;
-            if (bmp == null && !string.IsNullOrEmpty(panel.FilePath) && File.Exists(panel.FilePath))
-            {
-                bmp = ImagePreprocessor.LoadImage(panel.FilePath);
-                shouldDisposeBmp = true;
-            }
-
-            if (bmp != null)
-            {
-                StatusMessage = IsTurkish
-                    ? $"'{panel.Name}' fotoğrafındaki yıldızlar aranıyor…"
-                    : $"Looking for the stars in '{panel.Name}'…";
-                await Task.Yield();
-                detectedStars = await Task.Run(() => PhotometricStarFinder.DetectStarsFast(
-                    bmp,
-                    new TilingConfig(DefaultConfidenceThreshold: 0.20f, MinConfidence: 0.05f)));
-                panel.DetectedStars = detectedStars;
-                if (shouldDisposeBmp)
-                {
-                    bmp.Dispose();
-                }
-            }
-        }
-
+        var detectedStars = await FindBrightStarsAsync(panel);
         if (detectedStars != null && detectedStars.Count >= 4)
         {
             MosaicStarAligner.AlignmentResult? bestAlign = null;
@@ -3537,7 +3575,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
             foreach (var neighbor in solvedNeighbors)
             {
-                var alignRes = MosaicStarAligner.TryAlign(panel, detectedStars, neighbor, neighbor.DetectedStars);
+                var alignRes = MosaicStarAligner.TryAlign(panel, detectedStars, neighbor, await FindBrightStarsAsync(neighbor));
                 if (alignRes.IsSuccess && alignRes.SolvedWcs != null)
                 {
                     if (bestAlign == null ||
@@ -3564,15 +3602,15 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <param name="only">Restricts the search to these photos; null searches all.</param>
     private async Task SolveAllPanelsCoreAsync(IReadOnlyCollection<MosaicPanel>? only = null)
     {
+        bool IsWanted(MosaicPanel p) => !string.IsNullOrEmpty(p.FilePath) && only?.Contains(p) != false;
+        int number = 0, all = MosaicProject.Panels.Count(IsWanted);
         for (int i = 0; i < MosaicProject.Count; i++)
         {
             var p = MosaicProject.Panels[i];
-            if (string.IsNullOrEmpty(p.FilePath) || only?.Contains(p) == false) continue;
+            if (!IsWanted(p)) continue;
             p.PlaceSearch = PlaceSearch.Running;
-
-            StatusMessage = IsTurkish
-                ? $"Yeri aranıyor ({i + 1}/{MosaicProject.Count}): '{p.Name}'"
-                : $"Looking for places ({i + 1}/{MosaicProject.Count}): '{p.Name}'";
+            string which = all > 1 ? $" ({++number}/{all})" : "";
+            StatusMessage = IsTurkish ? $"Yeri aranıyor{which}: '{p.Name}'" : $"Looking for its place{which}: '{p.Name}'";
 
             try
             {
@@ -3714,6 +3752,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private async Task ExecutePerformExportAsync()
     {
         if ((!HasLoadedImage && MosaicProject.Count == 0 && _lastDetectionResult == null) || IsExporting) return;
+        if (BlockedByChangedSize()) return;
 
         IReadOnlyDictionary<string, float>? perPanelMap = null;
         if (MosaicProject.Count > 0)
