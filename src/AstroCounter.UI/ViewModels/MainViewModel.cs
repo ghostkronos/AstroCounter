@@ -49,8 +49,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private int _tier2Count;
     private int _tier3Count;
     private int _speculativeCount;
-    private bool _showBoundingBoxes = false;
-    private bool _showLabels = false;
     private bool _isHarmonizeSkyToneEnabled = true;
     private string _harmonizeSkyStatusText = string.Empty;
     private MosaicHarmonizationResult? _lastHarmonizationResult;
@@ -140,10 +138,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _isStellariumConnected;
     private bool _isStellariumSyncEnabled = true;
     private bool _isStellariumZoomSyncEnabled = true;
-    private bool _showSphericalGrid = false;
-    private bool _showHipparcosStars = true;
-    private bool _showConstellations = true;
-    private bool _showDsoMarkers = true;
     private double _photoOpacity = 1.0;
     private double _imageRotationAngle = 0.0;
     private double _stellariumSkyAngle = 0.0;
@@ -156,8 +150,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private double _lastPolledStellariumFov;
     private CataloguePlateSolver.AstronomicalTarget? _selectedCatalogueTarget;
     private IReadOnlyList<CataloguePlateSolver.AstronomicalTarget> _availableTargetsInPhoto = Array.Empty<CataloguePlateSolver.AstronomicalTarget>();
-    private Point? _targetMarkerPixel;
-    private string? _targetMarkerLabel;
     private bool _isPlateSolving;
     private string _stellariumStatusText = string.Empty;
     private string _solvedCoordinatesText = "-";
@@ -217,16 +209,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_TargetComboToolTip => IsTurkish ? "Fotoğrafınızdaki bilinen gök cisimleri; seçtiğinize gider" : "The known objects in your photo; choose one to go to it";
     public string L_TwoWaySync => IsTurkish ? "Birlikte hareket et" : "Move together";
     public string L_TwoWaySyncToolTip => IsTurkish ? "Burada ya da Stellarium'da baktığınız yer değişince diğeri de oraya döner" : "When you look somewhere else here or in Stellarium, the other one follows";
-    public string L_SphericalGrid => IsTurkish ? "Koordinat ızgarası" : "Coordinate grid";
-    public string L_HipparcosStars => IsTurkish ? "Yıldız haritası" : "Star map";
-    public string L_HipparcosStarsToolTip => IsTurkish ? "Gerçek yıldızları kendi renk ve parlaklıklarıyla arkaya çizer (Hipparcos kataloğu)" : "Draws the real stars in their own colours and brightness behind the photos (Hipparcos catalogue)";
-    public string L_Constellations => IsTurkish ? "Takımyıldızlar" : "Constellations";
-    public string L_ConstellationsToolTip => IsTurkish ? "Takımyıldızların çizgilerini ve adlarını gösterir" : "Shows the lines and names of the constellations";
-    public string L_DsoMarkers => IsTurkish ? "Galaksi, bulutsu ve kümeler" : "Galaxies, nebulae and clusters";
-    public string L_DsoMarkersToolTip => IsTurkish ? "Galaksi, bulutsu ve yıldız kümelerinin yerini ve adını gösterir" : "Shows where galaxies, nebulae and star clusters are, with their names";
     public string L_PhotoOpacityLabel => IsTurkish ? "Görünürlük" : "Solid";
     public string L_PhotoOpacityToolTip => IsTurkish ? "Azaltınca arkadaki yıldız haritası görünür; fotoğrafın doğru yerde olup olmadığını böyle anlayabilirsiniz" : "Less lets the star map behind show through, which tells you whether a photo is in the right place";
-    public string L_SphericalGridToolTip => IsTurkish ? "Gökyüzünün enlem ve boylam çizgilerini gösterir" : "Shows the sky's lines of latitude and longitude";
     public string L_RemovePanel => IsTurkish ? "Haritadan çıkar (Fotoğraflarım'da kalır)" : "Take off the map (stays in My photos)";
     public string L_EmptyMosaic => IsTurkish ? "Haritada fotoğraf yok. Yukarıdaki Ekle ile koyabilirsiniz." : "No photos on the map. Put some there with Add above.";
 
@@ -245,12 +229,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string L_Speculative => IsTurkish ? "BELKİ YILDIZ" : "MAYBE STARS";
     public string L_SpeculativeToolTip => IsTurkish ? "Kumlanmadan zor ayrılan noktalar; yıldız da olabilir, gürültü de" : "Spots that can hardly be told from noise; they may or may not be stars";
     public string L_ConfidenceLabel => IsTurkish ? "Hassasiyet sınırı:" : "Sensitivity limit:";
-    public string L_Boxes => IsTurkish ? "Çerçeve" : "Frames";
-    public string L_Labels => IsTurkish ? "Yazı" : "Text";
-    public string L_DetectionsCategory => IsTurkish ? "Sayılan yıldızlar" : "Counted stars";
-    public string L_AtlasCategory => IsTurkish ? "Gök haritası" : "Sky map";
-    public string L_CheckAll => IsTurkish ? "Hepsini göster" : "Show all";
-    public string L_UncheckAll => IsTurkish ? "Hepsini gizle" : "Hide all";
 
     public string L_PlaceholderTitle => IsTurkish
         ? "Haritanız henüz boş"
@@ -322,24 +300,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         Select2DViewCommand = new RelayCommand(() => IsSphereModeActive = false);
         Select3DViewCommand = new RelayCommand(() => IsSphereModeActive = true);
         ToggleLanguageCommand = new RelayCommand(ExecuteToggleLanguage);
-        CheckAllOverlaysCommand = new RelayCommand(() =>
-        {
-            ShowBoundingBoxes = true;
-            ShowLabels = true;
-            ShowHipparcosStars = true;
-            ShowConstellations = true;
-            ShowDsoMarkers = true;
-            ShowSphericalGrid = true;
-        });
-        UncheckAllOverlaysCommand = new RelayCommand(() =>
-        {
-            ShowBoundingBoxes = false;
-            ShowLabels = false;
-            ShowHipparcosStars = false;
-            ShowConstellations = false;
-            ShowDsoMarkers = false;
-            ShowSphericalGrid = false;
-        });
         ApplyAutoConfidenceCommand = new RelayCommand(ExecuteApplyAutoConfidence, () => _lastDetectionResult != null);
         PerformExportCommand = new RelayCommand(async () => await ExecutePerformExportAsync(), () => (HasLoadedImage || MosaicProject.Count > 0 || _lastDetectionResult != null) && !IsExporting);
         CancelExportCommand = new RelayCommand(() => _exportCts?.Cancel(), () => IsExporting);
@@ -417,10 +377,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 _selectedCatalogueTarget = refreshed.FirstOrDefault(t => t.NameEn == prevNameEn);
                 OnPropertyChanged(nameof(SelectedCatalogueTarget));
-                if (_selectedCatalogueTarget != null)
-                {
-                    TargetMarkerLabel = _selectedCatalogueTarget.CommonName;
-                }
             }
         }
 
@@ -937,18 +893,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool HasSpeculativeObjects => _speculativeCount > 0;
 
-    public bool ShowBoundingBoxes
-    {
-        get => _showBoundingBoxes;
-        set => SetProperty(ref _showBoundingBoxes, value);
-    }
-
-    public bool ShowLabels
-    {
-        get => _showLabels;
-        set => SetProperty(ref _showLabels, value);
-    }
-
     /// <summary>Detections that pass the live confidence filter and the scan mask (drawn by the overlay).</summary>
     public IReadOnlyList<AstrophotographyObject> VisibleObjects
     {
@@ -1148,8 +1092,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _isAutoRotating = false;
         _selectedCatalogueTarget = null;
         AvailableTargetsInPhoto = Array.Empty<CataloguePlateSolver.AstronomicalTarget>();
-        TargetMarkerPixel = null;
-        TargetMarkerLabel = null;
         OnPropertyChanged(nameof(SelectedCatalogueTarget));
         OnPropertyChanged(nameof(RegionSummary));
         CommandManager.InvalidateRequerySuggested();
@@ -2207,8 +2149,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         RequestInvalidateOverlay?.Invoke();
     }
     public ICommand ToggleLanguageCommand { get; }
-    public ICommand CheckAllOverlaysCommand { get; }
-    public ICommand UncheckAllOverlaysCommand { get; }
 
     private bool _isAutoConfidenceEnabled = true;
     public bool IsAutoConfidenceEnabled
@@ -4020,24 +3960,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         set => SetProperty(ref _isStellariumZoomSyncEnabled, value);
     }
 
-    public bool ShowHipparcosStars
-    {
-        get => _showHipparcosStars;
-        set => SetProperty(ref _showHipparcosStars, value);
-    }
-
-    public bool ShowConstellations
-    {
-        get => _showConstellations;
-        set => SetProperty(ref _showConstellations, value);
-    }
-
-    public bool ShowDsoMarkers
-    {
-        get => _showDsoMarkers;
-        set => SetProperty(ref _showDsoMarkers, value);
-    }
-
     public double PhotoOpacity
     {
         get => _photoOpacity;
@@ -4081,12 +4003,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     };
 
     public string PhotoOpacityPercentText => IsTurkish ? $"%{(int)Math.Round(ChosenOpacity * 100)}" : $"{(int)Math.Round(ChosenOpacity * 100)}%";
-
-    public bool ShowSphericalGrid
-    {
-        get => _showSphericalGrid;
-        set => SetProperty(ref _showSphericalGrid, value);
-    }
 
     public double ImageRotationAngle
     {
@@ -4167,18 +4083,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 SetTarget(value);
             }
         }
-    }
-
-    public Point? TargetMarkerPixel
-    {
-        get => _targetMarkerPixel;
-        private set => SetProperty(ref _targetMarkerPixel, value);
-    }
-
-    public string? TargetMarkerLabel
-    {
-        get => _targetMarkerLabel;
-        private set => SetProperty(ref _targetMarkerLabel, value);
     }
 
     public bool IsPlateSolving
@@ -4266,8 +4170,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         _selectedCatalogueTarget = null;
         OnPropertyChanged(nameof(SelectedCatalogueTarget));
-        TargetMarkerPixel = null;
-        TargetMarkerLabel = null;
 
         int refW = (int)Math.Max(1, CanvasWidth);
         int refH = (int)Math.Max(1, CanvasHeight);
@@ -4452,8 +4354,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             double targetFovDeg = fovSpanDeg;
 
             // Highlight and jump directly to (px, py) on the photo / mosaic canvas
-            TargetMarkerPixel = new Point(px, py);
-            TargetMarkerLabel = target.CommonName;
 
             _isSyncingFromStellarium = true;
             RequestCenterOnPixel?.Invoke(px, py);

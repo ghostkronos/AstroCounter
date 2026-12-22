@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:AstroCounter.UI.ViewModels"
         xmlns:local="clr-namespace:AstroCounter.UI"
+        xmlns:sky="clr-namespace:AstroCounter.UI.Sky"
         xmlns:pages="clr-namespace:AstroCounter.UI.Pages"
         mc:Ignorable="d"
         Title="{Binding L_WindowTitle}"
@@ -145,26 +146,20 @@
                                                 ClipToBounds="False"
                                                 Width="{Binding CanvasWidth}"
                                                 Height="{Binding CanvasHeight}"
-                                                Objects="{Binding VisibleObjects}"
                                                 Regions="{Binding RegionSnapshot}"
-                                                ShowBoxes="{Binding ShowBoundingBoxes}"
-                                                ShowLabels="{Binding ShowLabels}"
-                                                ShowSphericalGrid="{Binding ShowSphericalGrid}"
-                                                ShowHipparcosStars="{Binding ShowHipparcosStars}"
-                                                ShowConstellations="{Binding ShowConstellations}"
-                                                ShowDsoMarkers="{Binding ShowDsoMarkers}"
                                                 MosaicPanels="{Binding MosaicPanels}"
                                                 MosaicEquirectangularProjection="{Binding ActiveEquirectangularProjection}"
                                                 MosaicCompositeBitmap="{Binding MosaicCompositeBitmap}"
                                                 CompositeOpacity="{Binding PhotoOpacity}"
-                                                ActiveFilePath="{Binding SelectedImagePath}"
-                                                UseFeatheredBlending="{Binding UseFeatheredBlending}"
-                                                Wcs="{Binding CurrentWcs}"
-                                                TargetMarkerPixel="{Binding TargetMarkerPixel}"
-                                                TargetMarkerLabel="{Binding TargetMarkerLabel}"/>
+                                                Wcs="{Binding CurrentWcs}"/>
                     </local:InfiniteCanvasPanel>
                 </local:InfiniteCanvasPanel>
             </ScrollViewer>
+
+            <Grid Grid.Row="1" local:Motion.Shown="{Binding Is2DViewActive}">
+                <sky:SkyMarks x:Name="FlatMarks" Layers="{Binding ShownLayers}" Objects="{Binding VisibleObjects}" Panels="{Binding MosaicPanels}" Wcs="{Binding CurrentWcs}"
+                              Target="{Binding SelectedCatalogueTarget}" local:Motion.Shown="{Binding HasSkyPhotos}"/>
+            </Grid>
 
             <!-- Nothing on the map yet -->
             <StackPanel x:Name="PlaceholderBorder" Grid.Row="1" Panel.ZIndex="40" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" local:Motion.From="Below" local:Motion.Shown="{Binding IsSkyEmpty}">
@@ -180,21 +175,10 @@
                                           MosaicTextureRevision="{Binding MosaicTextureRevision}"
                                           ActiveFilePath="{Binding SelectedImagePath}"
                                           ActiveImageBitmap="{Binding ImageBitmap}"
-                                          VisibleObjects="{Binding VisibleObjects}"
-                                          ShowBoundingBoxes="{Binding ShowBoundingBoxes}"
-                                          ShowLabels="{Binding ShowLabels}"
-                                          ShowHipparcosStars="{Binding ShowHipparcosStars}"
-                                          ShowConstellations="{Binding ShowConstellations}"
-                                          ShowDsoMarkers="{Binding ShowDsoMarkers}"
-                                          ShowSphericalGrid="{Binding ShowSphericalGrid}"
                                           PhotoOpacity="{Binding PhotoOpacity}"
                                           Regions="{Binding RegionSnapshot}"
-                                          TotalCount="{Binding TotalCount}"
-                                          Tier1Count="{Binding Tier1Count}"
-                                          Tier2Count="{Binding Tier2Count}"
-                                          Tier3Count="{Binding Tier3Count}"
+                                          MapProjection="{Binding ActiveEquirectangularProjection}"
                                           UseFeatheredBlending="{Binding UseFeatheredBlending}"
-                                          ExitCommand="{Binding ToggleSphereModeCommand}"
                                           local:Motion.Shown="{Binding IsSphereModeActive}"/>
 
             <!-- The photos of the map are still being read -->
@@ -344,24 +328,41 @@
                         <!-- What is drawn, and how the photos are blended -->
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="-12,0,0,0" local:Motion.From="Below" local:Motion.Shown="{Binding IsSkyLayersTab}">
                             <StackPanel Margin="12,0,12,0">
-                                <TextBlock Text="{Binding L_DetectionsCategory}" Style="{StaticResource GroupTitle}" Margin="0,0,0,12"/>
-                                <CheckBox Content="{Binding L_Boxes}" IsChecked="{Binding ShowBoundingBoxes, Mode=TwoWay}" Margin="0,0,0,13"/>
-                                <CheckBox Content="{Binding L_Labels}" IsChecked="{Binding ShowLabels, Mode=TwoWay}" Margin="0,0,0,0"/>
-                                <TextBlock Text="{Binding L_AtlasCategory}" Style="{StaticResource GroupTitle}"/>
-                                <CheckBox Content="{Binding L_HipparcosStars}" IsChecked="{Binding ShowHipparcosStars, Mode=TwoWay}" ToolTip="{Binding L_HipparcosStarsToolTip}" Margin="0,0,0,13"/>
-                                <CheckBox Content="{Binding L_Constellations}" IsChecked="{Binding ShowConstellations, Mode=TwoWay}" ToolTip="{Binding L_ConstellationsToolTip}" Margin="0,0,0,13"/>
-                                <CheckBox Content="{Binding L_DsoMarkers}" IsChecked="{Binding ShowDsoMarkers, Mode=TwoWay}" ToolTip="{Binding L_DsoMarkersToolTip}" Margin="0,0,0,13"/>
-                                <CheckBox Content="{Binding L_SphericalGrid}" IsChecked="{Binding ShowSphericalGrid, Mode=TwoWay}" ToolTip="{Binding L_SphericalGridToolTip}" Margin="0,0,0,0"/>
-                                <WrapPanel Margin="-10,10,0,0">
-                                    <Button Content="{Binding L_CheckAll}" Command="{Binding CheckAllOverlaysCommand}" Style="{StaticResource QuietButtonStyle}"/>
-                                    <Button Content="{Binding L_UncheckAll}" Command="{Binding UncheckAllOverlaysCommand}" Style="{StaticResource QuietButtonStyle}"/>
+                                <TextBlock Text="{Binding L_LayersNote}" Style="{StaticResource Note}"/>
+                                <WrapPanel Margin="-10,8,0,0">
+                                    <Button Content="{Binding L_LayersUsual}" Command="{Binding UsualLayersCommand}" Style="{StaticResource QuietButtonStyle}" Foreground="{StaticResource Star}"/>
+                                    <Button Content="{Binding L_LayersNone}" Command="{Binding NoLayersCommand}" Style="{StaticResource QuietButtonStyle}"/>
                                 </WrapPanel>
+                                <TextBlock Text="{Binding L_LayersSky}" Style="{StaticResource GroupTitle}" Margin="0,22,0,10"/>
+                                <UniformGrid Rows="1">
+                                    <CheckBox Content="{Binding L_LayerLines}" IsChecked="{Binding ShowConstellations}" Margin="0,0,8,0"/>
+                                    <CheckBox Content="{Binding L_LayerLinesNames}" IsChecked="{Binding ShowConstellationNames}" Margin="0,0,8,0"/>
+                                </UniformGrid>
+                                <CheckBox Content="{Binding L_LayerGrid}" IsChecked="{Binding ShowGrid}" Margin="0,13,0,0"/>
+                                <TextBlock Text="{Binding L_LayersStars}" Style="{StaticResource GroupTitle}"/>
+                                <UniformGrid Rows="1">
+                                    <CheckBox Content="{Binding L_LayerStars}" IsChecked="{Binding ShowStars}" Margin="0,0,8,0"/>
+                                    <CheckBox Content="{Binding L_LayerStarNames}" IsChecked="{Binding ShowStarNames}" Margin="0,0,8,0"/>
+                                </UniformGrid>
+                                <TextBlock Text="{Binding L_LayersDeepSky}" Style="{StaticResource GroupTitle}"/>
+                                <UniformGrid Rows="1">
+                                    <CheckBox Content="{Binding L_LayerGalaxies}" IsChecked="{Binding ShowGalaxies}" Margin="0,0,8,0"/>
+                                    <CheckBox Content="{Binding L_LayerNebulae}" IsChecked="{Binding ShowNebulae}" Margin="0,0,8,0"/>
+                                </UniformGrid>
+                                <CheckBox Content="{Binding L_LayerClusters}" IsChecked="{Binding ShowClusters}" Margin="0,13,0,0"/>
+                                <TextBlock Text="{Binding L_LayersCount}" Style="{StaticResource GroupTitle}"/>
+                                <UniformGrid Rows="1">
+                                    <CheckBox Content="{Binding L_LayerCounted}" IsChecked="{Binding ShowCounted}" Margin="0,0,8,0"/>
+                                    <CheckBox Content="{Binding L_LayerCertainty}" IsChecked="{Binding ShowCertainty}" Margin="0,0,8,0" IsEnabled="{Binding ShowCounted}" ToolTip="{Binding L_LayerCertaintyToolTip}"/>
+                                </UniformGrid>
+                                <CheckBox Content="{Binding L_LayerCountTab}" IsChecked="{Binding ShowCountedOnCountTab}" Margin="0,13,0,0"/>
                                 <TextBlock Text="{Binding L_SkyTabPhotos}" Style="{StaticResource GroupTitle}"/>
                                 <DockPanel ToolTip="{Binding L_PhotoOpacityToolTip}" Background="Transparent">
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding PhotoOpacityPercentText}" Foreground="{StaticResource Haze}"/>
                                     <TextBlock Text="{Binding L_PhotoOpacityLabel}"/>
                                 </DockPanel>
-                                <Slider Minimum="0.05" Maximum="1.0" Value="{Binding PhotoOpacity, Mode=TwoWay}" SmallChange="0.05" LargeChange="0.2" Margin="-8,2,-8,12" AutomationProperties.Name="{Binding L_PhotoOpacityLabel}"/>
+                                <Slider Minimum="0.05" Maximum="1.0" Value="{Binding ChosenOpacity, Mode=TwoWay}" SmallChange="0.05" LargeChange="0.2" Margin="-8,2,-8,0" AutomationProperties.Name="{Binding L_PhotoOpacityLabel}"/>
+                                <TextBlock Text="{Binding ChosenOpacityText}" Style="{StaticResource Note}" FontSize="12" Margin="0,2,0,14"/>
                                 <CheckBox Content="{Binding L_FeatheredBlending}" IsChecked="{Binding UseFeatheredBlending, Mode=TwoWay}" Margin="0,0,0,13"/>
                                 <CheckBox Content="{Binding L_HarmonizeSkyToneLabel}" IsChecked="{Binding IsHarmonizeSkyToneEnabled, Mode=TwoWay}" ToolTip="{Binding L_HarmonizeSkyToneToolTip}" Margin="0,0,0,0"/>
                                 <TextBlock local:Motion.Text="{Binding HarmonizeSkyStatusText}" Style="{StaticResource Note}" Margin="28,4,0,0"/>

@@ -53,6 +53,9 @@ public partial class PhotoPage : UserControl
         if (string.IsNullOrEmpty(e.PropertyName))
         {
             FitButton.Content = _vm!.App.L_FitButton;
+            Marks.Close();
+            Marks.Refresh();
+            ShowMarks();
             if (!ReferenceEquals(_fittedItem, _vm.Item))
             {
                 _fittedItem = _vm.Item;
@@ -61,6 +64,10 @@ public partial class PhotoPage : UserControl
                 Fit(glides: false);
                 if (Motion.IsOn) Viewer.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(Motion.Slow)) { EasingFunction = Motion.Ease });
             }
+        }
+        else if (e.PropertyName == nameof(PhotoViewModel.Wcs))
+        {
+            ShowMarks();
         }
         else if (e.PropertyName == nameof(PhotoViewModel.Tool))
         {
@@ -113,7 +120,15 @@ public partial class PhotoPage : UserControl
             Math.Clamp(offset.Y, Math.Min(0, 80 - h), Math.Max(0, Viewer.ActualHeight - 80)));
         View.Matrix = new Matrix(zoom, 0, 0, zoom, _offset.X, _offset.Y);
         Overlay.Zoom = zoom;
-        Overlay.Viewport = new Rect(-_offset.X / zoom, -_offset.Y / zoom, Viewer.ActualWidth / zoom, Viewer.ActualHeight / zoom);
+        ShowMarks();
+    }
+
+    private void ShowMarks()
+    {
+        if (_vm is { Width: > 0, Height: > 0 } && Viewer.ActualWidth > 8 && Viewer.ActualHeight > 8 && View.Matrix.HasInverse)
+        {
+            Marks.View = new Sky.PhotoView(_vm.Wcs, _vm.Width, _vm.Height, View.Matrix, Viewer.ActualWidth, Viewer.ActualHeight);
+        }
     }
 
     private void ZoomAt(double zoom, Point at)
@@ -208,6 +223,7 @@ public partial class PhotoPage : UserControl
         }
         else if (_rectangleFrom is { } corner) Overlay.SetPreview(Rectangle(corner, Clamped(at)), null, _vm.RegionKind, isRectangle: true);
         else if (_corners.Count > 0) PreviewPolygon(Clamped(at));
+        else if (_vm.IsPanTool) Viewer.Cursor = Marks.Point(at) ? Cursors.Hand : Cursors.Arrow;
     }
 
     private void Viewer_MouseUp(object sender, MouseButtonEventArgs e)
@@ -220,8 +236,10 @@ public partial class PhotoPage : UserControl
             if (Math.Abs(end.X - corner.X) >= 3 && Math.Abs(end.Y - corner.Y) >= 3) _vm!.AddRegion(Rectangle(corner, end));
         }
 
+        bool isClick = _panFrom != null && !_hasMoved && _vm is { IsPeeking: false } && e.ChangedButton == MouseButton.Left;
         EndPress();
         Viewer.ReleaseMouseCapture();
+        if (isClick) Marks.Click(e.GetPosition(Viewer));
     }
 
     private void Viewer_LostMouseCapture(object sender, MouseEventArgs e)
@@ -272,6 +290,7 @@ public partial class PhotoPage : UserControl
         }
 
         if (key != Key.Escape) return false;
+        if (Marks.Close()) return true;
         if (_corners.Count > 0 || _rectangleFrom != null) CancelDrawing();
         else if (!_vm.IsPanTool) _vm.Tool = ScanTool.Pan;
         else _vm.BackCommand.Execute(null);

@@ -23,7 +23,7 @@ public sealed record DeepSkyEntry(string Id, string NameEn, string NameTr, DeepS
 }
 
 /// <summary>A star with a name of its own.</summary>
-public sealed record NamedStar(string NameEn, string NameTr, string Designation, SkyPoint At)
+public sealed record NamedStar(string NameEn, string NameTr, string Designation, SkyPoint At, double Magnitude)
 {
     public string Name => CataloguePlateSolver.UseTurkishLanguage ? NameTr : NameEn;
 }
@@ -189,6 +189,7 @@ public static class SkyCatalogue
         }
 
         string designation = t.NameEn.Contains(" - ", StringComparison.Ordinal) ? t.NameEn[(t.NameEn.LastIndexOf(" - ", StringComparison.Ordinal) + 3)..] : "";
-        return new NamedStar(OwnName(t.NameEn), tr, designation, new SkyPoint(t.Coordinates));
-    }).ToList();
+        var at = new SkyPoint(t.Coordinates);
+        return new NamedStar(OwnName(t.NameEn), tr, designation, at, StarAt(at, 0.05)?.Mag ?? 3);
+    }).OrderBy(s => s.Magnitude).ToList();
 }

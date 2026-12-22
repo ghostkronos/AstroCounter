@@ -87,13 +87,14 @@ public partial class MainViewModel
         MosaicProject.UseFeatheredBlending = settings.FeatheredBlending;
         _isHarmonizeSkyToneEnabled = settings.HarmonizeSkyTone;
         SelectedEngineMode = settings.Engine;
+        Layers = settings.Layers;
         IsSphereModeActive = settings.SphereView;
         Page = settings.Page;
         OnPropertyChanged(string.Empty);
     }
 
     private SavedLibrary CaptureLibrary() => SavedLibrary.Capture(Library, new SavedSettings(
-        IsTurkish, MosaicProject.UseFeatheredBlending, IsSphereModeActive, _isHarmonizeSkyToneEnabled, SelectedEngineMode, MenuPage));
+        IsTurkish, MosaicProject.UseFeatheredBlending, IsSphereModeActive, _isHarmonizeSkyToneEnabled, SelectedEngineMode, MenuPage, _layers));
 
     private List<LibraryStore.PhotoCount> CaptureCounts() => Library.Photos
         .Where(p => p.Panel is { CountedStars: not null, CountedStarsKey: not null } && p.Stamp != null)
