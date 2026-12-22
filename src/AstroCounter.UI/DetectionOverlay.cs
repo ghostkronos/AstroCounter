@@ -831,7 +831,7 @@ public sealed class DetectionOverlay : FrameworkElement
             dc.DrawLine(bracketPen, new Point(cx, cy + tickOffset), new Point(cx, cy + tickOffset + tickLen));
 
             // 3. Anomaly Target Label
-            string labelText = "🎯 " + (obj.AnomalyType ?? "ANOMALİ") + $" (SNR: {obj.Snr:F1}σ)";
+            string labelText = obj.AnomalyType ?? (AstroCounter.Core.Astrometry.CataloguePlateSolver.UseTurkishLanguage ? "Bilinmeyen cisim" : "Unknown object");
             var ft = new FormattedText(
                 labelText,
                 System.Globalization.CultureInfo.InvariantCulture,

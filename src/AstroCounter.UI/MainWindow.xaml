@@ -132,6 +132,7 @@
                                   SelectedItem="{Binding SelectedCatalogueTarget, Mode=TwoWay}"
                                   IsEnabled="{Binding HasTargetsInPhoto}"
                                   Tag="{Binding TargetComboPlaceholderText}"
+                                  AutomationProperties.Name="{Binding TargetComboPlaceholderText}"
                                   DisplayMemberPath="CommonName"
                                   Style="{StaticResource DarkComboBoxStyle}"
                                   Width="215"
@@ -918,7 +919,18 @@
         </Grid>
 
         <!-- ==================== MESSAGES THAT GO AWAY BY THEMSELVES ==================== -->
-        <ItemsControl ItemsSource="{Binding Notices}" Panel.ZIndex="800" Focusable="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="206,0,10,46">
+        <ItemsControl ItemsSource="{Binding Notices}" Panel.ZIndex="800" Focusable="False" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+            <ItemsControl.Style>
+                <Style TargetType="ItemsControl">
+                    <Setter Property="Margin" Value="206,0,10,46"/>
+                    <Style.Triggers>
+                        <!-- above the steps of the photo page -->
+                        <DataTrigger Binding="{Binding IsPhotoPage}" Value="True">
+                            <Setter Property="Margin" Value="206,0,10,98"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ItemsControl.Style>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Border Background="#F20D1728" BorderBrush="#2F476C" BorderThickness="1" CornerRadius="11" Padding="16,11,10,11" Margin="0,8,0,0" MaxWidth="660" HorizontalAlignment="Center"
