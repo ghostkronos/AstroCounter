@@ -1,6 +1,8 @@
 namespace AstroCounter.Core.Astrometry;
 
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AstroCounter.Core.Models;
@@ -72,14 +74,13 @@ public class HybridPlateSolver : IPlateSolver
         }, ct);
 
         bool tr = CataloguePlateSolver.UseTurkishLanguage;
-        var whole = await Task.Run(
-            () => WholeFrameLock.Refine(imagePath, refined, detectedStars, ct) ?? WholeFrameLock.Refine(imagePath, result.Wcs, detectedStars, ct), ct);
+        var whole = await Task.Run(() => LockWholeFrame(imagePath, refined, result.Wcs, detectedStars, ct), ct);
         if (whole is { } locked && locked.Pairs > (report?.MatchedStars ?? 0))
         {
             return result with
             {
                 Wcs = locked.Wcs,
-                MatchedStarCount = System.Math.Max(result.MatchedStarCount, locked.Pairs),
+                MatchedStarCount = Math.Max(result.MatchedStarCount, locked.Pairs),
                 Message = result.Message + (tr
                     ? $" Katalog kilidi: {locked.Pairs} yıldız tüm kareye oturtuldu (tipik sapma {locked.MedianError:F2} px)."
                     : $" Catalog lock: {locked.Pairs} stars locked across the frame (typical residual {locked.MedianError:F2} px)."),
@@ -98,8 +99,49 @@ public class HybridPlateSolver : IPlateSolver
         return result with
         {
             Wcs = refined,
-            MatchedStarCount = System.Math.Max(result.MatchedStarCount, report.MatchedStars),
+            MatchedStarCount = Math.Max(result.MatchedStarCount, report.MatchedStars),
             Message = result.Message + lockMsg,
         };
     }
+
+    /// <summary>
+    /// Starts from the refined solution, or from the plain one. A wide lens may be a fisheye, whose corners no
+    /// correction of a straight lens reaches, and a solution from a few stars may be too far off at the edge to start
+    /// from. Then the lens is learnt anew from the middle outwards, and the version that puts most stars in place wins.
+    /// </summary>
+    private static (WcsMatrix Wcs, int Pairs, double MedianError)? LockWholeFrame(
+        string imagePath, WcsMatrix refined, WcsMatrix plain, IReadOnlyList<AstrophotographyObject>? detected, CancellationToken ct)
+    {
+        var stars = detected is { Count: >= WholeFrameLock.MinPairs } ? detected : WholeFrameLock.Detect(imagePath, plain.ImageWidth, plain.ImageHeight, ct);
+        if (stars.Count < WholeFrameLock.MinPairs) return null;
+        var best = WholeFrameLock.Refine(imagePath, refined, stars, ct)
+            ?? (ReferenceEquals(refined, plain) ? null : WholeFrameLock.Refine(imagePath, plain, stars, ct));
+
+        double half = Math.Sqrt(((double)plain.ImageWidth * plain.ImageWidth) + ((double)plain.ImageHeight * plain.ImageHeight)) / 2;
+        bool wide = half * plain.PixelScaleArcsec / 3600.0 > WideLensDegrees;
+        if (best != null && !wide) return best;
+
+        var bright = StarPatternPlateSolver.ExtractCandidateStarSets(imagePath, plain.ImageWidth, plain.ImageHeight, null, 300);
+        var middle = best?.Wcs ?? plain;
+        foreach (var projection in wide ? new[] { SkyProjection.Rectilinear, SkyProjection.Fisheye } : [SkyProjection.Rectilinear])
+        {
+            var start = middle.WithProjection(projection);
+            foreach (var set in bright)
+            {
+                if (SkyPatternFinder.Grow(set.Select(s => (s.X, s.Y)).ToArray(), start) is not { } grown) continue;
+                if (WholeFrameLock.Refine(imagePath, grown, stars, ct) is not { } other) continue;
+                if (best == null || Better(other, best.Value)) best = other;
+                break;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Clearly more stars in place wins; with about as many, the lens that puts them there more exactly.</summary>
+    private static bool Better((WcsMatrix Wcs, int Pairs, double MedianError) a, (WcsMatrix Wcs, int Pairs, double MedianError) b)
+        => a.Pairs > b.Pairs * 1.05 || (a.Pairs > b.Pairs * 0.95 && a.MedianError < b.MedianError);
+
+    /// <summary>From here to the corner, straight and fisheye lenses differ by more than a correction can take up.</summary>
+    private const double WideLensDegrees = 30.0;
 }

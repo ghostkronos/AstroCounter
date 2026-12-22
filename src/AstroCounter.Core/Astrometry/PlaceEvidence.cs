@@ -35,23 +35,8 @@ internal static class PlaceEvidence
     public static double LogFalseAlarms(IReadOnlyList<StarPatternPlateSolver.DetectedStar> photo, WcsMatrix place)
     {
         int w = place.ImageWidth, h = place.ImageHeight;
-        double diagonal = Math.Sqrt(((double)w * w) + ((double)h * h)), half = diagonal / 2;
-        var ideal = new WcsMatrix(
-            place.CenterCoordinates, place.ReferencePixelX, place.ReferencePixelY, place.PixelScaleArcsec, place.RotationDegrees,
-            w, h, isFlippedHorizontally: place.IsFlippedHorizontally);
-
-        var sky = new List<(double[] Terms, double X, double Y)>();
-        var centre = place.PixelToEquatorial(w / 2.0, h / 2.0);
-        double radius = Math.Min(89.0, diagonal * place.PixelScaleArcsec / 3600.0 * 0.54);
-        foreach (var s in GaiaTychoCatalog.QueryRegion(centre.RaDegrees, centre.DecDegrees, radius, GaiaTychoCatalog.CompletenessMagnitude, 1500))
-        {
-            var c = s.ToCoordinates();
-            if (place.EquatorialToPixel(c, out double x, out double y) && x > 0 && y > 0 && x < w && y < h
-                && ideal.EquatorialToPixel(c, out double tx, out double ty))
-            {
-                sky.Add((WholeFrameLock.Powers((tx - (w / 2.0)) / half, (ty - (h / 2.0)) / half, Orders[^1]), x, y));
-            }
-        }
+        double diagonal = Math.Sqrt(((double)w * w) + ((double)h * h));
+        var sky = SkyIn(place);
 
         double best = double.MaxValue;
         int stages = 0;
@@ -70,6 +55,37 @@ internal static class PlaceEvidence
         }
 
         return best == double.MaxValue ? best : best + LogPlacesTried + Math.Log10(stages * Orders.Length);
+    }
+
+    /// <summary>Number of photo stars that have a catalogue star in their place.</summary>
+    public static int CountMatches(IReadOnlyList<StarPatternPlateSolver.DetectedStar> photo, WcsMatrix place)
+    {
+        double diagonal = Math.Sqrt(((double)place.ImageWidth * place.ImageWidth) + ((double)place.ImageHeight * place.ImageHeight));
+        var stars = photo.Select(s => (s.X, s.Y)).ToArray();
+        return WholeFrameLock.Match(SkyIn(place).Take((int)(stars.Length * 1.3)).Select(s => (s.X, s.Y)).ToArray(), stars, 0.003 * diagonal).Count;
+    }
+
+    /// <summary>The catalogue stars in the photo, brightest first, with their place in the ideal plane as model terms.</summary>
+    private static List<(double[] Terms, double X, double Y)> SkyIn(WcsMatrix place)
+    {
+        int w = place.ImageWidth, h = place.ImageHeight;
+        double diagonal = Math.Sqrt(((double)w * w) + ((double)h * h)), half = diagonal / 2;
+        var ideal = place.IdealPlane();
+
+        var sky = new List<(double[] Terms, double X, double Y)>();
+        var centre = place.PixelToEquatorial(w / 2.0, h / 2.0);
+        double radius = Math.Min(89.0, diagonal * place.PixelScaleArcsec / 3600.0 * 0.54);
+        foreach (var s in GaiaTychoCatalog.QueryRegion(centre.RaDegrees, centre.DecDegrees, radius, GaiaTychoCatalog.CompletenessMagnitude, 1500))
+        {
+            var c = s.ToCoordinates();
+            if (place.EquatorialToPixel(c, out double x, out double y) && x > 0 && y > 0 && x < w && y < h
+                && ideal.EquatorialToPixel(c, out double tx, out double ty))
+            {
+                sky.Add((WholeFrameLock.Powers((tx - (w / 2.0)) / half, (ty - (h / 2.0)) / half, Orders[^1]), x, y));
+            }
+        }
+
+        return sky;
     }
 
     /// <summary>Fits one lens model, ever closer, and returns the best score met on the way.</summary>

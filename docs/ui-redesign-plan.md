@@ -134,3 +134,40 @@ Neden: milyonlarca üçgen karşılaştırılınca gökyüzünün bir yerinde 7-
 - Gerçek fotoğraflarla henüz denenmedi. Testler: `WrongPlaceTests.cs`.
 
 Yıldız çizimi: `HipparcosCatalog.AllStars`, kadir <= 8, zemin RGB 12,13,18, yarıçap max(1,3; 7,5 - 0,9 x kadir), saydamlık 300 - 28 x kadir (70-255 arası), bulanıklık 0,8.
+
+### Lens bükülmesi ve geniş açı (2026-12-22)
+
+Soru: gerçek merceklerle çekilen fotoğraflar neden bulunamıyor ya da küreye tam oturmuyor? Katalogdan çizilen 516 yapay kareyle ölçüldü: 35 mm karşılığı 12-200 mm, fıçı bükülmesi %2-10, yastık bükülmesi %3-6, balıkgözü, ortası kaymış mercek. Çizim, uygulamanın kendi hesabını kullanmaz.
+
+Bulunan nedenler:
+
+- Olağan bükülme asıl neden değildi: 24-28 mm karelerin hepsi zaten bulunuyordu, yalnızca köşeleri kayıyordu.
+- Görüş açısı sınırı düz orantıyla hesaplanıyordu; yaklaşık 22 mm'den geniş hiçbir mercek (telefonun 0,5x kamerası) bulunamıyordu.
+- Desen listesinde yalnızca 266 yıldız ve bilinen bölgeler vardı; 50-200 mm karelerin çoğu bu yüzden bulunamıyordu.
+- Balıkgözü düz mercek sayılıyordu; köşeler yüzlerce piksel kayıyordu.
+- Merkezden 40 dereceden uzakta düzeltmeli ve düzeltmesiz hesap farklı düzlem kullanıyordu (24 mm'de 48 derecede 72 piksel).
+
+Çözüm:
+
+- `SkyPatternFinder.cs`: bütün gökyüzünü, 13-191 mm düz ve 12-24 mm balıkgözü mercek varsayımlarıyla arar; eğriliği ortadan dışa doğru öğrenir. Eski yol önce denenir. Kararı yine `PlaceEvidence` verir, eşiği değişmedi.
+- `WcsMatrix.Projection`: düz mercek ya da balıkgözü. Geniş karelerde ikisi de denenir, daha çok yıldızı daha küçük sapmayla oturtan kalır (`HybridPlateSolver.LockWholeFrame`).
+- EXIF okunmuyor; bu ölçümlerde gerekmedi.
+
+| Mercek | Bulunan, önce | Sonra | En kötü köşe, önce | Sonra |
+|---|---|---|---|---|
+| 13-16 mm | 0/60 | 60/60 | - | 0,2 px |
+| 24-28 mm | 168/168 | 168/168 | 152,8 px | 0,3 px |
+| 50 mm | 57/84 | 84/84 | 1,0 px | 1,0 px |
+| 85 mm | 6/72 | 72/72 | 0,4 px | 0,6 px |
+| 200 mm (bilinen derin gökyüzü bölgeleri) | 42/72 | 72/72 | 1,1 px | 1,1 px |
+| Balıkgözü 12-15 mm | 0/36 | 36/36 | - | 1,2 px |
+| Balıkgözü 24-35 mm | 24/24 | 24/24 | 327,3 px | 0,2 px |
+
+Yanlış yer: önce 0, sonra 0. Tipik sapma ortada 0,01-0,02, kenarda 0,02-0,05 piksel.
+
+- Ayrı 866 karelik denemede (rastgele gökyüzü, telefon, şehir ışığı, ayna görüntüsü, dar alan, az yıldız, rastgele yıldız): bulunan 136 → 405, yanlış yer 0, önceden bulunup kaybolan 0. Rastgele yıldızlı 150 karenin hiçbirine yer verilmedi.
+- Bedeli: yer bulunamayan fotoğraf tek başına yaklaşık 3-6 saniye sürüyor (önce 1-2); arama tabloları bir kez kurulunca bellekte yaklaşık 215 MB kalıyor.
+- Kalan sınırlar: kareye az yıldız oturuyorsa (gürültülü şehir göğü, yaklaşık 110 yıldızdan az) köşeler 30-70 piksel kayabilir; bir şehir karesinde köşe sapması 4,5'ten 33 piksele çıktı. 3 dereceden dar kareler yalnızca bilinen bölgelerde bulunur.
+- Kütüphane kaydı `WcsMatrix.Projection` değerini henüz yazmıyor; balıkgözü fotoğraf yeniden açılınca merkezden uzakta kayar.
+- 2B haritadaki tek düz dönüşüm geniş açılı fotoğrafı bükemez: 24 mm'de ortalama 53, en çok 155 piksel sapma ölçüldü. 3B küre ağı doğru (en çok 0,8 piksel).
+- Gerçek fotoğraflarla henüz denenmedi. Testler: `LensTests.cs`.

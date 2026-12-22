@@ -175,17 +175,7 @@ public static class CatalogLockRefiner
         if (catalog.Count < 4) return wcs;
 
         // Ideal model = linear TAN + radial polynomial, without the old (sparse) spline.
-        var baseWcs = new WcsMatrix(
-            wcs.CenterCoordinates,
-            wcs.ReferencePixelX,
-            wcs.ReferencePixelY,
-            wcs.PixelScaleArcsec,
-            wcs.RotationDegrees,
-            w,
-            h,
-            wcs.RadialDistortionK1,
-            wcs.RadialDistortionK2,
-            isFlippedHorizontally: wcs.IsFlippedHorizontally);
+        var baseWcs = wcs.WithLens(wcs.RadialDistortionK1, wcs.RadialDistortionK2, null);
 
         WcsMatrix current = wcs;
         ThinPlateSplineWarp? bestSpline = null;
@@ -227,17 +217,7 @@ public static class CatalogLockRefiner
                     var recoveredWcs = CoarseAlign(img, wcs, catalog, w, h, diag);
                     if (!ReferenceEquals(recoveredWcs, wcs))
                     {
-                        baseWcs = new WcsMatrix(
-                            recoveredWcs.CenterCoordinates,
-                            recoveredWcs.ReferencePixelX,
-                            recoveredWcs.ReferencePixelY,
-                            recoveredWcs.PixelScaleArcsec,
-                            recoveredWcs.RotationDegrees,
-                            w,
-                            h,
-                            recoveredWcs.RadialDistortionK1,
-                            recoveredWcs.RadialDistortionK2,
-                            isFlippedHorizontally: recoveredWcs.IsFlippedHorizontally);
+                        baseWcs = recoveredWcs.WithLens(recoveredWcs.RadialDistortionK1, recoveredWcs.RadialDistortionK2, null);
                         current = baseWcs;
                         iter--; // Retry iteration 0 with recovered WCS
                         continue;
@@ -303,18 +283,7 @@ public static class CatalogLockRefiner
             lastRms = rms;
             iterationsDone = iter + 1;
 
-            current = new WcsMatrix(
-                baseWcs.CenterCoordinates,
-                baseWcs.ReferencePixelX,
-                baseWcs.ReferencePixelY,
-                baseWcs.PixelScaleArcsec,
-                baseWcs.RotationDegrees,
-                w,
-                h,
-                refinedK1,
-                refinedK2,
-                spline,
-                isFlippedHorizontally: baseWcs.IsFlippedHorizontally);
+            current = baseWcs.WithLens(refinedK1, refinedK2, spline);
         }
 
         if (bestSpline == null || bestPairs == null) return wcs;
@@ -408,7 +377,7 @@ public static class CatalogLockRefiner
                         w, h,
                         initialWcs.RadialDistortionK1,
                         initialWcs.RadialDistortionK2,
-                        isFlippedHorizontally: flip);
+                        isFlippedHorizontally: flip, projection: initialWcs.Projection);
 
                     int count = CountAndDisplace(img, cand, catalog, 20, searchR, w, h, out double dx, out double dy);
                     if (count > bestCount)
@@ -437,7 +406,7 @@ public static class CatalogLockRefiner
                         w, h,
                         initialWcs.RadialDistortionK1,
                         initialWcs.RadialDistortionK2,
-                        isFlippedHorizontally: bestScanFlip);
+                        isFlippedHorizontally: bestScanFlip, projection: initialWcs.Projection);
 
                     int count = CountAndDisplace(img, cand, catalog, 24, searchR * 0.8, w, h, out double dx, out double dy);
                     if (count > bestCount)
@@ -458,7 +427,7 @@ public static class CatalogLockRefiner
                     w, h,
                     initialWcs.RadialDistortionK1,
                     initialWcs.RadialDistortionK2,
-                    isFlippedHorizontally: bestScanFlip);
+                    isFlippedHorizontally: bestScanFlip, projection: initialWcs.Projection);
 
                 if (Math.Abs(bestScanDx) > 2.0 || Math.Abs(bestScanDy) > 2.0)
                 {
