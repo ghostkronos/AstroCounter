@@ -15,7 +15,7 @@ using AstroCounter.Core.Stacking;
 /// </summary>
 internal static class WholeFrameLock
 {
-    private const int MinPairs = 40;
+    internal const int MinPairs = 40;
 
     /// <summary>Returns null when the evidence is too thin to improve on the given solution.</summary>
     public static (WcsMatrix Wcs, int Pairs, double MedianError)? Refine(
@@ -27,9 +27,7 @@ internal static class WholeFrameLock
         if (stars.Length < MinPairs) return null;
 
         // The model runs from the ideal, undistorted frame to the photo.
-        var ideal = new WcsMatrix(
-            start.CenterCoordinates, start.ReferencePixelX, start.ReferencePixelY, start.PixelScaleArcsec, start.RotationDegrees,
-            w, h, isFlippedHorizontally: start.IsFlippedHorizontally);
+        var ideal = start.IdealPlane();
         var centre = start.PixelToEquatorial(w / 2.0, h / 2.0);
         double diagonal = Math.Sqrt(((double)w * w) + ((double)h * h));
         double radius = Math.Min(89.0, diagonal * start.PixelScaleArcsec / 3600.0 * 0.54);
@@ -95,6 +93,14 @@ internal static class WholeFrameLock
         if (pairs.Count < MinPairs || error > 1.5 || real < (chance * 2.5) + 20) return null;
 
         var final = model!.Value;
+        return ToWcs(ideal, final.X, final.Y, final.Order) is { } wcs ? (wcs, pairs.Count, error) : null;
+    }
+
+    /// <summary>Puts a lens model, given from the ideal plane to the photo, into a solution. Null when it folds.</summary>
+    internal static WcsMatrix? ToWcs(WcsMatrix ideal, double[] modelX, double[] modelY, int order)
+    {
+        int w = ideal.ImageWidth, h = ideal.ImageHeight;
+        double half = Math.Sqrt(((double)w * w) + ((double)h * h)) / 2;
         var control = new List<ThinPlateSplineWarp.ControlPoint>();
         const int nx = 14, ny = 14;
         for (int j = 0; j <= ny; j++)
@@ -105,8 +111,8 @@ internal static class WholeFrameLock
                 double sx = w * ((double)i / nx), sy = h * ((double)j / ny), tx = sx, ty = sy;
                 for (int k = 0; k < 30; k++)
                 {
-                    var t = Terms(tx, ty, final.Order);
-                    double ex = sx - Dot(final.X, t), ey = sy - Dot(final.Y, t);
+                    var t = Powers((tx - (w / 2.0)) / half, (ty - (h / 2.0)) / half, order);
+                    double ex = sx - Dot(modelX, t), ey = sy - Dot(modelY, t);
                     tx += ex;
                     ty += ey;
                     if ((ex * ex) + (ey * ey) < 1e-6) break;
@@ -119,13 +125,10 @@ internal static class WholeFrameLock
 
         var warp = ThinPlateSplineWarp.Create(control, w, h, regularization: 1e-9, addCornerStabilizers: false);
         if (warp == null) return null;
-        var wcs = new WcsMatrix(
-            ideal.CenterCoordinates, ideal.ReferencePixelX, ideal.ReferencePixelY, ideal.PixelScaleArcsec, ideal.RotationDegrees,
-            w, h, splineWarp: warp, isFlippedHorizontally: ideal.IsFlippedHorizontally);
-        return (wcs, pairs.Count, error);
+        return ideal.WithLens(0, 0, warp);
     }
 
-    private static IReadOnlyList<AstrophotographyObject> Detect(string path, int w, int h, CancellationToken ct)
+    internal static IReadOnlyList<AstrophotographyObject> Detect(string path, int w, int h, CancellationToken ct)
     {
         using var bitmap = ImagePreprocessor.LoadImage(path);
         if (bitmap.Width != w || bitmap.Height != h) return [];

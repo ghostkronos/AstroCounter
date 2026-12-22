@@ -422,6 +422,20 @@ public class StarPatternPlateSolver : IPlateSolver
                 if (bestWcs != null) break;
             }
 
+            // The patterns above are those of the best known constellations, seen through a normal lens. The rest of the
+            // sky and all other lenses are searched here.
+            if (bestWcs == null)
+            {
+                foreach (var stars in evidence)
+                {
+                    bestWcs = SkyPatternFinder.Find(stars, imageWidth, imageHeight, wcs => PlaceEvidence.IsProven(stars, wcs), cancellationToken);
+                    if (bestWcs == null) continue;
+                    bestInliers = PlaceEvidence.CountMatches(stars, bestWcs);
+                    bestRegion = NearestConstellation(bestWcs.CenterCoordinates, tr);
+                    break;
+                }
+            }
+
             sw.Stop();
 
             if (bestWcs == null || bestInliers < 6)
@@ -486,6 +500,12 @@ public class StarPatternPlateSolver : IPlateSolver
                 stellariumGuide: stellariumGuide,
                 radialDistortion: bestWcs.RadialDistortionK1);
         }, cancellationToken);
+    }
+
+    private static string NearestConstellation(CelestialCoordinates at, bool turkish)
+    {
+        var line = ConstellationCatalog.Lines.MinBy(l => Math.Min(at.AngularDistanceTo(l.Start), at.AngularDistanceTo(l.End)));
+        return turkish ? line.ConstellationNameTr : line.ConstellationName;
     }
 
     /// <summary>A place where the pattern of the brightest stars fits; not yet proven.</summary>
