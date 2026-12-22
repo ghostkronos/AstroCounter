@@ -34,11 +34,14 @@ public partial class MainViewModel
         if (saved != null)
         {
             ApplySavedSettings(saved.Settings);
-            var photos = saved.Photos.Select(p => p.CreatePhoto()).ToList();
+            var upright = await Task.Run(() => saved.Photos.AsParallel().AsOrdered().Select(p => p.StandUp()).ToList());
+            var photos = upright.Select(p => p.CreatePhoto()).ToList();
             foreach (var photo in photos) photo.Panel.PropertyChanged += OnMosaicPanelPropertyChanged;
             Library.Restore(photos);
             var store = _store;
-            var thumbnails = await Task.Run(() => photos.Select(p => store.LoadThumbnail(p.Id)).ToList());
+            // The small picture of a photo that was turned still lies on its side.
+            var turned = upright.Zip(saved.Photos, (now, before) => !ReferenceEquals(now, before)).ToList();
+            var thumbnails = await Task.Run(() => photos.Select((p, i) => turned[i] ? null : store.LoadThumbnail(p.Id)).ToList());
             for (int i = 0; i < photos.Count; i++) photos[i].Thumbnail = thumbnails[i];
         }
 
@@ -363,9 +366,7 @@ public partial class MainViewModel
     /// <summary>Lets the light and sensitivity controls show the settings of a photo.</summary>
     private void ShowSettingsOf(MosaicPanel panel)
     {
-        _displayBrightness = panel.Brightness;
-        _displayExposure = panel.Exposure;
-        _displayContrast = panel.Contrast;
+        _displayLook = panel.Look;
         _confidenceThreshold = panel.ConfidenceThreshold;
         _isAutoConfidenceEnabled = panel.IsAutoConfidenceEnabled;
         OnPropertyChanged(string.Empty);

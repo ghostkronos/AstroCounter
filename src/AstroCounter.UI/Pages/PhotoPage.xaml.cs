@@ -24,11 +24,20 @@ public partial class PhotoPage : UserControl
     private readonly Glide _glide = new();
     private double _zoomGoal;
     private Point? _panFrom, _rectangleFrom;
+    private Point _pressedAt;
+    private bool _hasMoved;
+    // Held for a moment without moving, the photo shows its original; it can still be moved meanwhile.
+    private readonly System.Windows.Threading.DispatcherTimer _peek = new() { Interval = TimeSpan.FromMilliseconds(140) };
     private readonly List<Vector2> _corners = [];
 
     public PhotoPage()
     {
         InitializeComponent();
+        _peek.Tick += (_, _) =>
+        {
+            _peek.Stop();
+            if (_vm != null) _vm.IsPeeking = true;
+        };
         DataContextChanged += (_, _) =>
         {
             if (DataContext is not PhotoViewModel vm || vm == _vm) return;
@@ -162,8 +171,9 @@ public partial class PhotoPage : UserControl
         _glide.Stop();
         if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && (vm.IsPanTool || Keyboard.Modifiers == ModifierKeys.Alt)))
         {
-            _panFrom = at;
+            _panFrom = _pressedAt = at;
             Viewer.CaptureMouse();
+            if (e.ChangedButton == MouseButton.Left) _peek.Start();
         }
         else if (vm.IsRectangleTool && e.ChangedButton == MouseButton.Left)
         {
@@ -188,6 +198,10 @@ public partial class PhotoPage : UserControl
         var at = e.GetPosition(Viewer);
         if (_panFrom is { } from)
         {
+            // A hand is never quite still.
+            if (!_hasMoved && (at - _pressedAt).Length < 5) return;
+            if (!_hasMoved && !_vm.IsPeeking) _peek.Stop();
+            _hasMoved = true;
             _isFitted = false;
             _panFrom = at;
             Show(_zoom, _offset + (at - from));
@@ -206,14 +220,22 @@ public partial class PhotoPage : UserControl
             if (Math.Abs(end.X - corner.X) >= 3 && Math.Abs(end.Y - corner.Y) >= 3) _vm!.AddRegion(Rectangle(corner, end));
         }
 
-        _panFrom = null;
+        EndPress();
         Viewer.ReleaseMouseCapture();
     }
 
     private void Viewer_LostMouseCapture(object sender, MouseEventArgs e)
     {
-        _panFrom = null;
+        EndPress();
         if (_rectangleFrom != null) CancelDrawing();
+    }
+
+    private void EndPress()
+    {
+        _panFrom = null;
+        _hasMoved = false;
+        _peek.Stop();
+        if (_vm != null) _vm.IsPeeking = false;
     }
 
     private static Vector2[] Rectangle(Point a, Point b)

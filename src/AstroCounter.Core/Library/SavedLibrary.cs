@@ -57,8 +57,12 @@ public sealed record SavedPhoto(
     bool IsAutoConfidence,
     FileStamp? Stamp,
     StackRecipe? Recipe = null,
-    IReadOnlyList<SourceFrame>? Frames = null)
+    IReadOnlyList<SourceFrame>? Frames = null,
+    double Vignette = 0,
+    double Denoise = 0,
+    bool Upright = false)
 {
+
     public static SavedPhoto Capture(PhotoItem photo, int layer)
     {
         var p = photo.Panel;
@@ -76,7 +80,23 @@ public sealed record SavedPhoto(
             p.ConfidenceThreshold, p.AutoConfidenceThreshold, p.IsAutoConfidenceEnabled,
             photo.Stamp,
             photo.Recipe,
-            photo.Frames);
+            photo.Frames,
+            p.Vignette, p.Denoise, Upright: true);
+    }
+
+    /// <summary>
+    /// Versions before 2.0 read phone and camera pictures as they lie in the file, on their side. The place and the
+    /// count found then belong to the picture lying down: they are given up and looked for again.
+    /// </summary>
+    public SavedPhoto StandUp()
+    {
+        if (Upright || Processing.PictureOrientation.Of(Path) is not (var turn and not SkiaSharp.SKEncodedOrigin.TopLeft)) return this;
+        bool swaps = Processing.PictureOrientation.SwapsSides(turn);
+        return this with
+        {
+            Width = swaps ? Height : Width, Height = swaps ? Width : Height,
+            Wcs = null, TargetName = null, EstimatedTarget = null, PlaceSearch = PlaceSearch.NotStarted, Stamp = null, Upright = true,
+        };
     }
 
     public PhotoItem CreatePhoto()
@@ -100,6 +120,8 @@ public sealed record SavedPhoto(
         panel.Brightness = Brightness;
         panel.Exposure = Exposure;
         panel.Contrast = Contrast;
+        panel.Vignette = Vignette;
+        panel.Denoise = Denoise;
         panel.IsAutoBrightnessEnabled = AutoBrightness;
         panel.UseFeatheredBlending = Feathered;
         panel.FeatherFraction = FeatherFraction;

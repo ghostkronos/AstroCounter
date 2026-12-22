@@ -280,9 +280,7 @@ public partial class MainViewModel
         var others = MosaicProject.Panels.Where(p => p != from).ToList();
         foreach (var p in others)
         {
-            p.Brightness = from.Brightness;
-            p.Exposure = from.Exposure;
-            p.Contrast = from.Contrast;
+            p.Look = from.Look;
         }
 
         StatusMessage = IsTurkish
@@ -297,13 +295,16 @@ public partial class MainViewModel
     /// <summary>The small picture in the list shows the light settings too.</summary>
     internal async Task RenewThumbnailAsync(PhotoItem photo, SKBitmap picture)
     {
-        var (brightness, exposure, contrast) = (photo.Panel.Brightness, photo.Panel.Exposure, photo.Panel.Contrast);
-        photo.Thumbnail = await Task.Run(() =>
-        {
-            using var toned = ImagePreprocessor.ApplyDisplayToneAdjustment(picture, brightness, exposure, contrast);
-            return Thumbnail.Make(toned);
-        });
+        var look = photo.Panel.Look;
+        photo.Thumbnail = await Task.Run(() => MakeThumbnail(picture, look));
         RefreshPhotoCards();
+    }
+
+    private static byte[] MakeThumbnail(SKBitmap picture, PhotoLook look)
+    {
+        if (look.IsOriginal) return Thumbnail.Make(picture);
+        using var shown = look.Apply(picture);
+        return Thumbnail.Make(shown);
     }
 
     // ---------------------------------------------------------------- combined frames

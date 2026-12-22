@@ -293,6 +293,41 @@ public class MosaicPanel : System.ComponentModel.INotifyPropertyChanged
         }
     }
 
+    private double _vignette, _denoise;
+
+    /// <summary>How much of the darkening towards the corners is taken away when the photo is shown, 0 to 100.</summary>
+    public double Vignette
+    {
+        get => _vignette;
+        set
+        {
+            double clamped = Math.Clamp(value, 0, 100);
+            if (Math.Abs(_vignette - clamped) <= 1e-4) return;
+            _vignette = clamped;
+            OnPropertyChanged(nameof(Vignette));
+        }
+    }
+
+    /// <summary>How much of the grain is smoothed when the photo is shown, 0 to 100.</summary>
+    public double Denoise
+    {
+        get => _denoise;
+        set
+        {
+            double clamped = Math.Clamp(value, 0, 100);
+            if (Math.Abs(_denoise - clamped) <= 1e-4) return;
+            _denoise = clamped;
+            OnPropertyChanged(nameof(Denoise));
+        }
+    }
+
+    /// <summary>All settings for showing this photo. Setting it changes only what differs.</summary>
+    public AstroCounter.Core.Processing.PhotoLook Look
+    {
+        get => new(Brightness, Exposure, Contrast, Vignette, Denoise);
+        set => (Brightness, Exposure, Contrast, Vignette, Denoise) = (value.Brightness, value.Exposure, value.Contrast, value.Vignette, value.Denoise);
+    }
+
     /// <summary>
     /// Stand-in for a photo whose place is unknown, so that it can be laid out. Never a real position:
     /// <see cref="IsSolved"/> stays false with it.

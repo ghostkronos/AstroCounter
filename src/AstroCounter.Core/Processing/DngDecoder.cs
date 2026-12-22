@@ -2,6 +2,7 @@ namespace AstroCounter.Core.Processing;
 
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using ImageMagick;
@@ -28,6 +29,10 @@ public static class DngDecoder
 
             // Portrait shots are stored sideways with an orientation tag.
             image.AutoOrient();
+
+            // Brightened while there are still 65536 steps: with the 256 of a finished picture the faint stars are gone.
+            double power = DarkPhoto.Power(MiddleGreen(image));
+            if (power < 1.0) image.Evaluate(Channels.RGB, EvaluateOperator.Pow, power);
             using var pixels = image.GetPixelsUnsafe();
             byte[] bgra = pixels.ToByteArray(PixelMapping.BGRA)
                 ?? throw new InvalidDataException($"DNG dosyasından piksel okunamadı: {filePath}");
@@ -45,6 +50,21 @@ public static class DngDecoder
         {
             throw new InvalidDataException($"DNG dosyası açılamadı: {ex.Message}", ex);
         }
+    }
+
+    private static double MiddleGreen(MagickImage image)
+    {
+        const int rows = 48;
+        using var pixels = image.GetPixelsUnsafe();
+        var values = new List<ushort>();
+        for (int i = 0; i < rows; i++)
+        {
+            var row = pixels.ToShortArray(0, (int)((i + 0.5) * image.Height / rows), image.Width, 1, PixelMapping.RGB);
+            for (int k = 1; row != null && k < row.Length; k += 21) values.Add(row[k]);
+        }
+
+        values.Sort();
+        return values.Count == 0 ? 1.0 : values[values.Count / 2] / 65535.0;
     }
 
     /// <summary>A DNG is a TIFF file that names its DNG version in the first directory.</summary>

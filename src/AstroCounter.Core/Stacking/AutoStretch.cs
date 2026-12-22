@@ -214,7 +214,7 @@ internal static class AutoStretch
         u * u * u * u, u * u * u * v, u * u * v * v, u * v * v * v, v * v * v * v,
     ];
 
-    private static double[] ShadingTerms(double u, double v)
+    internal static double[] ShadingTerms(double u, double v)
     {
         double r = (u * u) + (v * v);
         return [1, u, v, u * v, (u * u) - (v * v), r, r * r, r * r * r];
@@ -244,7 +244,7 @@ internal static class AutoStretch
         return points;
     }
 
-    private static double[]? FitSurface(List<(double U, double V, double Z)> points, Func<double, double, double[]> terms)
+    internal static double[]? FitSurface(List<(double U, double V, double Z)> points, Func<double, double, double[]> terms)
     {
         int n = terms(0, 0).Length;
         double[]? fit = null;

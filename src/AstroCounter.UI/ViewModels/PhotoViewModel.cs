@@ -153,6 +153,8 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
         _drawing?.Cancel();
         // A running redraw may still read it: drop the reference and let the garbage collector take it.
         _picture = null;
+        _clean = default;
+        _isPeeking = false;
         Picture = null;
         Problem = "";
         IsReading = false;
@@ -222,13 +224,29 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
         if (_picture is not { } picture || Panel is not { } panel) return;
         _drawing?.Cancel();
         var token = (_drawing = new CancellationTokenSource()).Token;
-        var (brightness, exposure, contrast) = _showOriginal ? (0.0, 1.0, 1.0) : (panel.Brightness, panel.Exposure, panel.Contrast);
+        var look = _showOriginal || _isPeeking ? PhotoLook.Original : panel.Look;
         try
         {
             if (!immediately) await Task.Delay(30, token);
             var shown = await Task.Run(() =>
             {
-                using var toned = ImagePreprocessor.ApplyDisplayToneAdjustment(picture, brightness, exposure, contrast);
+                var clean = picture;
+                if (look.HasCleaning)
+                {
+                    // The slow part is kept, so that the light can be changed without doing it again.
+                    lock (_cleanGate)
+                    {
+                        if (_clean.Picture == null || _clean.Of != picture || _clean.Vignette != look.Vignette || _clean.Denoise != look.Denoise)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            _clean = (picture, look.Vignette, look.Denoise, look.Clean(picture));
+                        }
+
+                        clean = _clean.Picture!;
+                    }
+                }
+
+                using var toned = (look with { Vignette = 0, Denoise = 0 }).Apply(clean);
                 return MainViewModel.ConvertToWpfBitmap(toned);
             }, token);
             if (!token.IsCancellationRequested) Picture = shown;
@@ -283,7 +301,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     {
         switch (e.PropertyName)
         {
-            case nameof(MosaicPanel.Brightness) or nameof(MosaicPanel.Exposure) or nameof(MosaicPanel.Contrast):
+            case nameof(MosaicPanel.Brightness) or nameof(MosaicPanel.Exposure) or nameof(MosaicPanel.Contrast) or nameof(MosaicPanel.Vignette) or nameof(MosaicPanel.Denoise):
                 _lightChanged = true;
                 RefreshLight();
                 _ = DrawAsync(immediately: false);
@@ -469,13 +487,43 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public string BrightnessText => $"{Brightness:+#0;-#0;0}";
     public string ExposureText => $"{Exposure:F2}x";
     public string ContrastText => $"{Contrast:F2}x";
-    private bool HasLight => Panel is { } p && (Math.Abs(p.Brightness) >= 0.5 || Math.Abs(p.Exposure - 1) >= 0.01 || Math.Abs(p.Contrast - 1) >= 0.01);
+    public double Vignette { get => Panel?.Vignette ?? 0; set { if (Panel != null) Panel.Vignette = value; } }
+    public double Denoise { get => Panel?.Denoise ?? 0; set { if (Panel != null) Panel.Denoise = value; } }
+    public string VignetteText => Amount(Vignette);
+    public string DenoiseText => Amount(Denoise);
+    private string Amount(double value) => value < 0.5 ? T("Kapalı", "Off") : T($"%{value:0}", $"{value:0}%");
+    private bool HasLight => Panel is { Look.IsOriginal: false };
+
+    private readonly Lock _cleanGate = new();
+    private (SKBitmap? Of, double Vignette, double Denoise, SKBitmap? Picture) _clean;
+    private bool _isPeeking;
+
+    /// <summary>The photo itself is held down: its original is shown for as long.</summary>
+    public bool IsPeeking
+    {
+        get => _isPeeking;
+        set
+        {
+            if (value && (!HasLight || _showOriginal || !IsLightStep)) return;
+            if (!Set(ref _isPeeking, value)) return;
+            _ = DrawAsync(immediately: true);
+            Notify(nameof(IsShowingOriginal));
+        }
+    }
+
+    public bool IsShowingOriginal => _isPeeking || (_showOriginal && HasLight);
+    public string L_OriginalShown => T("Aslı", "Original");
     public bool CanGiveLightToMap => IsOnMap && _app.MosaicPanelCount > 1;
 
     public bool ShowOriginal
     {
         get => _showOriginal;
-        set { if (Set(ref _showOriginal, value)) _ = DrawAsync(immediately: true); }
+        set
+        {
+            if (!Set(ref _showOriginal, value)) return;
+            Notify(nameof(IsShowingOriginal));
+            _ = DrawAsync(immediately: true);
+        }
     }
 
     public ICommand ResetLightCommand { get; }
@@ -483,7 +531,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
 
     private void ResetLight()
     {
-        (Brightness, Exposure, Contrast) = (0, 1, 1);
+        if (Panel != null) Panel.Look = PhotoLook.Original;
         ShowOriginal = false;
     }
 
@@ -494,6 +542,12 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public string L_Exposure => T("Pozlama", "Exposure");
     public string L_Contrast => T("Kontrast", "Contrast");
     public string L_ShowOriginal => T("Aslını göster", "Show the original");
+    public string L_PeekNote => T("Fotoğrafa basılı tutunca da aslı görünür.", "Holding the mouse down on the photo shows it too.");
+    public string L_Vignette => T("Köşe kararmasını gider", "Even out dark corners");
+    public string L_VignetteToolTip => T("Merceğin kenarlara doğru kararttığı yerleri aydınlatır (vinyet)", "Brightens what the lens darkens towards the edges (vignetting)");
+    public string L_Denoise => T("Kumlanmayı azalt", "Reduce grain");
+    public string L_DenoiseToolTip => T("Gökyüzündeki kumlanmayı yumuşatır, yıldızlara dokunmaz. Çok açarsanız en sönük ayrıntılar da silinebilir.",
+        "Smooths the grain of the sky and leaves the stars alone. Too much can wipe out the faintest details.");
     public string L_ResetLight => T("Sıfırla", "Reset");
     public string L_LightToMap => T("Haritadaki tüm fotoğraflara uygula", "Use for all photos on the map");
 
@@ -889,6 +943,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
             CustomWidth: Math.Max(1, (int)Math.Round(panel.Width * scale)), CustomHeight: Math.Max(1, (int)Math.Round(panel.Height * scale)),
             TotalDetectedCount: stars.Count,
             FallbackBrightness: panel.Brightness, FallbackExposure: panel.Exposure, FallbackContrast: panel.Contrast,
+            FallbackVignette: panel.Vignette, FallbackDenoise: panel.Denoise,
             IncludeDsoMarkers: _shareDeepSky && IsSolved, UseTurkishLanguage: Tr, IncludeCountInWatermark: HasCount && !IsCountStale);
         var wcs = Wcs;
         return _app.RunImageExportAsync(_shareFormat, photo.Name,
@@ -930,7 +985,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
 
     private void RefreshLight()
     {
-        Notify(nameof(Brightness), nameof(Exposure), nameof(Contrast), nameof(BrightnessText), nameof(ExposureText), nameof(ContrastText));
+        Notify(nameof(Brightness), nameof(Exposure), nameof(Contrast), nameof(BrightnessText), nameof(ExposureText), nameof(ContrastText), nameof(Vignette), nameof(Denoise), nameof(VignetteText), nameof(DenoiseText), nameof(IsShowingOriginal));
         Steps[(int)PhotoStep.Light].Refresh();
     }
 
