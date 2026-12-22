@@ -97,6 +97,10 @@ public static class MosaicStarCounter
     /// </summary>
     public const int CountingVersion = 1;
 
+    /// <summary>Raw photos are one version ahead: since then very dark ones are brightened when they are read.</summary>
+    private static int VersionFor(string? filePath) =>
+        CountingVersion + (string.Equals(System.IO.Path.GetExtension(filePath), ".dng", System.StringComparison.OrdinalIgnoreCase) ? 1 : 0);
+
     /// <summary>To be raised when the stars of several photos are put together in another way; that is then done again by itself.</summary>
     public const int MergingVersion = 1;
 
@@ -110,7 +114,7 @@ public static class MosaicStarCounter
     /// <param name="model">The AI model, when it is not the one that comes with the app.</param>
     public static string CountKey(AstroCounter.Core.Inference.DetectionEngineMode? mode, TilingConfig config, string? filePath, string? model = null) =>
         // The first version wrote no number; counts of that time are recognised by its absence.
-        $"{mode}{(CountingVersion > 1 ? $"#{CountingVersion}" : "")}{(model == null ? "" : $"+{model}")}|{config.MinConfidence:F3}|{filePath}";
+        $"{mode}{(VersionFor(filePath) is var version and > 1 ? $"#{version}" : "")}{(model == null ? "" : $"+{model}")}|{config.MinConfidence:F3}|{filePath}";
 
     /// <summary>The key of a count after its photo was moved to another folder: it still is the same photo.</summary>
     public static string? MovedKey(string? key, string? from, string? to) =>

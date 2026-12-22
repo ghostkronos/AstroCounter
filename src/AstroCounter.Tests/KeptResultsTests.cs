@@ -107,6 +107,7 @@ public sealed class KeptResultsTests : IDisposable
     {
         var config = new TilingConfig(MinConfidence: 0.02f);
         Assert.Equal("HybridFusion|0.020|x.png", MosaicStarCounter.CountKey(DetectionEngineMode.HybridFusion, config, "x.png"));
+        Assert.Equal("HybridFusion#2|0.020|x.DNG", MosaicStarCounter.CountKey(DetectionEngineMode.HybridFusion, config, "x.DNG"));
         Assert.NotEqual(MosaicStarCounter.CountKey(DetectionEngineMode.HybridFusion, config, "x.png"),
             MosaicStarCounter.CountKey(DetectionEngineMode.HybridFusion, config, "x.png", "my.onnx"));
     }

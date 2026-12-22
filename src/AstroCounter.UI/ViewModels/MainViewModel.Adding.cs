@@ -188,7 +188,7 @@ public partial class MainViewModel
     private async Task ImportToLibraryAsync(List<string> files)
     {
         var token = BeginReading(B_Reading);
-        int added = 0, unreadable = 0;
+        int added = 0, unreadable = 0, brightened = 0;
         try
         {
             foreach (var group in files.Chunk(3))
@@ -211,6 +211,7 @@ public partial class MainViewModel
                     panel.PropertyChanged += OnMosaicPanelPropertyChanged;
                     Library.Add(panel, onMap: false).Thumbnail = r.Thumbnail;
                     added++;
+                    if (r.Exposure > 1.0) brightened++;
                 }
 
                 RefreshPhotoCards();
@@ -218,7 +219,8 @@ public partial class MainViewModel
             }
 
             StatusMessage = (IsTurkish ? $"{added} fotoğraf listeye eklendi." : $"{added} photos added to the list.")
-                + (unreadable == 0 ? "" : IsTurkish ? $" {unreadable} dosya okunamadı." : $" {unreadable} files could not be read.");
+                + (unreadable == 0 ? "" : IsTurkish ? $" {unreadable} dosya okunamadı." : $" {unreadable} files could not be read.")
+                + BrightenedNote(brightened);
         }
         finally
         {
