@@ -3,7 +3,7 @@
 **Language / Dil:** **English** | [Türkçe](README.tr.md)
 
 [![Build & Test](https://github.com/ghostkronos/AstroCounter/actions/workflows/build-test.yml/badge.svg)](https://github.com/ghostkronos/AstroCounter/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 
 A free Windows app for your photos of the night sky. It combines frames you took one after the other, counts the stars, finds out which part of the sky a photo shows, and collects everything on your own sky map. You do not need to know astronomy to start.
 
@@ -102,7 +102,7 @@ python scripts/train.py
 
 ## License
 
-The program code is under the [MIT License](LICENSE).
+Copyright (c) 2026 AstroCounter Contributors. The program is free software under the [GNU Affero General Public License, version 3](LICENSE): you may use, change and pass it on, also changed, as long as you keep it under the same licence and make its source code available. It comes without any warranty. The source code of versions up to v1.4.1 was published under the MIT License.
 
 The star catalogues are not covered by it: they are **ESA/Gaia/DPAC** data, distributed under [CC BY-NC 3.0 IGO](https://creativecommons.org/licenses/by-nc/3.0/igo/), and may not be used commercially. Source and credit text: [catalogs/README.md](src/AstroCounter.Core/catalogs/README.md).
 

@@ -96,6 +96,30 @@ public partial class MainViewModel
             E("Nebula, galaxy, cluster", "A nebula is a cloud of gas and dust, a galaxy an island of billions of stars, a cluster a group of stars close together.")
         ];
 
+    // The licence asks that whoever uses the program is told of it and can get the source code.
+    private const string SourceCode = "https://github.com/ghostkronos/AstroCounter";
+    private System.Windows.Input.ICommand? _openSourceCodeCommand, _openLicenceCommand;
+    public string L_LearnLicence => IsTurkish ? "Lisans" : "Licence";
+    public string L_LearnLicenceBody => IsTurkish
+        ? "Telif hakkı (c) 2026 AstroCounter katkıcıları. AstroCounter özgür yazılımdır: GNU AGPL sürüm 3 ile, hiçbir garanti verilmeden dağıtılır. Aynı lisansla kalması koşuluyla değiştirip dağıtabilirsiniz. Yıldız katalogları (ESA/Gaia/DPAC) ticari amaçla kullanılamaz; gök cisimleri OpenNGC'den gelir. AstroCounter'ın Stellarium projesiyle bir bağı yoktur."
+        : "Copyright (c) 2026 AstroCounter Contributors. AstroCounter is free software under the GNU AGPL, version 3, and comes without any warranty. You may change it and pass it on under the same licence. The star catalogues (ESA/Gaia/DPAC) may not be used commercially; sky objects come from OpenNGC. AstroCounter is not affiliated with the Stellarium project.";
+    public string L_LearnSource => IsTurkish ? "Kaynak kodu" : "Source code";
+    public string L_LearnLicenceText => IsTurkish ? "Lisans metni" : "Licence text";
+    public System.Windows.Input.ICommand OpenSourceCodeCommand => _openSourceCodeCommand ??= new RelayCommand(() => OpenInBrowser(SourceCode));
+    public System.Windows.Input.ICommand OpenLicenceCommand => _openLicenceCommand ??= new RelayCommand(() => OpenInBrowser("https://www.gnu.org/licenses/agpl-3.0.html"));
+
+    private void OpenInBrowser(string address)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(address) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            StatusMessage = IsTurkish ? $"Tarayıcı açılamadı. Adres: {address}" : $"The browser could not be opened. Address: {address}";
+        }
+    }
+
     public IReadOnlyList<LearnEntry> LearnKeys => IsTurkish
         ?
         [

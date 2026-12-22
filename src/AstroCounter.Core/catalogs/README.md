@@ -10,7 +10,7 @@
 Credit: **ESA/Gaia/DPAC**. Gaia data are distributed under the
 [CC BY-NC 3.0 IGO](https://creativecommons.org/licenses/by-nc/3.0/igo/) licence
 ([ESA's licence page](https://www.cosmos.esa.int/web/gaia-users/license)): free to use and pass on with credit, **not
-for commercial purposes**. The MIT licence of this project covers the program, not these files.
+for commercial purposes**. The licence of this project (AGPL-3.0) covers the program, not these files.
 
 > This work has made use of data from the European Space Agency (ESA) mission Gaia
 > (https://www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis Consortium (DPAC,
