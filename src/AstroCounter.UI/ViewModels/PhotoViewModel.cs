@@ -45,6 +45,8 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     /// <summary>Enough to look at closely; stars are always counted and saved in full size.</summary>
     private const int LongestShownSide = 2600;
 
+    private bool _framesTurkish;
+
     private readonly MainViewModel _app;
     private PhotoItem? _photo;
     private PhotoStep _step = PhotoStep.Combine;
@@ -85,6 +87,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
         ClearRegionsCommand = new RelayCommand(() => { _mask.Clear(); OnRegionsChanged(); }, () => !_mask.IsEmpty);
         SavePictureCommand = new RelayCommand(() => _ = SavePictureAsync(), () => HasPhoto && !_app.IsExporting);
         SaveListCommand = new RelayCommand(SaveList, () => HasCount && !_app.IsExporting);
+        ProcessAgainCommand = new RelayCommand(() => _ = _app.ProcessAgainAsync([_photo!]), () => IsFileChanged && !IsSearching && !_app.IsLoading && !_app.IsExporting);
     }
 
     public MainViewModel App => _app;
@@ -106,8 +109,8 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public bool HasPhoto => _photo is { IsMissing: false };
     public string Title => _step == PhotoStep.Combine ? T("Fotoğrafları birleştir", "Combine photos") : _photo?.Name ?? "";
     public string? FilePath => _photo?.FilePath;
-    public double Width => Panel?.Width ?? 0;
-    public double Height => Panel?.Height ?? 0;
+    public double Width => HasOtherSize && _fileSize.Width > 0 ? _fileSize.Width : Panel?.Width ?? 0;
+    public double Height => HasOtherSize && _fileSize.Height > 0 ? _fileSize.Height : Panel?.Height ?? 0;
     public BitmapSource? Picture { get => _shown; private set => Set(ref _shown, value); }
     public bool IsReading { get => _isReading; private set => Set(ref _isReading, value); }
     public string Problem { get => _problem; private set => Set(ref _problem, value); }
@@ -139,6 +142,8 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
         ForgetCount();
         ForgetObjects();
         if (Panel != null) Panel.PropertyChanged += OnPanelChanged;
+        _fileSize = default;
+        ShowFrames();
         RefreshAll();
     }
 
@@ -183,17 +188,19 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
             _reading?.Cancel();
             token = (_reading = new CancellationTokenSource()).Token;
             IsReading = true;
-            var picture = await Task.Run(() =>
+            var (picture, size) = await Task.Run(() =>
             {
                 using var full = ImagePreprocessor.LoadImage(photo.FilePath!);
-                return MainViewModel.CreateDownscaledSkiaProxy(full, LongestShownSide);
+                return (MainViewModel.CreateDownscaledSkiaProxy(full, LongestShownSide), (full.Width, full.Height));
             }, token);
             if (token.IsCancellationRequested) return;
             _picture = picture;
+            _fileSize = size;
             _lightChanged = false;
+            Notify(nameof(Width), nameof(Height));
             await DrawAsync(immediately: true);
-            _app.LoadSavedCount(photo);
-            await ShowCountAsync(null);
+            await _app.LoadSavedCountOfAsync(photo);
+            await ShowCountAsync();
             await FindObjectsAsync();
         }
         catch (OperationCanceledException)
@@ -238,6 +245,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
         if (_app.Library.Photos.Contains(_photo))
         {
             RefreshMapState();
+            RefreshFileState();
             return;
         }
 
@@ -259,6 +267,12 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
         if (string.IsNullOrEmpty(e.PropertyName))
         {
             RefreshAll();
+            if (_framesTurkish != Tr)
+            {
+                _framesTurkish = Tr;
+                ShowFrames();
+            }
+
             if (_objectsTurkish != Tr && _picture != null) _ = FindObjectsAsync();
         }
         else if (e.PropertyName == nameof(MainViewModel.SelectedEngineMode)) RefreshCount();
@@ -288,7 +302,66 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     {
         if (_picture == null) return;
         await FindObjectsAsync();
-        await ShowCountAsync(_noise);
+        await ShowCountAsync();
+    }
+
+    /// <summary>The app has worked on this photo again: its new results are shown.</summary>
+    internal void OnResultsChanged()
+    {
+        RefreshPlace();
+        if (_picture != null) _ = AfterPlaceSearchAsync();
+    }
+
+    // ---------------------------------------------------------------- a file that changed after it was processed
+
+    private (int Width, int Height) _fileSize;
+
+    public ICommand ProcessAgainCommand { get; }
+    public bool IsFileChanged => _photo is { IsChanged: true, IsMissing: false };
+    /// <summary>What is known about the old file would be drawn at wrong places over the new one.</summary>
+    private bool HasOtherSize => _photo is { IsChanged: true, HasOtherSize: true };
+    public string L_ProcessAgain => _app.L_ProcessAgain;
+    public string FileChangedText => HasOtherSize
+        ? T("Bu fotoğrafın dosyası sonradan değişmiş ve boyutu artık farklı. Yeri ve sayımı eski dosyaya ait, bu yüzden üzerine çizilmiyor.",
+            "The file of this photo has changed since and now has another size. Its place and count belong to the old file, so they are not drawn over it.")
+        : T("Bu fotoğrafın dosyası sonradan değişmiş. Yeri ve sayımı eski dosyaya ait.",
+            "The file of this photo has changed since. Its place and count belong to the old file.");
+
+    private void RefreshFileState()
+    {
+        Notify(nameof(IsFileChanged), nameof(FileChangedText), nameof(Width), nameof(Height));
+        RefreshLayers();
+        RefreshCount();
+    }
+
+    // ---------------------------------------------------------------- the frames a photo was combined from
+
+    private IReadOnlyList<SourceFrameRow> _frameRows = [];
+    private string _framesText = "";
+    private bool _showsFrames;
+
+    /// <summary>Only for photos that were combined in the app; nothing is said about others.</summary>
+    public bool HasFrames => HasPhoto && _photo!.IsStack;
+    public string FramesText { get => _framesText; private set => Set(ref _framesText, value); }
+    public IReadOnlyList<SourceFrameRow> FrameRows { get => _frameRows; private set => Set(ref _frameRows, value); }
+    public bool ShowsFrames { get => _showsFrames; set => Set(ref _showsFrames, value); }
+    public string L_FramesToolTip => T("Bu fotoğrafın hangi karelerden yapıldığını gösterir", "Shows the frames this photo was made from");
+
+    /// <summary>Lists the frames, and then, once all files were looked for, which of them are gone.</summary>
+    private async void ShowFrames()
+    {
+        var photo = _photo;
+        FramesText = photo == null ? "" : SourceFrameRow.Summary(photo, 0);
+        FrameRows = [];
+        if (photo is not { IsStack: true }) return;
+        var rows = await Task.Run(() =>
+        {
+            var gone = SourceFrameRow.Paths(photo).Where(p => !File.Exists(p)).ToHashSet();
+            return (Gone: gone.Count, List: SourceFrameRow.List(photo, gone));
+        });
+        if (photo != _photo) return;
+        FramesText = SourceFrameRow.Summary(photo, rows.Gone);
+        FrameRows = rows.List;
     }
 
     // ---------------------------------------------------------------- the strip
@@ -371,9 +444,10 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     }
 
     /// <summary>Takes the finished stack into the list and shows it, if the user is still looking at the combine step.</summary>
-    public async Task<PhotoItem?> StackFinishedAsync(string? renewId, string path, IReadOnlyList<string> frames, StackRecipe recipe)
+    public async Task<PhotoItem?> StackFinishedAsync(
+        string? renewId, string path, IReadOnlyList<string> frames, StackRecipe recipe, IReadOnlyList<SourceFrame> outcome)
     {
-        var made = await _app.TakeStackAsync(renewId, path, frames, recipe);
+        var made = await _app.TakeStackAsync(renewId, path, frames, recipe, outcome);
         if (made == null) return null;
         if (!_app.IsPhotoPage || !IsCombineStep)
         {
@@ -529,13 +603,13 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
 
     // ---------------------------------------------------------------- what is drawn over the photo
 
-    public WcsMatrix? Wcs => IsSolved ? Panel!.Wcs : null;
+    public WcsMatrix? Wcs => IsSolved && !HasOtherSize ? Panel!.Wcs : null;
     public bool ShowConstellations => IsObjectsStep ? _showConstellations : IsShareStep && _shareConstellations;
     public bool ShowStarNames => IsObjectsStep && _showNames;
     public bool ShowDeepSky => IsObjectsStep ? _showDeepSky : IsShareStep && _shareDeepSky;
     public bool ShowGrid => IsObjectsStep ? _showGrid : IsShareStep && _shareGrid;
     public bool ShowMarks => IsCountStep ? _showMarks : IsShareStep && _shareMarks;
-    public IReadOnlyList<AstrophotographyObject> Marks => ShowMarks ? _counted : [];
+    public IReadOnlyList<AstrophotographyObject> Marks => ShowMarks && !HasOtherSize ? _counted : [];
     public IReadOnlyList<SelectionRegion> Regions => IsCountStep ? _regions : [];
     public Point? MarkerPixel => IsObjectsStep && _object != null && Wcs is { } wcs && wcs.EquatorialToPixel(_object.Coordinates, out double x, out double y)
         ? new Point(x, y) : null;
@@ -553,8 +627,9 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     private RegionKind _regionKind = RegionKind.Exclude;
     private ScanTool _tool = ScanTool.Pan;
     private DetectionResult? _count;
+    private bool _justCounted;
     private IReadOnlyList<float>? _noise;
-    private bool _justCounted, _isCounting, _showMarks = true;
+    private bool _isCounting, _showMarks = true;
     private IReadOnlyList<AstrophotographyObject> _counted = [];
     private FilteredResult? _filtered;
 
@@ -569,7 +644,8 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public string CountCaption => HasCount
         ? _mask.IsEmpty ? T("yıldız ve gök cismi", "stars and objects") : T("yıldız ve gök cismi, seçilen alanda", "stars and objects in the chosen area")
         : IsCounting ? T("Sayılıyor…", "Counting…") : T("Henüz sayılmadı", "Not counted yet");
-    public string StaleText => T("Güncel değil: bu sayım başka bir yöntemle yapıldı.", "Out of date: this count was made with another method.");
+    public string StaleText => T("Güncel değil: bu sayım başka bir yöntemle ya da programın eski bir sürümüyle yapıldı.",
+        "Out of date: this count was made with another method or an older version of the app.");
     public string L_Count => HasCount ? T("Yeniden say", "Count again") : T("Yıldızları say", "Count the stars");
     public int BrightCount => _filtered?.Tier1Count ?? 0;
     public int MediumCount => _filtered?.Tier2Count ?? 0;
@@ -582,13 +658,14 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public string UnusualText => T($"{UnusualCount} parlak cisim yıldız kataloğunda yok. Gezegen, uydu izi veya geçici bir cisim olabilir.",
         $"{UnusualCount} bright objects are not in the star catalogue. They may be planets, satellite trails or something passing.");
 
-    /// <summary>How far the count can be trusted. A count from an earlier run no longer knows the noise it was measured against.</summary>
+    /// <summary>How far the count can be trusted; empty when that was not measured.</summary>
     public string ReliabilityText
     {
         get
         {
-            if (_filtered is not { TotalCount: > 0 } || !_justCounted || !_mask.IsEmpty || IsCountStale) return "";
-            if (_noise == null) return T("Doğruluk ölçülemedi (gökyüzü tam siyah)", "Accuracy unknown (sky is pure black)");
+            if (_filtered is not { TotalCount: > 0 } || !_mask.IsEmpty || IsCountStale) return "";
+            // A count of an earlier run may also lack it because it was not saved then.
+            if (_noise == null) return _justCounted ? T("Doğruluk ölçülemedi (gökyüzü tam siyah)", "Accuracy unknown (sky is pure black)") : "";
             int wrong = Math.Min(_filtered.TotalCount, AutoConfidenceCalculator.EstimateFalseCount(_noise, Panel!.ConfidenceThreshold));
             return wrong == 0 ? T("✓ Yanlış sayım beklenmiyor", "✓ No false detections expected")
                 : T($"Tahminen {wrong:N0} tanesi gürültü", $"About {wrong:N0} may be noise");
@@ -690,7 +767,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
             var result = await _app.CountStarsOfAsync(photo);
             if (result == null || photo != _photo) return;
             _justCounted = true;
-            await ShowCountAsync(result.NoisePeakSnrs);
+            await ShowCountAsync();
         }
         finally
         {
@@ -699,7 +776,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     }
 
     /// <summary>Shows the stars kept with the photo; the ones a place is known for are compared with the catalogue.</summary>
-    private async Task ShowCountAsync(IReadOnlyList<float>? noise)
+    private async Task ShowCountAsync()
     {
         if (Panel is not { CountedStars: { } stars } panel)
         {
@@ -717,7 +794,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
                 }).ToList())
             : stars;
         if (panel != Panel) return;
-        _noise = noise;
+        _noise = panel.CountedNoise;
         _count = new DetectionResult(checkedStars, panel.Width, panel.Height, 1, TimeSpan.Zero, "", panel.AutoConfidenceThreshold);
         FilterCount();
     }

@@ -729,8 +729,25 @@
         </Setter>
     </Style>
 
-    <!-- Told wherever photos are listed: some files are not where they were -->
+    <!-- Told wherever photos are listed: some files are not where they were, or no longer what was processed -->
     <DataTemplate x:Key="MissingPhotosNotice">
+        <StackPanel>
+        <Border Background="#2A1E08" BorderBrush="#92600A" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7"
+                Visibility="{Binding HasChangedPhotos, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <TextBlock Text="{Binding ChangedPhotosText}" Foreground="#FDE68A" FontSize="12" TextWrapping="Wrap"/>
+                <Button Content="{Binding L_ProcessAgain}" Command="{Binding ProcessChangedCommand}" HorizontalAlignment="Left"
+                        Style="{StaticResource PrimaryButtonStyle}" Padding="10,4" FontSize="12" Margin="0,7,0,0"/>
+            </StackPanel>
+        </Border>
+        <Border Background="#2A1E08" BorderBrush="#92600A" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7"
+                Visibility="{Binding HasOutdatedCounts, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <TextBlock Text="{Binding OutdatedCountsText}" Foreground="#FDE68A" FontSize="12" TextWrapping="Wrap"/>
+                <Button Content="{Binding L_CountAgain}" Command="{Binding CountOutdatedCommand}" HorizontalAlignment="Left"
+                        Style="{StaticResource PrimaryButtonStyle}" Padding="10,4" FontSize="12" Margin="0,7,0,0"/>
+            </StackPanel>
+        </Border>
         <Border Background="#2A1E08" BorderBrush="#92600A" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7"
                 Visibility="{Binding HasMissingPhotos, Converter={StaticResource BoolToVis}}">
             <StackPanel>
@@ -743,5 +760,6 @@
                 </StackPanel>
             </StackPanel>
         </Border>
+        </StackPanel>
     </DataTemplate>
 </ResourceDictionary>

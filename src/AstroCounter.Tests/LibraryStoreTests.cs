@@ -212,8 +212,8 @@ public sealed class LibraryStoreTests : IDisposable
         Assert.Null(again.LoadCount("a", stamp with { Length = 124 }));
         Assert.Null(again.LoadCount("a", null));
         var count = again.LoadCount("a", stamp);
-        Assert.Equal("key", count!.Value.Key);
-        Assert.Equal(stars, count.Value.Stars);
+        Assert.Equal("key", count!.Key);
+        Assert.Equal(stars, count.Stars);
 
         library.Clear();
         again.Save(SavedLibrary.Capture(library, new SavedSettings()), []);

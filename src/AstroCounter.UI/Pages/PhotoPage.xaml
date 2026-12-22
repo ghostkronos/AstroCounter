@@ -115,6 +115,57 @@
                 <ColumnDefinition Width="330"/>
             </Grid.ColumnDefinitions>
 
+            <DockPanel>
+            <!-- What the photo was combined from, right below it. Not there for other photos. -->
+            <Border DockPanel.Dock="Bottom" Background="#080E1B" BorderBrush="#162136" BorderThickness="0,1,0,0"
+                    Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <ToggleButton IsChecked="{Binding ShowsFrames}" ToolTip="{Binding L_FramesToolTip}" AutomationProperties.Name="{Binding FramesText}" Cursor="Hand">
+                        <ToggleButton.Template>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <Border x:Name="Bd" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Padding="14,8">
+                                    <DockPanel>
+                                        <TextBlock x:Name="Arrow" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="#7DD3FC" VerticalAlignment="Center" Margin="0,1,10,0"/>
+                                        <TextBlock Text="{Binding FramesText}" FontSize="13" Foreground="#CBD5E1" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#101C31"/></Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#7DD3FC"/></Trigger>
+                                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Text" Value="&#xE70D;"/></Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </ToggleButton.Template>
+                    </ToggleButton>
+                    <!-- Hundreds of frames are possible: only the lines in view are made. -->
+                    <ListBox ItemsSource="{Binding FrameRows}" MaxHeight="190" Margin="8,0,8,8" Background="Transparent" BorderThickness="0"
+                             Visibility="{Binding ShowsFrames, Converter={StaticResource BoolToVis}}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Text}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <DockPanel Background="Transparent" Margin="6,3" ToolTip="{Binding Path}">
+                                                <TextBlock x:Name="Name" Text="{Binding Text}" FontSize="12.5" Foreground="#E2E8F0" TextTrimming="CharacterEllipsis" Margin="18,0,0,0"/>
+                                                <TextBlock Text="{Binding Note}" FontSize="12.5" Foreground="{Binding NoteColor}" TextTrimming="CharacterEllipsis" Margin="16,0,0,0"/>
+                                            </DockPanel>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsHeading}" Value="True">
+                                                    <Setter TargetName="Name" Property="FontWeight" Value="SemiBold"/>
+                                                    <Setter TargetName="Name" Property="Foreground" Value="#A9B7CB"/>
+                                                    <Setter TargetName="Name" Property="Margin" Value="0,4,0,0"/>
+                                                </DataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                </StackPanel>
+            </Border>
             <Grid x:Name="Viewer" Background="#02040A" ClipToBounds="True"
                   SizeChanged="Viewer_SizeChanged" MouseWheel="Viewer_MouseWheel" MouseDown="Viewer_MouseDown" MouseMove="Viewer_MouseMove" MouseUp="Viewer_MouseUp" LostMouseCapture="Viewer_LostMouseCapture">
                 <Canvas IsHitTestVisible="False">
@@ -139,8 +190,17 @@
                     <Button Content="100%" Click="FullSize_Click" Style="{StaticResource ModernButtonStyle}" FontSize="12" Padding="10,5"/>
                 </StackPanel>
             </Grid>
+            </DockPanel>
 
             <Border Grid.Column="1" Background="#080E1B" BorderBrush="#162136" BorderThickness="1,0,0,0">
+                <DockPanel>
+                <Border DockPanel.Dock="Top" Background="#2A1E08" BorderBrush="#92600A" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="14,14,14,0"
+                        Visibility="{Binding IsFileChanged, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding FileChangedText}" Style="{StaticResource Note}" Foreground="#FDE68A"/>
+                        <Button Content="{Binding L_ProcessAgain}" Command="{Binding ProcessAgainCommand}" Style="{StaticResource Wide}" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </Border>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <Grid Margin="20,18,18,18">
 
@@ -304,6 +364,7 @@
                         </StackPanel>
                     </Grid>
                 </ScrollViewer>
+                </DockPanel>
             </Border>
         </Grid>
 

@@ -56,7 +56,8 @@ public sealed record SavedPhoto(
     float AutoConfidence,
     bool IsAutoConfidence,
     FileStamp? Stamp,
-    StackRecipe? Recipe = null)
+    StackRecipe? Recipe = null,
+    IReadOnlyList<SourceFrame>? Frames = null)
 {
     public static SavedPhoto Capture(PhotoItem photo, int layer)
     {
@@ -74,7 +75,8 @@ public sealed record SavedPhoto(
             p.UseFeatheredBlending, p.FeatherFraction,
             p.ConfidenceThreshold, p.AutoConfidenceThreshold, p.IsAutoConfidenceEnabled,
             photo.Stamp,
-            photo.Recipe);
+            photo.Recipe,
+            photo.Frames);
     }
 
     public PhotoItem CreatePhoto()
@@ -86,7 +88,7 @@ public sealed record SavedPhoto(
         };
         ApplySettings(panel);
         var photo = new PhotoItem(panel) { Stamp = Stamp, OnMapWhenFound = OnMap, LayerWhenFound = Layer };
-        photo.SetSourceFrames(SourceFrames ?? [], Recipe);
+        photo.SetSourceFrames(SourceFrames ?? [], Recipe, Frames);
         return photo;
     }
 

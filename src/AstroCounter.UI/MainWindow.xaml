@@ -681,6 +681,9 @@
                                 </StackPanel>
                                 <TextBlock Text="{Binding DiagnosticWarningText}" FontSize="12.5" Foreground="#FBBF24" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding HasDiagnosticWarning, Converter={StaticResource BoolToVis}}"/>
                                 <TextBlock FontSize="12" Foreground="#8395AF" Margin="0,10,0,0" ToolTip="{Binding HardwareInfo}"><Run Text="{Binding ProcessingTimeText, Mode=OneWay}"/> · <Run Text="{Binding TileCountText, Mode=OneWay}"/></TextBlock>
+                                <TextBlock Text="{Binding OutdatedCountsText}" FontSize="12.5" Foreground="#FBBF24" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding HasOutdatedCounts, Converter={StaticResource BoolToVis}}"/>
+                                <Button Content="{Binding L_CountAllAgain}" ToolTip="{Binding L_CountAllAgainToolTip}" Command="{Binding CountMosaicAtlasCommand}"
+                                        Style="{StaticResource ModernButtonStyle}" FontSize="12.5" Padding="12,6" Margin="0,10,0,0" HorizontalAlignment="Left"/>
 
                                 <TextBlock Text="{Binding Photo.L_Sensitivity}" FontSize="13" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="0,18,0,8"/>
                     <Border Background="#0B1528" BorderBrush="#1C3960" BorderThickness="1" CornerRadius="8" Padding="9,5.5" Margin="0,0,0,8"
