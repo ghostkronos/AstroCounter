@@ -1209,18 +1209,7 @@ public class MosaicProject
 
             // Use rigid linear+radial gnomonic basis vectors (without local TPS bumps at the center)
             var rigidPanelWcs = panel.Wcs.SplineWarp != null
-                ? new WcsMatrix(
-                    panel.Wcs.CenterCoordinates,
-                    panel.Wcs.ReferencePixelX,
-                    panel.Wcs.ReferencePixelY,
-                    panel.Wcs.PixelScaleArcsec,
-                    panel.Wcs.RotationDegrees,
-                    panel.Wcs.ImageWidth,
-                    panel.Wcs.ImageHeight,
-                    panel.Wcs.RadialDistortionK1,
-                    panel.Wcs.RadialDistortionK2,
-                    splineWarp: null,
-                    isFlippedHorizontally: panel.Wcs.IsFlippedHorizontally)
+                ? panel.Wcs.WithLens(panel.Wcs.RadialDistortionK1, panel.Wcs.RadialDistortionK2, null)
                 : panel.Wcs;
 
             var centerSky = rigidPanelWcs.PixelToEquatorial(cx, cy);

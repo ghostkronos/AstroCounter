@@ -175,17 +175,7 @@ public static class CatalogLockRefiner
         if (catalog.Count < 4) return wcs;
 
         // Ideal model = linear TAN + radial polynomial, without the old (sparse) spline.
-        var baseWcs = new WcsMatrix(
-            wcs.CenterCoordinates,
-            wcs.ReferencePixelX,
-            wcs.ReferencePixelY,
-            wcs.PixelScaleArcsec,
-            wcs.RotationDegrees,
-            w,
-            h,
-            wcs.RadialDistortionK1,
-            wcs.RadialDistortionK2,
-            isFlippedHorizontally: wcs.IsFlippedHorizontally);
+        var baseWcs = wcs.WithLens(wcs.RadialDistortionK1, wcs.RadialDistortionK2, null);
 
         WcsMatrix current = wcs;
         ThinPlateSplineWarp? bestSpline = null;
@@ -208,7 +198,7 @@ public static class CatalogLockRefiner
         {
             ct.ThrowIfCancellationRequested();
 
-            double searchR = Math.Clamp(diag * schedule[iter].RadiusFrac, 7.0, 180.0);
+            double searchR = SearchRadius(diag, schedule[iter].RadiusFrac);
             if (!double.IsNaN(lastRms))
             {
                 // Never shrink below what the previous fit can actually guarantee
@@ -227,17 +217,7 @@ public static class CatalogLockRefiner
                     var recoveredWcs = CoarseAlign(img, wcs, catalog, w, h, diag);
                     if (!ReferenceEquals(recoveredWcs, wcs))
                     {
-                        baseWcs = new WcsMatrix(
-                            recoveredWcs.CenterCoordinates,
-                            recoveredWcs.ReferencePixelX,
-                            recoveredWcs.ReferencePixelY,
-                            recoveredWcs.PixelScaleArcsec,
-                            recoveredWcs.RotationDegrees,
-                            w,
-                            h,
-                            recoveredWcs.RadialDistortionK1,
-                            recoveredWcs.RadialDistortionK2,
-                            isFlippedHorizontally: recoveredWcs.IsFlippedHorizontally);
+                        baseWcs = recoveredWcs.WithLens(recoveredWcs.RadialDistortionK1, recoveredWcs.RadialDistortionK2, null);
                         current = baseWcs;
                         iter--; // Retry iteration 0 with recovered WCS
                         continue;
@@ -303,24 +283,16 @@ public static class CatalogLockRefiner
             lastRms = rms;
             iterationsDone = iter + 1;
 
-            current = new WcsMatrix(
-                baseWcs.CenterCoordinates,
-                baseWcs.ReferencePixelX,
-                baseWcs.ReferencePixelY,
-                baseWcs.PixelScaleArcsec,
-                baseWcs.RotationDegrees,
-                w,
-                h,
-                refinedK1,
-                refinedK2,
-                spline,
-                isFlippedHorizontally: baseWcs.IsFlippedHorizontally);
+            current = baseWcs.WithLens(refinedK1, refinedK2, spline);
         }
 
         if (bestSpline == null || bestPairs == null) return wcs;
 
         // There are so many faint stars that some lie near any spot; a spline bends itself to fit even those.
         if (faint && !AreShiftedTogether(bestPairs, w, h, diag)) return wcs;
+
+        // The spline runs through every pair, so its tiny residual says nothing about whether the pairs are real.
+        if (!IsLensLike(bestPairs, w, h, diag, SearchRadius(diag, schedule[0].RadiusFrac))) return wcs;
 
         // Accept only if it is genuinely better than the incoming solution
         if (!double.IsNaN(rmsBefore) && lastRms > rmsBefore)
@@ -405,7 +377,7 @@ public static class CatalogLockRefiner
                         w, h,
                         initialWcs.RadialDistortionK1,
                         initialWcs.RadialDistortionK2,
-                        isFlippedHorizontally: flip);
+                        isFlippedHorizontally: flip, projection: initialWcs.Projection);
 
                     int count = CountAndDisplace(img, cand, catalog, 20, searchR, w, h, out double dx, out double dy);
                     if (count > bestCount)
@@ -434,7 +406,7 @@ public static class CatalogLockRefiner
                         w, h,
                         initialWcs.RadialDistortionK1,
                         initialWcs.RadialDistortionK2,
-                        isFlippedHorizontally: bestScanFlip);
+                        isFlippedHorizontally: bestScanFlip, projection: initialWcs.Projection);
 
                     int count = CountAndDisplace(img, cand, catalog, 24, searchR * 0.8, w, h, out double dx, out double dy);
                     if (count > bestCount)
@@ -455,7 +427,7 @@ public static class CatalogLockRefiner
                     w, h,
                     initialWcs.RadialDistortionK1,
                     initialWcs.RadialDistortionK2,
-                    isFlippedHorizontally: bestScanFlip);
+                    isFlippedHorizontally: bestScanFlip, projection: initialWcs.Projection);
 
                 if (Math.Abs(bestScanDx) > 2.0 || Math.Abs(bestScanDy) > 2.0)
                 {
@@ -554,6 +526,39 @@ public static class CatalogLockRefiner
         if (fit is not { } f) return false;
         double sum = pairs.Sum(p => Math.Pow(p.Sx - p.Tx - WholeFrameLock.Dot(f.X, Terms(p)), 2) + Math.Pow(p.Sy - p.Ty - WholeFrameLock.Dot(f.Y, Terms(p)), 2));
         return Math.Sqrt(sum / (pairs.Count - 6)) < Math.Max(2.0, diag * 0.002);
+    }
+
+    private static double SearchRadius(double diag, double fraction) => Math.Clamp(diag * fraction, 7.0, 180.0);
+
+    /// <summary>
+    /// True when one smooth lens curve explains the shifts of far more stars than chance would. The brightest spot in a
+    /// window around an unrelated position lies anywhere in it, so few of those would follow the curve. The pairs that
+    /// only determine the curve do not count, so a handful of stars can never confirm its own correction.
+    /// </summary>
+    private static bool IsLensLike(List<Pair> pairs, int w, int h, double diag, double searchR)
+    {
+        int order = pairs.Count >= 40 ? 3 : 2;
+        double[] Terms(Pair p) => WholeFrameLock.Powers((p.Tx - (w / 2.0)) / diag, (p.Ty - (h / 2.0)) / diag, order);
+        double near = Math.Max(2.0, diag * 0.002);
+        var following = pairs;
+        for (int pass = 0; pass < 4; pass++)
+        {
+            if (following.Count < 12) return false;
+            if (WholeFrameLock.Fit(following.Select(p => (Terms(p), p.Sx - p.Tx, p.Sy - p.Ty)).ToList()) is not { } f) return false;
+            double Off(Pair p) => Hypot(p.Sx - p.Tx - WholeFrameLock.Dot(f.X, Terms(p)), p.Sy - p.Ty - WholeFrameLock.Dot(f.Y, Terms(p)));
+
+            // Narrow down step by step, or a few wrong pairs bend the first curve away from all the good ones.
+            double limit = near * (4 - pass);
+            following = pairs.Where(p => Off(p) <= limit).ToList();
+        }
+
+        // The spline would be bent through the others as well, and throw a good solution off by many pixels.
+        if (following.Count < pairs.Count * 0.75) return false;
+
+        int terms = (order + 1) * (order + 2) / 2;
+        double chance = Math.Min(1.0, Math.PI * near * near / (4 * searchR * searchR));
+        double falseAlarms = PlaceEvidence.LogTail(pairs.Count - terms, following.Count - terms, chance) + PlaceEvidence.LogChoose(pairs.Count, terms);
+        return falseAlarms <= PlaceEvidence.Required;
     }
 
     private static List<Pair> MatchStars(

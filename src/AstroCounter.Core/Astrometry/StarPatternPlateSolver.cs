@@ -388,52 +388,53 @@ public class StarPatternPlateSolver : IPlateSolver
                     diagnosticReason: diag);
             }
 
+            // Some places always fit a little by chance, so each candidate has to be proven by the stars of the whole
+            // photo. The best one that is proven wins; the mirrored sky (star diagonals) is tried if none is.
             WcsMatrix? bestWcs = null;
             int bestInliers = 0;
-            double bestScore = -1.0;
             string bestRegion = string.Empty;
+            bool anyCandidate = false;
+            var evidence = ExtractEvidenceStars(imagePath, candidateStarSets);
 
-            foreach (var stars in candidateStarSets)
+            foreach (bool mirrored in new[] { false, true })
             {
-                if (stars.Count < 6) continue;
-                var wcs = MatchStarPatternRansac(stars, imageWidth, imageHeight, out int inliers, out string region, hintCoordinates, out double score);
-                if (wcs != null && score > bestScore)
-                {
-                    bestWcs = wcs;
-                    bestInliers = inliers;
-                    bestScore = score;
-                    bestRegion = region;
-                }
-            }
-
-            // If normal orientation produced insufficient matches, test horizontal mirror parity (telescope star diagonal prisms)
-            if (bestInliers < 6)
-            {
+                var candidates = new List<PlaceCandidate>();
                 foreach (var stars in candidateStarSets)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (stars.Count < 6) continue;
-                    var mirroredStars = stars.Select(s => new DetectedStar(imageWidth - s.X, s.Y, s.Flux)).ToList();
-                    var mwcs = MatchStarPatternRansac(mirroredStars, imageWidth, imageHeight, out int minliers, out string mregion, hintCoordinates, out double mscore);
-                    if (mwcs != null && mscore > bestScore)
-                    {
-                        bestWcs = new WcsMatrix(
-                            mwcs.CenterCoordinates,
-                            mwcs.ReferencePixelX,
-                            mwcs.ReferencePixelY,
-                            mwcs.PixelScaleArcsec,
-                            // Mirroring the sensor X axis reverses the sense of the camera roll angle.
-                            (360.0 - mwcs.RotationDegrees) % 360.0,
-                            imageWidth,
-                            imageHeight,
-                            mwcs.RadialDistortionK1,
-                            mwcs.RadialDistortionK2,
-                            // The spline was fitted in mirrored pixel space, so it cannot be reused.
-                            splineWarp: null,
-                            isFlippedHorizontally: true);
-                        bestInliers = minliers;
-                        bestScore = mscore;
-                        bestRegion = mregion + " (Ayna/Flipped)";
-                    }
+                    var seen = mirrored ? stars.Select(s => new DetectedStar(imageWidth - s.X, s.Y, s.Flux)).ToList() : stars;
+                    candidates.AddRange(FindCandidates(seen, imageWidth, imageHeight, hintCoordinates));
+                }
+
+                anyCandidate |= candidates.Count > 0;
+                foreach (var c in candidates.OrderByDescending(c => c.Score))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var wcs = mirrored ? Unmirror(c.Wcs) : c.Wcs;
+                    if (!evidence.Any(stars => PlaceEvidence.IsProven(stars, wcs))) continue;
+                    bestWcs = wcs;
+                    bestInliers = c.Inliers;
+                    bestRegion = mirrored ? c.Region + " (Ayna/Flipped)" : c.Region;
+                    break;
+                }
+
+                if (bestWcs != null) break;
+            }
+
+            // The patterns above are those of the best known constellations, seen through a normal lens. The rest of the
+            // sky and all other lenses are searched here.
+            if (bestWcs == null)
+            {
+                // Clouds and lit haze look brighter than stars in the lists so far. The star finder measures against the sky
+                // right around each star, so its list comes last, for the photos that are still without a place.
+                foreach (var stars in evidence.Concat(Late(() => ExtractSharpStars(imagePath, imageWidth, imageHeight, cancellationToken))))
+                {
+                    bestWcs = SkyPatternFinder.Find(stars, imageWidth, imageHeight, wcs => PlaceEvidence.IsProven(stars, wcs), cancellationToken);
+                    if (bestWcs == null) continue;
+                    bestInliers = PlaceEvidence.CountMatches(stars, bestWcs);
+                    bestRegion = NearestConstellation(bestWcs.CenterCoordinates, tr);
+                    break;
                 }
             }
 
@@ -448,6 +449,12 @@ public class StarPatternPlateSolver : IPlateSolver
                     diagnostic = tr
                         ? $"Hata Nedeni: Yetersiz yıldız sayısı (Yalnızca {starCount} yıldız bulundu). Fotoğraf aşırı karanlık veya ISO çok düşük olabilir (minimum 6 yıldız gereklidir)."
                         : $"Failure Reason: Insufficient stars detected ({starCount} stars). Image may be underexposed or ISO/shutter too low.";
+                }
+                else if (anyCandidate)
+                {
+                    diagnostic = tr
+                        ? "Hata Nedeni: Gökyüzünde benzeyen yerler var, ancak fotoğraftaki yıldızlar hiçbirini kesin olarak doğrulamadı. Yanlış yer göstermemek için sonuç verilmedi."
+                        : "Failure Reason: Some places in the sky look similar, but the stars in the photo did not clearly confirm any of them. No place is given rather than a wrong one.";
                 }
                 else if (imageWidth >= 6000 || imageHeight >= 6000)
                 {
@@ -495,6 +502,70 @@ public class StarPatternPlateSolver : IPlateSolver
                 stellariumGuide: stellariumGuide,
                 radialDistortion: bestWcs.RadialDistortionK1);
         }, cancellationToken);
+    }
+
+    private static string NearestConstellation(CelestialCoordinates at, bool turkish)
+    {
+        var line = ConstellationCatalog.Lines.MinBy(l => Math.Min(at.AngularDistanceTo(l.Start), at.AngularDistanceTo(l.End)));
+        return turkish ? line.ConstellationNameTr : line.ConstellationName;
+    }
+
+    /// <summary>A place where the pattern of the brightest stars fits; not yet proven.</summary>
+    private sealed record PlaceCandidate(WcsMatrix Wcs, int Inliers, string Region, double Score);
+
+    /// <summary>How many different places are kept for the proof.</summary>
+    private const int MaxCandidates = 12;
+
+    /// <summary>Turns a solution of the mirrored photo into one of the photo itself.</summary>
+    private static WcsMatrix Unmirror(WcsMatrix m) => new(
+        m.CenterCoordinates,
+        m.ReferencePixelX,
+        m.ReferencePixelY,
+        m.PixelScaleArcsec,
+        // Mirroring the sensor X axis reverses the sense of the camera roll angle.
+        (360.0 - m.RotationDegrees) % 360.0,
+        m.ImageWidth,
+        m.ImageHeight,
+        m.RadialDistortionK1,
+        m.RadialDistortionK2,
+        // The spline was fitted in mirrored pixel space, so it cannot be reused.
+        splineWarp: null,
+        isFlippedHorizontally: true);
+
+    /// <summary>
+    /// The stars that a place is checked against: many more than the few bright ones that proposed it.
+    /// </summary>
+    private static List<List<DetectedStar>> ExtractEvidenceStars(string imagePath, List<List<DetectedStar>> fallback)
+    {
+        const int maxStars = 300;
+        if (!string.IsNullOrWhiteSpace(imagePath) && File.Exists(imagePath))
+        {
+            var sets = ExtractCandidateStarSets(imagePath, 0, 0, null, maxStars);
+            if (sets.Count > 0) return sets;
+        }
+
+        return fallback;
+    }
+
+    private static IEnumerable<T> Late<T>(Func<T> make)
+    {
+        yield return make();
+    }
+
+    private static List<DetectedStar> ExtractSharpStars(string imagePath, int width, int height, CancellationToken ct)
+    {
+        const int maxStars = 300;
+        if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath)) return [];
+        try
+        {
+            return WholeFrameLock.Detect(imagePath, width, height, ct)
+                .Select(s => new DetectedStar(s.CenterX, s.CenterY, WholeFrameLock.Size(s)))
+                .OrderByDescending(s => s.Flux).Take(maxStars).ToList();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return [];
+        }
     }
 
     public static List<List<DetectedStar>> ExtractCandidateStarSets(
@@ -754,31 +825,17 @@ public class StarPatternPlateSolver : IPlateSolver
     /// using scale/rotation-invariant triangle ratios and 2D similarity-transform RANSAC verification.
     /// Rejects accidental false-positive alignments using tight geometric residual and bright-star concordance checks.
     /// </summary>
-    public static WcsMatrix? MatchStarPatternRansac(
+    private static List<PlaceCandidate> FindCandidates(
         IReadOnlyList<DetectedStar> imageStars,
         int imageWidth,
         int imageHeight,
-        out int bestInlierCount,
-        out string bestRegionName,
-        CelestialCoordinates? hintCoordinates = null)
-        => MatchStarPatternRansac(imageStars, imageWidth, imageHeight, out bestInlierCount, out bestRegionName, hintCoordinates, out _);
-
-    public static WcsMatrix? MatchStarPatternRansac(
-        IReadOnlyList<DetectedStar> imageStars,
-        int imageWidth,
-        int imageHeight,
-        out int bestInlierCount,
-        out string bestRegionName,
-        CelestialCoordinates? hintCoordinates,
-        out double bestMatchScore)
+        CelestialCoordinates? hintCoordinates)
     {
-        bestInlierCount = 0;
-        bestRegionName = string.Empty;
-        bestMatchScore = -1.0;
+        var found = new List<PlaceCandidate>();
 
         int nImgAll = Math.Min(35, imageStars.Count);
         int nImgTri = Math.Min(18, nImgAll);
-        if (nImgTri < 6) return null;
+        if (nImgTri < 6) return found;
 
         double imgDiag = Math.Sqrt(((double)imageWidth * imageWidth) + ((double)imageHeight * imageHeight));
         double minSidePx = imgDiag * 0.05;
@@ -790,9 +847,6 @@ public class StarPatternPlateSolver : IPlateSolver
             i => (imageStars[i].X, imageStars[i].Y),
             minSidePx,
             imgDiag * 0.92);
-
-        double bestScore = -1.0;
-        WcsMatrix? bestWcs = null;
 
         var regionsToSearch = new List<CandidateRegion>();
         if (hintCoordinates.HasValue)
@@ -893,7 +947,7 @@ public class StarPatternPlateSolver : IPlateSolver
                     if (matchedPairs.Count >= reqPairs)
                     {
                         double rawScore = matchedPairs.Sum(p => p.W);
-                        if (rawScore > bestScore * 0.85 &&
+                        if (rawScore > (found.Count < MaxCandidates ? -1.0 : found[^1].Score) * 0.85 &&
                             FitSimilarityTransform(matchedPairs.ToArray(), out double ra, out double rb, out double rtu, out double rtv))
                         {
                             var candidateWcs = BuildCenteredWcsFromMatchedStars(
@@ -907,13 +961,9 @@ public class StarPatternPlateSolver : IPlateSolver
                                 out int refinedInliers,
                                 out double refinedScore);
 
-                            int minInliersReq = reqPairs;
-                            if (candidateWcs != null && refinedInliers >= minInliersReq && refinedScore > bestScore)
+                            if (candidateWcs != null && refinedInliers >= reqPairs)
                             {
-                                bestScore = refinedScore;
-                                bestInlierCount = refinedInliers;
-                                bestRegionName = region.RegionName;
-                                bestWcs = candidateWcs;
+                                Keep(found, new PlaceCandidate(candidateWcs, refinedInliers, region.RegionName, refinedScore));
                             }
                         }
                     }
@@ -921,8 +971,26 @@ public class StarPatternPlateSolver : IPlateSolver
             }
         }
 
-        bestMatchScore = bestScore;
-        return bestWcs;
+        return found;
+    }
+
+    /// <summary>Adds a candidate to the list of the best ones, sorted by score, with every place only once.</summary>
+    private static void Keep(List<PlaceCandidate> found, PlaceCandidate c)
+    {
+        double field = c.Wcs.PixelScaleArcsec / 3600.0 * Hypot(c.Wcs.ImageWidth, c.Wcs.ImageHeight);
+        int same = found.FindIndex(o =>
+            Math.Abs((o.Wcs.PixelScaleArcsec / c.Wcs.PixelScaleArcsec) - 1.0) < 0.05
+            && o.Wcs.CenterCoordinates.AngularDistanceTo(c.Wcs.CenterCoordinates) < field * 0.03
+            && Math.Abs(Math.IEEERemainder(o.Wcs.RotationDegrees - c.Wcs.RotationDegrees, 360.0)) < 4.0);
+        if (same >= 0)
+        {
+            if (found[same].Score >= c.Score) return;
+            found.RemoveAt(same);
+        }
+
+        int at = found.FindIndex(o => o.Score < c.Score);
+        found.Insert(at < 0 ? found.Count : at, c);
+        if (found.Count > MaxCandidates) found.RemoveAt(found.Count - 1);
     }
 
     private static List<StarTriangle> BuildTriangles(
