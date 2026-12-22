@@ -46,6 +46,8 @@ A free Windows app for your photos of the night sky. It combines frames you took
 
 You need Windows 10 or 11 (64-bit). Download the portable version from [Releases](https://github.com/ghostkronos/AstroCounter/releases), open the folder and run `AstroCounter.UI.exe`. Nothing else has to be installed.
 
+**Updates:** After it starts, the app looks on GitHub for a new version, fetches it in the background and installs it when you close the app. Your photos, map, counts and settings stay, because they are kept in a folder of their own (`%LOCALAPPDATA%\AstroCounter`). Nothing about you is sent. You can switch this off on the Help page. Versions up to 1.4.1 cannot do this yet, so download the next one by hand once.
+
 **Files that open:** DNG, FITS, TIFF, PNG, JPG, BMP. CR2, NEF and ARW do not open yet; convert them to DNG first.
 
 The **Help** page of the app (F1) has the first steps, tips for taking photos, help with common problems, a list of words and the keyboard shortcuts.

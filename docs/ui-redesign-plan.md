@@ -273,4 +273,7 @@ Kullanıcının denemeden sonra verdiği listedeki işler. "Öğren" sayfasını
 - **Öğretici:** Her sayfa ilk açılışta kendini tanıtır; atlanabilir, tümden kapatılabilir, menüden yeniden açılır. `Tour.Spot` ile işaretlenen parça aydınlık kalır.
 - **Gözlem defteri:** 26 başarım (`Core/Library/Logbook.cs`). Öğretici açıkken bildirim gösterilmez.
 - **Oyun:** Uzun işlerde arkada kayan yıldızlar geçer, tıklanınca yakalanır.
+- **Güncelleme:** `Core/Updates/AppUpdater` GitHub'daki son sürüme bakar, paketi özetiyle (sha256) doğrular ve kütüphanenin yanına açar. Kapanışta yeni sürümün kendisi `--install-update` ile başlar, eskisinin yerine geçer; bir dosya değiştirilemezse hepsi geri konur. Kullanıcının dosyalarına dokunulmaz. Yalnızca yayınlanmış pakette çalışır. Sürüm sayısını `release.yml` etiketten alır; paketin adı `win-x64.zip` ile bitmelidir.
+- **Sol menü** Ctrl+M ile yalnızca simgelere daralır; durum saklanır. Alttaki konum artık ekranın ortasıdır.
+- **Işık ve eşitleme:** Göğü eşitlenen bir fotoğrafa elle verilen karartma ikinci kez uygulanmaz (`MosaicSkyHarmonizer.LookAfterEvening`).
 - **Sayılar** programın dilinde yazılır (`Numbers`), Windows ayarına bakılmaz.

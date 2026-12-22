@@ -103,6 +103,19 @@ public partial class MainViewModel
     private ICommand? _toggleSkyPanelCommand;
 
     public bool IsSkyPanelOpen { get => _isSkyPanelOpen; set { if (SetProperty(ref _isSkyPanelOpen, value)) OnPropertyChanged(nameof(ShownLayers)); } }
+    /// <summary>Only the signs of the menu are shown, to leave more room for the page.</summary>
+    public bool IsMenuNarrow { get => _isMenuNarrow; set { if (SetProperty(ref _isMenuNarrow, value)) { OnPropertyChanged(nameof(IsMenuWide)); OnPropertyChanged(nameof(L_MenuSize)); OnPropertyChanged(nameof(L_TipMenu)); } } }
+    public bool IsMenuWide => !_isMenuNarrow;
+    private bool _isMenuNarrow;
+    private ICommand? _toggleMenuCommand;
+    public ICommand ToggleMenuCommand => _toggleMenuCommand ??= new RelayCommand(() => IsMenuNarrow = !IsMenuNarrow);
+    public string L_MenuSize => IsMenuNarrow ? (IsTurkish ? "Menüyü genişlet" : "Widen the menu") : (IsTurkish ? "Menüyü daralt" : "Narrow the menu");
+    public string L_TipStart => L_PageStart + " (Ctrl+1)";
+    public string L_TipPhotos => L_PagePhotos + " (Ctrl+2)";
+    public string L_TipSky => L_PageSky + " (Ctrl+3)";
+    public string L_TipLogbook => L_PageLogbook + " (Ctrl+4)";
+    public string L_TipLearn => L_PageLearn + " (Ctrl+5, F1)";
+    public string L_TipMenu => L_MenuSize + " (Ctrl+M)";
     public ICommand ToggleSkyPanelCommand => _toggleSkyPanelCommand ??= new RelayCommand(() => IsSkyPanelOpen = !IsSkyPanelOpen);
 
     public SkyTab SkyTab

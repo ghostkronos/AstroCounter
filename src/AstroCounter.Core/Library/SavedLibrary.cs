@@ -29,7 +29,8 @@ public sealed record SavedSettings(
     SkyLayers Layers = SkyLayers.Usual,
     Tours Tours = Tours.None,
     string? Milestones = null,
-    int BestCatch = 0);
+    int BestCatch = 0,
+    bool NarrowMenu = false);
 
 /// <summary>The pages of the menu, and the photo page, which opens from them. The last one of the menu opens again at the next start.</summary>
 public enum AppPage { Start, Photos, Sky, Learn, Photo, Logbook }

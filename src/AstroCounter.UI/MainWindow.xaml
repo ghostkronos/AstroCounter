@@ -37,7 +37,7 @@
     <Grid x:Name="RootContainer">
         <Grid x:Name="Pages">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="208"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
@@ -46,23 +46,26 @@
             </Grid.RowDefinitions>
 
             <!-- ==================== MENU ==================== -->
-            <Border Grid.RowSpan="2" Background="{StaticResource Surface}" Padding="12,20,12,14">
+            <Border x:Name="Menu" Grid.RowSpan="2" Width="208" ClipToBounds="True" Background="{StaticResource Surface}" Padding="12,20,12,14">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,0,0,28" ToolTip="{Binding L_VersionBadge}" Background="Transparent">
                         <StackPanel.InputBindings><MouseBinding Gesture="LeftClick" Command="{Binding LogoCommand}"/><MouseBinding Gesture="LeftDoubleClick" Command="{Binding LogoCommand}"/></StackPanel.InputBindings>
                         <Image Source="pack://application:,,,/Assets/logo.png" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" Margin="-3,0,9,0"/>
                         <TextBlock Text="AstroCounter" FontFamily="{StaticResource DisplayFont}" FontSize="17" VerticalAlignment="Center" Margin="0,0,0,1"/>
                     </StackPanel>
-                    <Button DockPanel.Dock="Bottom" Content="{Binding LanguageButtonText}" Command="{Binding ToggleLanguageCommand}"
+                    <Button DockPanel.Dock="Bottom" Command="{Binding ToggleMenuCommand}" ToolTip="{Binding L_TipMenu}" AutomationProperties.Name="{Binding L_MenuSize}" Style="{StaticResource QuietButtonStyle}" HorizontalAlignment="Left" Padding="11,8,11,9" Margin="0,6,0,0">
+                        <TextBlock Text="&#xE700;" FontFamily="{StaticResource IconFont}" FontSize="16"/>
+                    </Button>
+                    <Button DockPanel.Dock="Bottom" local:Motion.Shown="{Binding IsMenuWide}" Content="{Binding LanguageButtonText}" Command="{Binding ToggleLanguageCommand}"
                             ToolTip="{Binding L_LanguageToolTip}" Style="{StaticResource QuietButtonStyle}" HorizontalAlignment="Left" Margin="2,0,0,0"/>
-                    <Button DockPanel.Dock="Bottom" Content="{Binding L_TourStart}" Command="{Binding StartTourCommand}" Style="{StaticResource QuietButtonStyle}" HorizontalAlignment="Left" Margin="2,0,0,4"/>
+                    <Button DockPanel.Dock="Bottom" local:Motion.Shown="{Binding IsMenuWide}" Content="{Binding L_TourStart}" Command="{Binding StartTourCommand}" Style="{StaticResource QuietButtonStyle}" HorizontalAlignment="Left" Margin="2,0,0,4"/>
                     <local:Rail Mark="{StaticResource Raised}" Radius="8" VerticalAlignment="Top" local:Tour.Spot="menu">
                         <StackPanel>
-                            <RadioButton GroupName="Pages" Content="{Binding L_PageStart}" Tag="&#xE80F;" IsChecked="{Binding IsStartPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+1"/>
-                            <RadioButton GroupName="Pages" Content="{Binding L_PagePhotos}" Tag="&#xE8B9;" IsChecked="{Binding IsPhotosPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+2"/>
-                            <RadioButton GroupName="Pages" Content="{Binding L_PageSky}" Tag="&#xE774;" IsChecked="{Binding IsSkyPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+3"/>
-                            <RadioButton GroupName="Pages" Content="{Binding L_PageLogbook}" Tag="&#xE734;" IsChecked="{Binding IsLogbookPage, Mode=TwoWay}" Visibility="{Binding HasLogbook, Converter={StaticResource BoolToVis}}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+4"/>
-                            <RadioButton GroupName="Pages" Content="{Binding L_PageLearn}" Tag="&#xE82D;" IsChecked="{Binding IsLearnPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="Ctrl+5, F1"/>
+                            <RadioButton GroupName="Pages" Content="{Binding L_PageStart}" Tag="&#xE80F;" IsChecked="{Binding IsStartPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="{Binding L_TipStart}"/>
+                            <RadioButton GroupName="Pages" Content="{Binding L_PagePhotos}" Tag="&#xE8B9;" IsChecked="{Binding IsPhotosPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="{Binding L_TipPhotos}"/>
+                            <RadioButton GroupName="Pages" Content="{Binding L_PageSky}" Tag="&#xE774;" IsChecked="{Binding IsSkyPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="{Binding L_TipSky}"/>
+                            <RadioButton GroupName="Pages" Content="{Binding L_PageLogbook}" Tag="&#xE734;" IsChecked="{Binding IsLogbookPage, Mode=TwoWay}" Visibility="{Binding HasLogbook, Converter={StaticResource BoolToVis}}" Style="{StaticResource MenuItemStyle}" ToolTip="{Binding L_TipLogbook}"/>
+                            <RadioButton GroupName="Pages" Content="{Binding L_PageLearn}" Tag="&#xE82D;" IsChecked="{Binding IsLearnPage, Mode=TwoWay}" Style="{StaticResource MenuItemStyle}" ToolTip="{Binding L_TipLearn}"/>
                         </StackPanel>
                     </local:Rail>
                 </DockPanel>
@@ -578,8 +581,8 @@
             <!-- ==================== STATUS BAR, SHARED BY ALL PAGES ==================== -->
             <DockPanel Grid.Column="1" Grid.Row="1" Height="38" Margin="22,0,14,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" local:Motion.Shown="{Binding IsSkyPage}">
-                    <TextBlock Text="{Binding L_CursorLabel}" FontSize="12" Foreground="{StaticResource Haze}" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding CursorCelestialText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,22,0"/>
+                    <TextBlock Text="{Binding L_CenterLabel}" FontSize="12" Foreground="{StaticResource Haze}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding CenterText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,22,0"/>
                     <TextBlock Text="{Binding L_ZoomLabel}" FontSize="12" Foreground="{StaticResource Haze}" VerticalAlignment="Center"/>
                     <TextBlock x:Name="ZoomPercentText" Text="100%" FontSize="12" VerticalAlignment="Center" Width="42"/>
                     <Button Content="{Binding L_FitButton}" Click="FitZoom_Click" ToolTip="{Binding L_ZoomFitToolTip}" Style="{StaticResource QuietButtonStyle}" FontSize="12" Padding="9,4,9,5"/>

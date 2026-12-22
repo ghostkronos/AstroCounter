@@ -1,6 +1,7 @@
 <UserControl x:Class="AstroCounter.UI.Pages.LearnPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:AstroCounter.UI">
     <UserControl.Resources>
         <Style x:Key="PartTitle" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}">
             <Setter Property="Margin" Value="0,44,0,16"/>
@@ -65,6 +66,15 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <TextBlock Text="{Binding L_LearnUpdates}" Style="{StaticResource PartTitle}"/>
+            <TextBlock local:Motion.Text="{Binding UpdateText}" FontSize="14" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="{Binding L_UpdateNote}" Style="{StaticResource Note}" FontSize="14" LineHeight="21" Margin="0,4,0,0"/>
+            <CheckBox Content="{Binding L_UpdateAutomatic}" IsChecked="{Binding UpdatesAutomatically}" Margin="0,16,0,0" HorizontalAlignment="Left"/>
+            <WrapPanel Margin="0,14,0,0">
+                <Button Content="{Binding L_UpdateCheck}" Command="{Binding CheckUpdateCommand}" Style="{StaticResource ModernButtonStyle}" Margin="0,0,8,8"/>
+                <local:Reveal Axis="Horizontal" Open="{Binding IsUpdateReady}"><Button Content="{Binding L_UpdateInstall}" Command="{Binding InstallUpdateCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,8"/></local:Reveal>
+            </WrapPanel>
 
             <TextBlock Text="{Binding L_LearnLicence}" Style="{StaticResource PartTitle}"/>
             <TextBlock Text="{Binding L_LearnLicenceBody}" Style="{StaticResource Note}" FontSize="14" LineHeight="21"/>

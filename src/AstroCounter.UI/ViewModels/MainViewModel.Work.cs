@@ -54,6 +54,7 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(HasSkyPhotos));
         }
 
+        if (name is nameof(IsSphereModeActive) or nameof(CurrentWcs) or nameof(ActiveEquirectangularProjection)) OnPropertyChanged(nameof(CenterText));
         if (name is nameof(IsSkyPage) or nameof(IsSkyPanelOpen) or nameof(IsPhotoPage)) OnPropertyChanged(nameof(IsSidePanelShown));
         if (name is nameof(MosaicPanels)) OnPropertyChanged(nameof(MapCards));
         if (name is nameof(MosaicUniqueStarsCount)) OnPropertyChanged(nameof(MosaicUniqueText));

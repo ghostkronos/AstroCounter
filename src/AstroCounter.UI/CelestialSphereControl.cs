@@ -49,6 +49,8 @@ public sealed class CelestialSphereControl : Grid
 
     /// <summary>The user turned the sky or came closer: right ascension, declination and width in degrees.</summary>
     public event Action<double, double, double>? CameraMoved;
+    /// <summary>The view is another one now, whoever changed it: right ascension and declination of its middle.</summary>
+    public event Action<double, double>? ViewChanged;
     public event Action<MosaicPanel?>? PanelDoubleClicked;
     /// <summary>A click that did not turn the sky; null beside the photos.</summary>
     public event Action<MosaicPanel?>? PanelClicked;
@@ -204,6 +206,7 @@ public sealed class CelestialSphereControl : Grid
         if (ActualWidth < 8 || ActualHeight < 8) return;
         Marks.View = new DomeView(_camera, ActualWidth, ActualHeight);
 
+        ViewChanged?.Invoke(_camera.Ra, _camera.Dec);
         var at = new CelestialCoordinates(_camera.Ra, _camera.Dec);
         string wide = _camera.Fov < 10 ? $"{_camera.Fov:0.#}°" : $"{_camera.Fov:0}°";
         _place.Text = _placeShade.Text = CataloguePlateSolver.UseTurkishLanguage ? $"{ConstellationCatalog.Around(at)}, {wide} genişlik" : $"{ConstellationCatalog.Around(at)}, {wide} wide";

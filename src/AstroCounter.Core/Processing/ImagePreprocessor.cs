@@ -467,6 +467,13 @@ public static class ImagePreprocessor
         float OriginalStarPeak999,
         string SummaryText);
 
+    /// <summary>What <see cref="ApplyDisplayToneAdjustment"/> makes of one level, 0 to 255.</summary>
+    internal static double DisplayTone(double level, double brightness, double exposure, double contrast)
+    {
+        double v = Math.Pow(level / 255.0, 1.0 / Math.Max(0.1, exposure));
+        return Math.Clamp(((((v - 0.5) * contrast) + 0.5) * 255.0) + brightness, 0.0, 255.0);
+    }
+
     /// <summary>
     /// Applies real-time visual brightness (-100..100), exposure/gamma (0.2..3.0), and contrast (0.5..2.5)
     /// to an SKBitmap for interactive UI rendering, completely isolated from raw detection algorithms.
@@ -483,15 +490,7 @@ public static class ImagePreprocessor
         var result = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
 
         byte[] lut = new byte[256];
-        double invGamma = 1.0 / Math.Max(0.1, exposure);
-
-        for (int i = 0; i < 256; i++)
-        {
-            double v = Math.Pow(i / 255.0, invGamma);
-            v = ((v - 0.5) * contrast) + 0.5;
-            int outVal = (int)Math.Round((v * 255.0) + brightness);
-            lut[i] = (byte)Math.Clamp(outVal, 0, 255);
-        }
+        for (int i = 0; i < 256; i++) lut[i] = (byte)Math.Round(DisplayTone(i, brightness, exposure, contrast));
 
         using var bgraSource = source.ColorType == SKColorType.Bgra8888 ? null : source.Copy(SKColorType.Bgra8888);
         SKBitmap src = bgraSource ?? source;

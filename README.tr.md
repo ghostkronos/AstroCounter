@@ -46,6 +46,8 @@ Gökyüzü fotoğraflarınız için ücretsiz bir Windows programı. Art arda ç
 
 Windows 10 veya 11 (64 bit) gerekir. [Releases](https://github.com/ghostkronos/AstroCounter/releases) sayfasından taşınabilir sürümü indirin, klasörü açın ve `AstroCounter.UI.exe` dosyasını çalıştırın. Başka bir şey kurmanız gerekmez.
 
+**Güncellemeler:** Program açılınca GitHub'da yeni sürüm olup olmadığına bakar, varsa arka planda indirir ve siz programı kapatınca kurar. Fotoğraflarınız, haritanız, sayımlarınız ve ayarlarınız ayrı bir klasörde (`%LOCALAPPDATA%\AstroCounter`) durduğu için yerinde kalır. Bu sırada sizinle ilgili bir bilgi gönderilmez. İstemezseniz Yardım sayfasından kapatabilirsiniz. 1.4.1 ve öncesinde bu özellik yoktur; o sürümlerden geçerken yenisini bir kez elle indirin.
+
 **Açılan dosyalar:** DNG, FITS, TIFF, PNG, JPG, BMP. CR2, NEF ve ARW henüz açılmaz; önce DNG'ye çevirin.
 
 Programdaki **Yardım** sayfasında (F1) ilk adımlar, çekim önerileri, sık karşılaşılan sorunlar, sözlük ve klavye kısayolları vardır.

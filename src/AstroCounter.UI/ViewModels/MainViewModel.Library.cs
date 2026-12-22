@@ -94,6 +94,7 @@ public partial class MainViewModel
         _toursSeen = settings.Tours;
         _milestones = AstroCounter.Core.Library.Logbook.Parse(settings.Milestones);
         _bestCatch = settings.BestCatch;
+        IsMenuNarrow = settings.NarrowMenu;
         IsSphereModeActive = settings.SphereView;
         Page = settings.Page;
         OnPropertyChanged(string.Empty);
@@ -101,7 +102,7 @@ public partial class MainViewModel
 
     private SavedLibrary CaptureLibrary() => SavedLibrary.Capture(Library, new SavedSettings(
         IsTurkish, MosaicProject.UseFeatheredBlending, IsSphereModeActive, _isHarmonizeSkyToneEnabled, SelectedEngineMode, MenuPage, _layers,
-        _toursSeen, AstroCounter.Core.Library.Logbook.Write(_milestones), _bestCatch));
+        _toursSeen, AstroCounter.Core.Library.Logbook.Write(_milestones), _bestCatch, IsMenuNarrow));
 
     private List<LibraryStore.PhotoCount> CaptureCounts() => Library.Photos
         .Where(p => p.Panel is { CountedStars: not null, CountedStarsKey: not null } && p.Stamp != null)

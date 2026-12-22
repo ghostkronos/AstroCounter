@@ -63,11 +63,13 @@ public partial class MainWindow : Window
         {
             PhotoPage.Stacking.Stop();
             Vm?.Dispose();
+            if (!App.IsWindowsEnding) Vm?.InstallUpdateAtEnd();
         };
 
         if (Vm != null)
         {
             Vm.PropertyChanged += Vm_PropertyChanged;
+            Vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.IsMenuNarrow)) Motion.To(Menu, WidthProperty, Vm.IsMenuNarrow ? 64 : 208, Motion.IsSeen(Menu) ? Motion.Base : 0, ease: Motion.EaseBoth); };
             Vm.RequestCenterOnPixel += CenterOnPixel;
             Vm.RequestShowArea += ShowArea;
             Vm.RequestSetVisiblePixelsHeight += SetVisiblePixelsHeightFromStellarium;
@@ -92,6 +94,7 @@ public partial class MainWindow : Window
 
         SphereControl.SizeChanged += (_, e) => { if (Vm != null && e.NewSize.Width > 8 && e.NewSize.Height > 8) Vm.SphereShape = e.NewSize.Height / e.NewSize.Width; };
         SphereControl.CameraMoved += (ra, dec, fov) => Vm?.OnSphereCameraMoved(ra, dec, fov);
+        SphereControl.ViewChanged += (ra, dec) => Vm?.OnSphereViewChanged(ra, dec);
         SphereControl.PanelDoubleClicked += panel =>
         {
             OpenOrSelect(panel);
@@ -108,6 +111,7 @@ public partial class MainWindow : Window
 
         ApplyToolCursor();
         Loaded += (_, _) => _ = Vm?.OpenLibraryAsync(AstroCounter.Core.Library.LibraryStore.DefaultFolder);
+        Loaded += (_, _) => _ = Vm?.BeginUpdatesAsync();
     }
 
     private void RedrawMap()
@@ -535,6 +539,7 @@ public partial class MainWindow : Window
                 diag,
                 diag);
 
+            Vm.OnFlatMapMoved(centerPxX, centerPxY);
             Vm.OnViewportMoved(centerPxX, centerPxY, visibleH, notifyStellarium);
         }
 
@@ -664,15 +669,6 @@ public partial class MainWindow : Window
 
     private void ScrollViewer_PreviewMouseMove(object sender, MouseEventArgs e)
     {
-        if (!_isPanning && Vm != null && Vm.CanvasWidth > 0 && Vm.CanvasHeight > 0)
-        {
-            Point p = e.GetPosition(Overlay);
-            if (p.X >= 0 && p.X <= Vm.CanvasWidth && p.Y >= 0 && p.Y <= Vm.CanvasHeight)
-            {
-                Vm.OnMouseMoveOnImage(p.X, p.Y);
-            }
-        }
-
         if (!_isPanning && Vm?.Tool == ScanTool.Pan) ViewerScrollViewer.Cursor = FlatMarks.Point(e.GetPosition(ViewerScrollViewer)) ? Cursors.Hand : Cursors.Arrow;
 
         if (_isPanning)
@@ -889,6 +885,11 @@ public partial class MainWindow : Window
                 Vm.ToggleSkyPanelCommand.Execute(null);
                 e.Handled = true;
             }
+        }
+        else if (e.Key == Key.M && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            Vm?.ToggleMenuCommand.Execute(null);
+            e.Handled = true;
         }
         else if (e.Key == Key.O && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {

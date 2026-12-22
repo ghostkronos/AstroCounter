@@ -168,6 +168,36 @@ public static class MosaicSkyHarmonizer
         return new MosaicHarmonizationResult(bitmaps.Count, flattenedCount, shiftedCount, refLum);
     }
 
+    /// <summary>
+    /// The light settings for a photo whose sky was evened out. A bright sky that the user made darker by hand was
+    /// darkened by the evening already; doing both would leave it black. The sky ends up as dark as the darker of the two.
+    /// </summary>
+    /// <param name="look">What the user set.</param>
+    /// <param name="skyBefore">Brightness of the sky in the photo, 0 to 255.</param>
+    /// <param name="skyAfter">The same after evening it out.</param>
+    public static PhotoLook LookAfterEvening(PhotoLook look, double skyBefore, double skyAfter)
+    {
+        if (!look.HasTone || skyBefore - skyAfter < 2.0) return look;
+        double whole = Tone(1.0), goal = Math.Max(whole, Math.Min(ImagePreprocessor.DisplayTone(skyBefore, look.Brightness, look.Exposure, look.Contrast), skyAfter));
+        if (goal - whole < 0.5) return look;
+        double less = 0.0, more = 1.0;
+        for (int i = 0; i < 24; i++)
+        {
+            double middle = (less + more) / 2;
+            if (Tone(middle) >= goal) less = middle;
+            else more = middle;
+        }
+
+        return Share(less);
+
+        PhotoLook Share(double t) => look with { Brightness = look.Brightness * t, Exposure = 1.0 + ((look.Exposure - 1.0) * t), Contrast = 1.0 + ((look.Contrast - 1.0) * t) };
+        double Tone(double t)
+        {
+            var part = Share(t);
+            return ImagePreprocessor.DisplayTone(skyAfter, part.Brightness, part.Exposure, part.Contrast);
+        }
+    }
+
     public static unsafe SkyMetrics SamplePanelSkyMetrics(SKBitmap bmp)
     {
         int w = bmp.Width;
