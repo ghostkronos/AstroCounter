@@ -516,6 +516,8 @@ public partial class MainWindow : Window
         var vm = Vm;
         if (vm?.ImageBitmap == null && (vm?.MosaicProject == null || vm.MosaicProject.Count == 0)) return;
 
+        // From here on the arrow keys move the map.
+        ViewerScrollViewer.Focus();
         bool overImage = Overlay.IsMouseOver;
 
         if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2 && vm.Tool == ScanTool.Pan)
@@ -745,6 +747,10 @@ public partial class MainWindow : Window
             if (Vm.TakeSelectedOffCommand.CanExecute(null)) Vm.TakeSelectedOffCommand.Execute(null);
             e.Handled = true;
         }
+        else if (Vm is { IsSkyPage: true } && MoveMap(e))
+        {
+            e.Handled = true;
+        }
         else if (e.Key == Key.F1)
         {
             if (Vm != null)
@@ -802,6 +808,67 @@ public partial class MainWindow : Window
         {
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
             e.Handled = true;
+        }
+    }
+
+    /// <summary>Arrows look around, + and - zoom, 0 shows everything. Lists, sliders and text boxes keep their own keys.</summary>
+    private bool MoveMap(KeyEventArgs e)
+    {
+        if (e.OriginalSource is TextBox or ComboBox or ComboBoxItem || Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift)) return false;
+        bool flat = Vm!.Is2DViewActive;
+        bool onMap = e.OriginalSource is Window or ScrollViewer or CelestialSphereControl;
+        var (right, up) = e.Key switch
+        {
+            Key.Left => (-0.15, 0.0),
+            Key.Right => (0.15, 0.0),
+            Key.Up => (0.0, 0.15),
+            Key.Down => (0.0, -0.15),
+            _ => (0.0, 0.0)
+        };
+        if (right != 0 || up != 0)
+        {
+            if (!onMap) return false;
+            if (flat)
+            {
+                ViewerScrollViewer.ScrollToHorizontalOffset(ViewerScrollViewer.HorizontalOffset + (right * ViewerScrollViewer.ViewportWidth));
+                ViewerScrollViewer.ScrollToVerticalOffset(ViewerScrollViewer.VerticalOffset - (up * ViewerScrollViewer.ViewportHeight));
+            }
+            else
+            {
+                SphereControl.LookAround(right, up);
+            }
+
+            return true;
+        }
+
+        switch (e.Key)
+        {
+            case Key.OemPlus or Key.Add:
+                ZoomBy(1.18);
+                return true;
+            case Key.OemMinus or Key.Subtract:
+                ZoomBy(1.0 / 1.18);
+                return true;
+            case Key.D0 or Key.NumPad0:
+                if (flat) FitZoom_Click(this, e);
+                else SphereControl.CenterOnActivePhoto();
+                return true;
+            default:
+                return false;
+        }
+
+        void ZoomBy(double factor)
+        {
+            if (!flat)
+            {
+                SphereControl.Zoom(1.0 / factor);
+                return;
+            }
+
+            Point middle = _lastCenterPixel;
+            SetZoom(_currentZoom * factor, updateViewport: false);
+            CenterOnPixel(middle.X, middle.Y);
+            UpdateViewport(notifyStellarium: true);
         }
     }
 

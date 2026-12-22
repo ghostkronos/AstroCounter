@@ -59,7 +59,7 @@ public class UnifiedProjectionAndPhotoManagerTests
         var panelSolved = new MosaicPanel("p_solved", "Sadr Star Field", 1920, 1080, wcs, "sadr.png", targetName: "Sadr");
 
         Assert.True(panelSolved.IsSolved);
-        Assert.Contains("Sadr", panelSolved.StatusText);
+        Assert.True(panelSolved.StatusText is "Kuğu çevresi" or "Around Swan", panelSolved.StatusText);
         Assert.Contains("20h", panelSolved.CenterCoordinatesText);
         Assert.Equal("1920 × 1080 px", panelSolved.ResolutionText);
     }

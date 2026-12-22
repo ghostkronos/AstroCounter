@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 
 /// <summary>
@@ -17,6 +18,11 @@ public readonly record struct ConstellationLine(
     CelestialCoordinates End)
 {
     public string DisplayName => CataloguePlateSolver.UseTurkishLanguage ? ConstellationNameTr : ConstellationName;
+
+    /// <summary>The name in capitals, with the Turkish İ and I where Turkish is in use.</summary>
+    public string DisplayNameInCapitals => CataloguePlateSolver.UseTurkishLanguage ? ConstellationNameTr.ToUpper(Turkish) : ConstellationName.ToUpperInvariant();
+
+    private static readonly System.Globalization.CultureInfo Turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 }
 
 /// <summary>
@@ -30,6 +36,14 @@ public static class ConstellationCatalog
 
     /// <summary>All constellation line segments across northern and southern celestial hemispheres.</summary>
     public static IReadOnlyList<ConstellationLine> Lines => _lines.Value;
+
+    /// <summary>The line of the constellation figure nearest to a place.</summary>
+    public static ConstellationLine Nearest(CelestialCoordinates at) =>
+        Lines.MinBy(l => Math.Min(at.AngularDistanceTo(l.Start), at.AngularDistanceTo(l.End)));
+
+    /// <summary>A place in words, in the language in use: "Around Swan".</summary>
+    public static string Around(CelestialCoordinates at) =>
+        CataloguePlateSolver.UseTurkishLanguage ? $"{Nearest(at).ConstellationNameTr} çevresi" : $"Around {Nearest(at).ConstellationName}";
 
     private static List<ConstellationLine> LoadEmbeddedConstellations()
     {

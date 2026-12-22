@@ -428,7 +428,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
     public bool IsNotSolved => HasPhoto && !Panel!.IsSolved;
     public bool IsSearching => Panel?.PlaceSearch == PlaceSearch.Running;
     public string PlaceStatus => !HasPhoto ? "" : IsSearching ? T("Yeri aranıyor…", "Looking for its place…")
-        : IsSolved ? (string.IsNullOrWhiteSpace(Panel!.TargetName) ? T("Yeri bulundu", "Place found") : Panel.TargetName)
+        : IsSolved ? Panel!.StatusText
         : Panel!.PlaceSearch == PlaceSearch.NotStarted ? T("Yeri henüz aranmadı", "Its place has not been looked for yet")
         : T("Yeri bulunamadı", "Place not found");
 
@@ -501,7 +501,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
             : T($"Bu alanda {_objects.Count} bilinen cisim var. Göstermek için birine tıklayın.", $"{_objects.Count} known objects are in this field. Click one to see it.");
 
     public string L_Constellations => T("Takımyıldızlar", "Constellations");
-    public string L_StarNames => T("Yıldız adları", "Star names");
+    public string L_StarNames => T("Yıldız haritası", "Star map");
     public string L_DeepSky => T("Galaksi, bulutsu ve kümeler", "Galaxies, nebulae and clusters");
     public string L_Grid => T("Koordinat ızgarası", "Coordinate grid");
     public bool WantsConstellations { get => _showConstellations; set { _showConstellations = value; RefreshLayers(); } }
@@ -829,7 +829,7 @@ public sealed class PhotoViewModel : INotifyPropertyChanged
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _app.StatusMessage = T($"⚠️ Kaydedilemedi: {ex.Message}", $"⚠️ Could not save: {ex.Message}");
+            _app.StatusMessage = T($"Kaydedilemedi: {ex.Message}", $"Could not save: {ex.Message}");
         }
     }
 

@@ -2,6 +2,17 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
+    <!-- Where the keyboard is; Windows' own dotted black line cannot be seen on a dark page -->
+    <Style x:Key="FocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-2" RadiusX="8" RadiusY="8" Stroke="#7DD3FC" StrokeThickness="2" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Observatory Core Brushes -->
     <SolidColorBrush x:Key="AccentBrush" Color="#0EA5E9"/>
     <SolidColorBrush x:Key="GreenBrush" Color="#059669"/>
@@ -59,6 +70,7 @@
 
     <!-- Custom Deep-Sky CheckBox -->
     <Style TargetType="CheckBox">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Foreground" Value="#E2E8F0"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -105,9 +117,9 @@
 
     <!-- Default Sleek Dark Slider -->
     <Style TargetType="Slider">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -169,6 +181,7 @@
 
     <!-- Animated Minimalist Observatory Button -->
     <Style x:Key="ModernButtonStyle" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Background" Value="#10192B"/>
         <Setter Property="Foreground" Value="#E2E8F0"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -256,6 +269,7 @@
 
     <!-- Animated Observatory Toggle Button -->
     <Style x:Key="ModernToggleButtonStyle" TargetType="ToggleButton">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Background" Value="#10192B"/>
         <Setter Property="Foreground" Value="#E2E8F0"/>
         <Setter Property="BorderBrush" Value="#22324D"/>
@@ -323,6 +337,7 @@
 
     <!-- Segmented Chip RadioButton Style -->
     <Style x:Key="ChipRadioStyle" TargetType="RadioButton">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Foreground" Value="#94A3B8"/>
         <Setter Property="FontSize" Value="11.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -384,9 +399,9 @@
     </Style>
 
     <Style x:Key="ConfidenceSliderStyle" TargetType="Slider">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
@@ -477,6 +492,7 @@
 
     <!-- Dark ComboBox Style -->
     <Style x:Key="DarkComboBoxStyle" TargetType="ComboBox">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Background" Value="#10192B"/>
         <Setter Property="Foreground" Value="#ECEFF4"/>
         <Setter Property="BorderBrush" Value="#22324D"/>

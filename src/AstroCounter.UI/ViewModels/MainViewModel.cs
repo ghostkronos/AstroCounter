@@ -120,60 +120,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         set => SetProperty(ref _optimalConfidenceThreshold, value);
     }
 
-    public string L_ConfidencePanelTitle => IsTurkish ? "Hassasiyet & Güven Eşiği" : "Sensitivity & Threshold";
-    public string L_ConfidencePanelToolTip => IsTurkish
-        ? "Kaç yıldızın işaretleneceğini (sönüklerden en parlaklara kadar) ve fotoğraf bazlı hassasiyeti ayarlar"
-        : "Adjusts how faint stars are detected and sets per-photo confidence sensitivity";
-    public string L_AutoConfidenceToggle => IsTurkish ? "Otomatik Hassasiyet (Format Duyarlı)" : "Auto Sensitivity (Format-Aware)";
-    public string L_AutoConfidenceDesc => IsTurkish
-        ? "Fotoğrafın gürültü seviyesine ve dosya türüne (sıkıştırılmış JPG vs kayıpsız TIFF/RAW/FITS) göre en temiz eşiği otomatik belirler."
-        : "Automatically selects the cleanest detection threshold per photo based on sky noise and file format (compressed JPG vs lossless TIFF/RAW/FITS).";
-    public string L_RecalculateAuto => IsTurkish ? "⚡ Otomatik Eşiği Yeniden Hesapla" : "⚡ Recalculate Optimal Threshold";
-    public string L_QuickPresets => IsTurkish ? "HIZLI HAZIR AYARLAR:" : "QUICK PRESETS:";
-    public string L_PerPhotoConfidenceHeader => IsTurkish ? "FOTOĞRAF BAZLI HASSASİYET:" : "PER-PHOTO SENSITIVITY:";
-    public string L_ActivePhotoLabel => IsTurkish ? "Hedef Fotoğraflar:" : "Target Photos:";
-    public string L_DragReorderHint => IsTurkish ? "Katman sırasını değiştirmek için kartları sürükleyin. Birden çok fotoğraf seçmek için Ctrl ile tıklayın." : "Drag cards to reorder layers. Click with Ctrl to select several.";
-    public string L_AnomaliesBadgeLabel => IsTurkish ? "Sıradışı / Anomali:" : "Anomalies:";
-    public string L_StackButton => IsTurkish ? "✨ Stackle" : "✨ Stack";
-    public string L_StackToolTip => IsTurkish
-        ? "Aynı yerin birden çok fotoğrafını tek, daha temiz bir fotoğrafta birleştir"
-        : "Combine several photos of the same sky into one cleaner photo";
-    public string L_SelectAllPhotosButton => IsTurkish ? "☑ Tümü" : "☑ All";
-    public string L_ClearSelectionButton => IsTurkish ? "☐ Seçimi Temizle" : "☐ Clear Selection";
-    public string L_AiModelBadge => IsTurkish ? "🧠 YOLO11n Yapay Zekâ" : "🧠 YOLO11n AI";
-    public string L_AiModelBadgeToolTip => IsTurkish
-        ? "SDSS DR16 derin uzay görüntüleriyle eğitilmiş YOLO11n ONNX modeli (DirectML GPU destekli)"
-        : "YOLO11n ONNX neural network trained on SDSS DR16 deep-sky imagery (DirectML GPU accelerated)";
+    public string L_AutoConfidenceToggle => IsTurkish ? "Kendiliğinden ayarla (önerilen)" : "Set by itself (recommended)";
+    public string L_AutoConfidenceDesc => IsTurkish ? "Ne kadar sönük yıldızların sayılacağı, her fotoğrafın kumlanmasına göre ayrı seçilir." : "How faint a star may be to count is chosen for each photo from its own noise.";
+    public string L_RecalculateAuto => IsTurkish ? "Yeniden ayarla" : "Set again";
+    public string L_ActivePhotoLabel => IsTurkish ? "Şu fotoğraflar için:" : "For these photos:";
+    public string L_DragReorderHint => IsTurkish ? "Üst üste gelen fotoğraflardan hangisinin önde duracağını, kartları sürükleyerek seçin. Birden çok fotoğraf seçmek için Ctrl ile tıklayın." : "Drag the cards to choose which of the overlapping photos is in front. Click with Ctrl to select several.";
+    public string L_AnomaliesBadgeLabel => IsTurkish ? "Haritada olmayan ışık:" : "Light not on the star map:";
+    public string L_SelectAllPhotosButton => IsTurkish ? "Tümünü seç" : "Select all";
+    public string L_ClearSelectionButton => IsTurkish ? "Seçimi bırak" : "Clear selection";
 
-    // Help Panel Localized Strings (Beginner-Friendly & v1.4.1 Updated)
-    public string L_HelpSec1Title => IsTurkish ? "🖱️ 1. Fotoğrafında Gezinme (2D & 3D Gök Kubbe)" : "🖱️ 1. Navigating Your Sky (2D & 3D Dome)";
-    public string L_HelpSec1Body => IsTurkish
-        ? "• 2D Görünüm: Sol tuşa basılı tutup sürükleyerek fotoğrafı kaydırın, fare tekerleğiyle yıldızlara istediğiniz kadar yakınlaşın.\n• 3D Gök Kubbe: Fotoğrafınızı gerçek gökyüzü küresi üzerine yerleştirir; sürükleyerek 360° etrafınıza bakabilirsiniz."
-        : "• 2D View: Left-drag to pan freely across your sky canvas and use the scroll wheel to zoom smoothly.\n• 3D Celestial Dome: Projects your photos onto an interactive 360° sky sphere—drag to look around, scroll to adjust Field of View.";
-    public string L_HelpSec2Title => IsTurkish ? "🧩 2. Çoklu Fotoğraf & Otomatik Mozaik Birleştirme" : "🧩 2. Multi-Photo Import & Seamless Mosaics";
-    public string L_HelpSec2Body => IsTurkish
-        ? "• Tek tıkla klasör veya birden çok fotoğraf sürükleyip bırakın; AstroCounter hepsini tek gökyüzü atlasında birleştirir.\n• Fotoğrafa çift tıklayarak seçebilirsiniz (Ctrl/Shift ile çoklu seçim). 'Fotoğraflar' panelinde kartları sürükleyerek üst/alt sırasını değiştirin."
-        : "• Drag & drop multiple photos or an entire folder to automatically stitch them into one seamless sky atlas.\n• Double-click any photo to select it (hold Ctrl/Shift for multi-select), or drag cards inside 'Photos' to reorder layers.";
-    public string L_HelpSec3Title => IsTurkish ? "☀ 3. Görüntü Işığı & Hassasiyet (Sönük Yıldız Ayarı)" : "☀ 3. Light Tuning & Sensitivity Controls";
-    public string L_HelpSec3Body => IsTurkish
-        ? "• Işık (☀): Yıldızları daha belirgin görmek için Parlaklık, Pozlama ve Otomatik MTF Dengeleme uygulayın (orijinal dosyanız bozulmaz).\n• Hassasiyet (⚡): Fazla gürültü varsa eşiği yükseltin; çok sönük yıldızları yakalamak istiyorsanız düşürün. Sıkıştırılmış JPEG ve kayıpsız TIFF/RAW için akıllı koruma aktiftir."
-        : "• Light (☀): Boost faint nebulosity and stars safely with Brightness, Exposure, and Auto MTF Stretch without altering your original files.\n• Sensitivity (⚡): Raise the threshold to filter camera noise, or lower it to reveal fainter stars. Smart compressed JPEG & lossless TIFF/RAW calibration runs automatically.";
-    public string L_HelpSec4Title => IsTurkish ? "✨ 4. Sayım Motorları & Odak Alanı (ROI)" : "✨ 4. Counting Engines & Focus Area (ROI)";
-    public string L_HelpSec4Body => IsTurkish
-        ? "• Hibrit Füzyon (Önerilen): Keskin yıldızlar ile yumuşak odaklı/geniş açılı gök cisimlerini DirectML yapay zekâ desteğiyle birlikte sayar.\n• Odak Alanı: Ağaç, ufuk çizgisi veya parlak şehir ışıklarını tarama dışında bırakmak için Kutu/Çokgen aracını kullanın."
-        : "• Hybrid Fusion (Recommended): Combines multi-scale astronomical photometry with DirectML AI to count both pinpoint and soft stars.\n• Focus Area: Use Box or Polygon tools to include only your target region or exclude horizon silhouettes.";
-    public string L_HelpSec5Title => IsTurkish ? "🔭 5. Gökyüzünde Eşle, Stellarium & Dışa Aktarma" : "🔭 5. Sky Matching, Stellarium & Export";
-    public string L_HelpSec5Body => IsTurkish
-        ? "• Gökyüzünde Bul: Fotoğrafınızdaki yıldız desenlerini 117k Hipparcos + Gaia/Tycho kataloğu ile eşleyerek takımyıldızları ve galaksileri işaretler.\n• Dışa Aktar (🚀): Tüm yıldız listesini CSV/JSON olarak kaydedin ya da 2D/360° yüksek çözünürlüklü gök haritası çıkarın."
-        : "• Find in Sky: Plate-solves your star pattern against 117k Hipparcos + dense Gaia/Tycho catalogs to overlay constellations and deep-sky targets.\n• Export (🚀): Export star catalogs as CSV/JSON or render high-resolution 2D mosaics and 360° panoramas.";
-    public string L_HelpSec6Title => IsTurkish ? "⌨️ 6. Pratik Kısayollar" : "⌨️ 6. Handy Shortcuts";
-    public string L_HelpSec6Body => IsTurkish
-        ? "• Ctrl + O : Fotoğraf Ekle   |   Ctrl + E : Dışa Aktar\n• F1 : Öğren   |   Ctrl + 1-4 : Sayfalar   |   F11 : Tam Ekran   |   Esc : Paneli / Çizimi Kapat"
-        : "• Ctrl + O : Add Photos   |   Ctrl + E : Export\n• F1 : Learn   |   Ctrl + 1-4 : Pages   |   F11 : Fullscreen   |   Esc : Cancel / Close Panel";
-
-    public string L_AutoConfidenceToolTip => IsTurkish
-        ? "Görselin fiziksel gürültü tabanı (knee-point) ve yapay zekâ analizine göre dinamik güven eşiğini kilitler"
-        : "Automatically locks confidence threshold based on physical noise floor knee-point and AI feedback";
+    public string L_AutoConfidenceToolTip => IsTurkish ? "Sınırı fotoğrafın kumlanmasından bulur ve buna göre sayar" : "Finds the limit from the noise of the photo and counts by it";
     private IInferenceEngine? _engine;
     private CancellationTokenSource? _analysisCts;
 
@@ -223,166 +179,78 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string LanguageButtonText => IsTurkish ? "TR | EN" : "EN | TR";
     public string L_LanguageToolTip => IsTurkish ? "Uygulama dilini değiştir (Türkçe / İngilizce)" : "Switch application language (English / Turkish)";
 
-    // Localized UI Strings (v1.4.1 — Beginner-Friendly TR & EN)
-    public string L_WindowTitle => IsTurkish
-        ? "AstroCounter v2 (önizleme) — Astrofotoğraf Yıldız Sayacı ve 3D Gök Kubbe"
-        : "AstroCounter v2 (preview) — Astrophotography Star Counter & 3D Sky Dome";
+    // Interface texts, Turkish and English
+    public string L_WindowTitle => IsTurkish ? "AstroCounter v2 (önizleme)" : "AstroCounter v2 (preview)";
     public string L_VersionBadge => IsTurkish ? "v2 önizleme" : "v2 preview";
     public string L_SplashTitle => "AstroCounter";
-    public string L_SplashSubtitle => IsTurkish
-        ? "Yıldızları Keşfet • Akıllı Sayım & 3D Gök Kubbe"
-        : "Explore the Night Sky • Smart Counting & 3D Dome";
+    public string L_SplashSubtitle => IsTurkish ? "Fotoğraflarınızdan kendi gökyüzünüz" : "Your own sky from your photos";
 
     public string L_PhotosButtonText => MosaicProject.Count > 0
         ? (IsTurkish ? $"Fotoğraflar ({MosaicProject.Count})" : $"Photos ({MosaicProject.Count})")
         : (IsTurkish ? "Fotoğraflar" : "Photos");
-    public string L_PhotosButtonToolTip => IsTurkish
-        ? "Yüklü fotoğrafları yönetin, kartları sürükleyerek sırayı değiştirin veya otomatik mozaik hizalaması yapın"
-        : "Manage imported photos, drag cards to reorder layers, or align a multi-panel sky mosaic";
-    public string L_AddPhotosButton => IsTurkish ? "＋ Foto Ekle" : "＋ Add Photos";
     public string L_AddPhotosToolTip => IsTurkish
         ? "Bilgisayarınızdan bir veya daha çok fotoğraf ekleyin (Ctrl+O)"
         : "Add one or more photos from your computer (Ctrl+O)";
-    public string L_AlignAllButton => IsTurkish ? "🔭 Tümünü Hizala" : "🔭 Align All";
-    public string L_AlignAllToolTip => IsTurkish
-        ? "Tüm fotoğrafları yıldız desenlerinden gökyüzüne yerleştirip tek mozaik atlasında birleştirir"
-        : "Plate-solves and aligns all loaded photos into one unified sky mosaic";
+    public string L_AlignAllButton => IsTurkish ? "Yerlerini yeniden bul" : "Find places again";
+    public string L_AlignAllToolTip => IsTurkish ? "Haritadaki bütün fotoğrafların yerini yıldızlardan yeniden arar" : "Looks for the place of every photo on the map again, from its stars";
     public string L_ClearAllButton => IsTurkish ? "Haritayı boşalt" : "Empty map";
     public string L_ClearAllToolTip => IsTurkish
         ? "Bütün fotoğrafları haritadan çıkarır. Fotoğraflarım'da kalırlar."
         : "Takes all photos off the map. They stay in My photos.";
-    public string L_ExportButtonToolTip => IsTurkish
-        ? "Yıldız sayım verilerini (CSV/JSON) veya yüksek çözünürlüklü 2D/360° gök haritasını kaydedin (Ctrl+E)"
-        : "Export star catalog tables (CSV/JSON) or high-res 2D & 360° sky maps (Ctrl+E)";
-    public string L_ZoomFitToolTip => IsTurkish
-        ? "Fotoğrafı ekrana sığdır"
-        : "Fit full image into viewport";
-    public string L_Zoom100ToolTip => IsTurkish
-        ? "Fotoğrafı %100 gerçek piksel boyutunda göster"
-        : "View image at 100% native pixel scale";
-    public string L_Reanalyze => IsTurkish ? "Yeniden Analiz Et" : "Re-Analyze";
-    public string L_ExportCsv => IsTurkish ? "CSV Dışa Aktar" : "Export CSV";
-    public string L_ExportImage => IsTurkish ? "Görseli Kaydet" : "Save Image";
+    public string L_ZoomFitToolTip => IsTurkish ? "Hepsini ekrana sığdır" : "Fit everything on the screen";
+    public string L_Zoom100ToolTip => IsTurkish ? "Gerçek boyutunda göster (%100)" : "Show at real size (100%)";
 
-    public string L_EngineGroup => IsTurkish ? "MOTOR" : "ENGINE";
-    public string L_HybridFusion => IsTurkish ? "🔬 Hibrit Füzyon" : "🔬 Hybrid Fusion";
-    public string L_Photometry => IsTurkish ? "Fotometri" : "Photometry";
-    public string L_Yolo => "DirectML";
-    public string L_SelectModel => IsTurkish ? "Model Seç..." : "Select Model...";
-    public string L_LightPanelButton => IsTurkish ? "Işık" : "Light";
-    public string L_LightPanelTitle => IsTurkish ? "Görüntü & Işık Ayarları" : "Display & Light Settings";
-    public string L_LightPanelToolTip => IsTurkish
-        ? "Sönük yıldızları ve bulutsuları daha net görmek için parlaklık, pozlama ve kontrastı ayarlayın"
-        : "Adjust brightness, exposure, and contrast to reveal faint stars and nebulosity";
-    public string L_HarmonizeSkyToneLabel => IsTurkish ? "Mozaik Gökyüzü Tonunu Eşitle" : "Harmonize Mosaic Sky Tone";
-    public string L_HarmonizeSkyToneToolTip => IsTurkish
-        ? "Paneller arasındaki parlak ışık kirliliği, vinyet ve pozlama farklarını otomatik eşitleyerek hem 2D hem 3D gök kubbede pürüzsüz birleşim sağlar (orijinal dosyayı değiştirmez)"
-        : "Automatically equalizes light pollution, vignetting, and exposure differences across panels for seamless 2D & 3D sky blending (non-destructive)";
-    public string L_BrightnessLabel => IsTurkish ? "Parlaklık:" : "Brightness:";
-    public string L_ExposureLabel => IsTurkish ? "Pozlama (Gama):" : "Exposure (Gamma):";
-    public string L_ContrastLabel => IsTurkish ? "Kontrast:" : "Contrast:";
-    public string L_ResetAdjustments => IsTurkish ? "↺ Ayarları Sıfırla" : "↺ Reset Defaults";
+    public string L_HybridFusion => IsTurkish ? "İkisi birlikte (önerilen)" : "Both together (recommended)";
+    public string L_Photometry => IsTurkish ? "Işık ölçümü" : "Light measuring";
+    public string L_Yolo => IsTurkish ? "Yapay zekâ" : "AI model";
+    public string L_SelectModel => IsTurkish ? "Başka model seç…" : "Choose another model…";
+    public string L_HarmonizeSkyToneLabel => IsTurkish ? "Gökyüzü renklerini eşitle" : "Even out the sky";
+    public string L_HarmonizeSkyToneToolTip => IsTurkish ? "Şehir ışığı ve pozlama yüzünden fotoğraflar arasında oluşan renk ve parlaklık farkını azaltır. Dosyalarınız değişmez." : "Reduces the differences in colour and brightness between photos that city light and exposure cause. Your files are not changed.";
 
-    public string L_ScanAreaGroup => IsTurkish ? "ODAK ALANI" : "FOCUS AREA";
     public string L_Pan => IsTurkish ? "Gezin" : "Pan";
     public string L_Rectangle => IsTurkish ? "Dikdörtgen" : "Box";
     public string L_Polygon => IsTurkish ? "Çokgen" : "Polygon";
     public string L_Exclude => IsTurkish ? "Hariç tut" : "Exclude";
     public string L_Include => IsTurkish ? "Sadece tara" : "Scan only";
     public string L_Undo => IsTurkish ? "Geri Al" : "Undo";
-    public string L_Clear => IsTurkish ? "Temizle" : "Clear";
 
-    public string L_StellariumGroup => IsTurkish ? "GÖK KUBBE / PLANETARYUM" : "CELESTIAL PLANETARIUM";
-    public string L_PlateSolveButton => IsTurkish ? "Gökyüzünde Bul" : "Find in Sky";
-    public string L_PlateSolveToolTip => IsTurkish
-        ? "Fotoğrafınızdaki yıldız desenlerini kataloglarla eşleyip gökyüzündeki gerçek konumunu, ölçeğini ve açısını bulur"
-        : "Matches your star pattern against sky catalogs to automatically pinpoint coordinates, scale, and camera roll";
-    public string L_TargetComboToolTip => IsTurkish
-        ? "Fotoğrafınızdaki bilinen takımyıldız ve derin uzay nesnelerini listeler; seçtiğiniz cisme odaklanır"
-        : "Lists known constellations and deep-sky targets inside your frame; select any target to focus directly on it";
-    public string L_TwoWaySync => IsTurkish ? "Çift Yönlü 1:1" : "Two-Way 1:1";
-    public string L_TwoWaySyncToolTip => IsTurkish
-        ? "2D fotoğraf ve 3D gök kubbe senkronize çalışır: Birini kaydırıp yakınlaştırdığınızda diğeri bire bir takip eder"
-        : "Links the 2D canvas and 3D dome bidirectionally: panning or zooming either view syncs the other 1:1";
-    public string L_SphericalGrid => IsTurkish ? "Gökyüzü Izgarası" : "Sky Coord Grid";
-    public string L_HipparcosStars => IsTurkish ? "Yıldızlar (HIP)" : "Stars (HIP)";
-    public string L_HipparcosStarsToolTip => IsTurkish
-        ? "117.955 Hipparcos yıldız kataloğunu gerçek spektral renkleri ve parlaklıklarıyla gök haritasına yansıtır"
-        : "Projects 117,955 ESA Hipparcos catalog stars with authentic spectral colors and magnitudes onto the sky";
+    public string L_TargetComboToolTip => IsTurkish ? "Fotoğrafınızdaki bilinen gök cisimleri; seçtiğinize gider" : "The known objects in your photo; choose one to go to it";
+    public string L_TwoWaySync => IsTurkish ? "Birlikte hareket et" : "Move together";
+    public string L_TwoWaySyncToolTip => IsTurkish ? "Burada ya da Stellarium'da baktığınız yer değişince diğeri de oraya döner" : "When you look somewhere else here or in Stellarium, the other one follows";
+    public string L_SphericalGrid => IsTurkish ? "Koordinat ızgarası" : "Coordinate grid";
+    public string L_HipparcosStars => IsTurkish ? "Yıldız haritası" : "Star map";
+    public string L_HipparcosStarsToolTip => IsTurkish ? "Gerçek yıldızları kendi renk ve parlaklıklarıyla arkaya çizer (Hipparcos kataloğu)" : "Draws the real stars in their own colours and brightness behind the photos (Hipparcos catalogue)";
     public string L_Constellations => IsTurkish ? "Takımyıldızlar" : "Constellations";
-    public string L_ConstellationsToolTip => IsTurkish
-        ? "Takımyıldız çizgilerini ve adlarını gökyüzü koordinatlarına göre hizalayarak gösterir"
-        : "Draws constellation stick figures and names aligned accurately to celestial coordinates";
-    public string L_DsoMarkers => IsTurkish ? "Derin Uzay (DSO)" : "Deep Sky (DSO)";
-    public string L_DsoMarkersToolTip => IsTurkish
-        ? "Messier ve NGC derin uzay nesnelerinin (galaksi, bulutsu, yıldız kümesi) işaretçilerini gösterir"
-        : "Displays markers and labels for Messier & NGC deep-sky objects (galaxies, nebulae, clusters)";
-    public string L_PhotoOpacityLabel => IsTurkish ? "Saydamlık:" : "Opacity:";
-    public string L_PhotoOpacityToolTip => IsTurkish
-        ? "Fotoğraf saydamlığını azaltarak alttaki Hipparcos yıldız haritası ve takımyıldızlarla bire bir karşılaştırın"
-        : "Lower photo opacity to compare your stars side-by-side with the underlying Hipparcos map and constellations";
-    public string L_SphericalGridToolTip => IsTurkish
-        ? "Fotoğrafın üzerine küresel RA/Dec gökyüzü koordinat ağını çizer"
-        : "Draws spherical RA/Dec equatorial coordinate grid lines over the sky";
-    public string L_AngleLabel => IsTurkish ? "Açı:" : "Angle:";
-    public string L_AngleToolTip => IsTurkish
-        ? "Fotoğraf yıldız eşleşmesine göre otomatik döner; dilerseniz buradan 0°–360° elle ayarlayabilirsiniz"
-        : "Rotates automatically to sky north after plate-solving, or adjust manually from 0° to 360°";
-    public string L_MosaicDrawerButton => IsTurkish ? "Mozaik Paneli" : "Mosaic Manager";
-    public string L_MosaicDrawerTitle => IsTurkish ? "Mozaik Kareleri Yönetimi" : "Mosaic Tiles Manager";
+    public string L_ConstellationsToolTip => IsTurkish ? "Takımyıldızların çizgilerini ve adlarını gösterir" : "Shows the lines and names of the constellations";
+    public string L_DsoMarkers => IsTurkish ? "Galaksi, bulutsu ve kümeler" : "Galaxies, nebulae and clusters";
+    public string L_DsoMarkersToolTip => IsTurkish ? "Galaksi, bulutsu ve yıldız kümelerinin yerini ve adını gösterir" : "Shows where galaxies, nebulae and star clusters are, with their names";
+    public string L_PhotoOpacityLabel => IsTurkish ? "Görünürlük:" : "Solid:";
+    public string L_PhotoOpacityToolTip => IsTurkish ? "Azaltınca arkadaki yıldız haritası görünür; fotoğrafın doğru yerde olup olmadığını böyle anlayabilirsiniz" : "Less lets the star map behind show through, which tells you whether a photo is in the right place";
+    public string L_SphericalGridToolTip => IsTurkish ? "Gökyüzünün enlem ve boylam çizgilerini gösterir" : "Shows the sky's lines of latitude and longitude";
     public string L_RemovePanel => IsTurkish ? "Haritadan çıkar (Fotoğraflarım'da kalır)" : "Take off the map (stays in My photos)";
-    public string L_TileOpacity => IsTurkish ? "Opaklık" : "Opacity";
     public string L_EmptyMosaic => IsTurkish ? "Haritada fotoğraf yok. Yukarıdaki Ekle ile koyabilirsiniz." : "No photos on the map. Put some there with Add above.";
 
-    public string L_AddToMosaic => IsTurkish ? "Mozaik Atlasına Ekle" : "Add to Mosaic";
-    public string L_AddToMosaicToolTip => IsTurkish
-        ? "Çözülen fotoğrafı mozaik gökyüzü atlasına ekler; birden çok kareyi tek panoramada birleştirebilirsiniz"
-        : "Adds the solved frame to the mosaic atlas so multiple panels stitch into one sky view";
-    public string L_ClearMosaic => IsTurkish ? "Mozaiği Sıfırla" : "Reset Mosaic";
-    public string L_FeatheredBlending => IsTurkish ? "Yumuşak Dikiş Geçişi (Feathered)" : "Feathered Alpha Blending";
-    public string L_MoveUp => IsTurkish ? "Öne Taşı" : "Move Forward";
-    public string L_MoveDown => IsTurkish ? "Arkaya Taşı" : "Move Back";
-    public string L_BringToFront => IsTurkish ? "En Öne Getir" : "Bring to Front";
-    public string L_SendToBack => IsTurkish ? "En Arkaya Gönder" : "Send to Back";
+    public string L_FeatheredBlending => IsTurkish ? "Fotoğrafların kenarlarını yumuşat" : "Soften the edges between photos";
+    public string L_MoveUp => IsTurkish ? "Öne getir" : "Move forward";
+    public string L_MoveDown => IsTurkish ? "Arkaya gönder" : "Move back";
 
-    public string L_SphereMode => IsTurkish ? "🌌 3D Gök Kubbe / Planetaryum" : "🌌 3D Celestial Dome";
-    public string L_SphereModeToolTip => IsTurkish
-        ? "Fotoğraflarınızı ve 117k Hipparcos yıldızını 360° dönebilen etkileşimli gök kubbe içinde birleştirir"
-        : "Places your astrophotographs inside an interactive 360° celestial sphere with 117k Hipparcos stars";
-    public string L_ResetAngleToolTip => IsTurkish
-        ? "Açıyı gökyüzünün doğal kuzey yönelimine sıfırla"
-        : "Reset rotation to the solved celestial north orientation";
-
-    public string L_TotalObjects => IsTurkish ? "TOPLAM NESNE" : "TOTAL OBJECTS";
-    public string L_Tier1Label => IsTurkish ? "Parlak (>10σ)" : "Bright (>10σ)";
-    public string L_Tier1ToolTip => IsTurkish
-        ? "Kademe 1: En belirgin, yüksek sinyal-gürültü oranlı parlak yıldızlar (>10σ)"
-        : "Tier 1: High-confidence prominent stars (SNR > 10σ)";
-    public string L_Tier2Label => IsTurkish ? "Orta (5-10σ)" : "Medium (5-10σ)";
-    public string L_Tier2ToolTip => IsTurkish
-        ? "Kademe 2: Net seçilen standart gök cisimleri (5–10σ)"
-        : "Tier 2: Clear standard field stars (SNR 5–10σ)";
-    public string L_Tier3Label => IsTurkish ? "Sönük (3-5σ)" : "Faint (3-5σ)";
-    public string L_Tier3ToolTip => IsTurkish
-        ? "Kademe 3: Çıplak gözle zor görülen sönük yıldızlar (3–5σ)"
-        : "Tier 3: Faint stars near the visual limit (SNR 3–5σ)";
-    public string L_Speculative => IsTurkish ? "ADAY (<3σ)" : "CANDIDATE (<3σ)";
-    public string L_SpeculativeToolTip => IsTurkish
-        ? "Arka plan gürültüsü sınırındaki çok sönük aday tespitler (<3σ)"
-        : "Ultra-faint candidates near the sky background noise floor (<3σ)";
-    public string L_ProcessingTime => IsTurkish ? "SÜRE" : "DURATION";
-    public string L_ConfidenceLabel => IsTurkish ? "Eşik:" : "Threshold:";
-    public string L_Boxes => IsTurkish ? "Kutular" : "Boxes";
-    public string L_Labels => IsTurkish ? "Etiketler" : "Labels";
-    public string L_LabelsPanelTitle => IsTurkish ? "Görünüm & Katmanlar" : "View & Layers";
-    public string L_LabelsPanelButton => IsTurkish ? "Katmanlar" : "Layers";
-    public string L_LabelsPanelToolTip => IsTurkish
-        ? "Tespit kutularını, yıldız etiketlerini, takımyıldızları ve gök haritası katmanlarını yönetin"
-        : "Toggle detection boxes, labels, constellation lines, and sky atlas overlays";
-    public string L_DetectionsCategory => IsTurkish ? "Nesne Sayımı Katmanları" : "Detection Overlays";
-    public string L_AtlasCategory => IsTurkish ? "Gökyüzü Atlası Katmanları" : "Celestial Atlas Layers";
-    public string L_CheckAll => IsTurkish ? "Tümünü Aç" : "Enable All";
-    public string L_UncheckAll => IsTurkish ? "Tümünü Kapat" : "Disable All";
+    public string L_SharedStarsToolTip => IsTurkish ? "Birden çok fotoğrafta görünen, bir kez sayılan yıldızlar" : "Stars that appear in several photos and were counted once";
+    public string L_TotalObjects => IsTurkish ? "TOPLAM YILDIZ" : "STARS IN ALL";
+    public string L_Tier1Label => IsTurkish ? "Belirgin" : "Clear";
+    public string L_Tier1ToolTip => IsTurkish ? "Gökyüzü zemininden çok net ayrılan yıldızlar (kumlanmanın 10 katından parlak)" : "Stars that stand out clearly (more than 10 times the noise)";
+    public string L_Tier2Label => IsTurkish ? "Orta" : "Medium";
+    public string L_Tier2ToolTip => IsTurkish ? "Rahatça seçilen yıldızlar (kumlanmanın 5-10 katı)" : "Stars that are easy to tell (5 to 10 times the noise)";
+    public string L_Tier3Label => IsTurkish ? "Sönük" : "Faint";
+    public string L_Tier3ToolTip => IsTurkish ? "Zor seçilen yıldızlar (kumlanmanın 3-5 katı)" : "Stars that are hard to see (3 to 5 times the noise)";
+    public string L_Speculative => IsTurkish ? "BELKİ YILDIZ" : "MAYBE STARS";
+    public string L_SpeculativeToolTip => IsTurkish ? "Kumlanmadan zor ayrılan noktalar; yıldız da olabilir, gürültü de" : "Spots that can hardly be told from noise; they may or may not be stars";
+    public string L_ConfidenceLabel => IsTurkish ? "Hassasiyet sınırı:" : "Sensitivity limit:";
+    public string L_Boxes => IsTurkish ? "Çerçeve" : "Frames";
+    public string L_Labels => IsTurkish ? "Yazı" : "Text";
+    public string L_DetectionsCategory => IsTurkish ? "Sayılan yıldızlar" : "Counted stars";
+    public string L_AtlasCategory => IsTurkish ? "Gök haritası" : "Sky map";
+    public string L_CheckAll => IsTurkish ? "Hepsini göster" : "Show all";
+    public string L_UncheckAll => IsTurkish ? "Hepsini gizle" : "Hide all";
 
     public string L_PlaceholderTitle => IsTurkish
         ? "Haritanız henüz boş"
@@ -394,16 +262,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ? "Fotoğraf seç"
         : "Choose photos";
 
-    public string L_CursorLabel => IsTurkish ? "İmleç: " : "Cursor: ";
+    public string L_CursorLabel => IsTurkish ? "İmlecin yeri: " : "Pointer at: ";
     public string L_ZoomLabel => IsTurkish ? "Yakınlaştırma: " : "Zoom: ";
     public string L_FitButton => IsTurkish ? "Sığdır" : "Fit";
 
-    public string L_Mode2D => IsTurkish ? "2D Görünüm" : "2D Canvas";
-    public string L_Mode3D => IsTurkish ? "3D Gök Kubbe" : "3D Dome";
-    public string L_TabDetection => IsTurkish ? "Nesne Sayımı" : "Object Detection";
-    public string L_TabAstrometry => IsTurkish ? "Gökyüzü Konumu" : "Astrometry";
-    public string L_TabImage => IsTurkish ? "Işık & Renk" : "Image Tuning";
-    public string L_TabMosaic => IsTurkish ? "Mozaik Atlası" : "Mosaic Atlas";
+    public string L_Mode2D => IsTurkish ? "Düz harita" : "Flat map";
+    public string L_Mode3D => IsTurkish ? "Gök küresi" : "Sky dome";
 
     public MainViewModel()
     {
@@ -426,10 +290,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _statusMessage = IsTurkish
-            ? "Analiz etmek için bir veya birden fazla astrofotoğraf sürükleyip bırakın ya da 'Fotoğraf ekle'ye tıklayın."
-            : "Drag and drop one or more astrophotographs to explore, or click 'Add photos'.";
+            ? "Bir ya da birkaç fotoğraf bırakın veya 'Fotoğraf ekle'ye basın."
+            : "Drop one or more photos, or press 'Add photos'.";
         UpdateHarmonizeStatusText();
-        _stellariumStatusText = IsTurkish ? "Canlı Senk: Bağlan" : "Live Sync: Connect";
+        _stellariumStatusText = IsTurkish ? "Stellarium'a bağlan" : "Connect to Stellarium";
 
         InitializeEngine();
 
@@ -510,18 +374,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (_lastDetectionResult != null)
         {
-            TileCountText = IsPhotometricMode
-                ? (IsTurkish ? "Fotometri - Tam Kare" : "Photometry - Full Frame")
-                : (IsTurkish ? $"{_lastDetectionResult.TileCount} Dilim" : $"{_lastDetectionResult.TileCount} Tiles");
+            TileCountText = CountedPhotosText;
         }
 
         if (!IsStellariumConnected)
         {
-            StellariumStatusText = IsTurkish ? "Canlı Senk: Bağlan" : "Live Sync: Connect";
+            StellariumStatusText = IsTurkish ? "Stellarium'a bağlan" : "Connect to Stellarium";
         }
         else
         {
-            StellariumStatusText = IsTurkish ? "Canlı Senk: Bağlı" : "Live Sync: Active";
+            StellariumStatusText = IsTurkish ? "Stellarium bağlı" : "Stellarium connected";
         }
 
         UpdateHarmonizeStatusText();
@@ -529,8 +391,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (string.IsNullOrEmpty(SelectedImagePath))
         {
             StatusMessage = IsTurkish
-                ? "Analiz etmek için bir veya birden fazla astrofotoğraf sürükleyip bırakın ya da 'Fotoğraf ekle'ye tıklayın."
-                : "Drag and drop one or more astrophotographs to explore, or click 'Add photos'.";
+                ? "Bir ya da birkaç fotoğraf bırakın veya 'Fotoğraf ekle'ye basın."
+                : "Drop one or more photos, or press 'Add photos'.";
         }
 
         // Re-populate ComboBox targets so their CommonName updates immediately
@@ -626,16 +488,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         var dialog = new OpenFileDialog
         {
-            Title = IsTurkish ? "Eğitilmiş YOLO ONNX Modeli Seç" : "Select Trained YOLO ONNX Model",
+            Title = IsTurkish ? "Yapay zekâ modeli seç" : "Choose an AI model",
             Filter = IsTurkish
-                ? "ONNX Model Dosyası (*.onnx)|*.onnx|Tüm Dosyalar (*.*)|*.*"
-                : "ONNX Model File (*.onnx)|*.onnx|All Files (*.*)|*.*"
+                ? "ONNX Model Dosyası (*.onnx)|*.onnx|Bütün dosyalar|*.*"
+                : "ONNX Model File (*.onnx)|*.onnx|All files|*.*"
         };
         if (dialog.ShowDialog() == true)
         {
             if (IsLoading)
             {
-                StatusMessage = IsTurkish ? "Analiz sürerken model değiştirilemez." : "The model cannot be changed while an analysis is running.";
+                StatusMessage = IsTurkish ? "Sayım sürerken model değiştirilemez." : "The model cannot be changed while stars are being counted.";
                 return;
             }
             _modelPath = dialog.FileName;
@@ -814,7 +676,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             var selected = MosaicProject.Panels.Where(p => p.IsSelected).ToList();
             if (selected.Count > 1)
             {
-                return IsTurkish ? $"{selected.Count} Fotoğraf Seçili" : $"{selected.Count} Photos Selected";
+                return IsTurkish ? $"{selected.Count} fotoğraf seçili" : $"{selected.Count} photos selected";
             }
             if (selected.Count == 1)
             {
@@ -823,12 +685,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (MosaicProject.Count > 0)
             {
                 return IsTurkish
-                    ? $"Tüm Fotoğraflar ({MosaicProject.Count})"
-                    : $"All Photos ({MosaicProject.Count})";
+                    ? $"Haritadaki bütün fotoğraflar ({MosaicProject.Count})"
+                    : $"All photos on the map ({MosaicProject.Count})";
             }
             return !string.IsNullOrEmpty(ImageFileName)
                 ? ImageFileName
-                : (IsTurkish ? "Fotoğraf Seçilmedi" : "No Photo Selected");
+                : (IsTurkish ? "Fotoğraf seçilmedi" : "No photo selected");
         }
     }
 
@@ -854,7 +716,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 OnPropertyChanged(nameof(ConfidencePercentText));
                 OnPropertyChanged(nameof(ConfidenceBrush));
                 OnPropertyChanged(nameof(ConfidenceStatusText));
-                OnPropertyChanged(nameof(ConfidenceButtonText));
                 ApplyLiveFilter();
             }
         }
@@ -940,10 +801,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ? $"%{(int)Math.Round(_confidenceThreshold * 100)}"
         : $"{(int)Math.Round(_confidenceThreshold * 100)}%";
 
-    public string ConfidenceButtonText => _isAutoConfidenceEnabled
-        ? (IsTurkish ? $"⚡ Oto Hassasiyet ({ConfidencePercentText})" : $"⚡ Auto Sensitivity ({ConfidencePercentText})")
-        : (IsTurkish ? $"⚡ Hassasiyet ({ConfidencePercentText})" : $"⚡ Sensitivity ({ConfidencePercentText})");
-
     private static readonly SolidColorBrush CyanConfidenceBrush = new(Color.FromRgb(0x00, 0xE5, 0xFF));
     private static readonly SolidColorBrush YellowConfidenceBrush = new(Color.FromRgb(0xFF, 0xD6, 0x00));
     private static readonly SolidColorBrush RedConfidenceBrush = new(Color.FromRgb(0xEF, 0x44, 0x44));
@@ -962,14 +819,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public string ConfidenceStatusText =>
         _confidenceThreshold < 0.15f
-            ? (IsTurkish ? "Aşırı Duyarlı / Gürültü Riski (<2.0σ)" : "Ultra-Sensitive / Noise Risk (<2.0σ)")
+            ? (IsTurkish ? "Kumlanma da sayılabilir" : "May count noise too")
             : _confidenceThreshold < 0.25f
-                ? (IsTurkish ? "Derin Alan / Çok Sönük (2.0σ–3.0σ)" : "Deep Field / Very Faint (2.0σ–3.0σ)")
+                ? (IsTurkish ? "Çok sönükler de" : "Very faint ones too")
                 : _confidenceThreshold < 0.50f
-                    ? (IsTurkish ? "Standart Astronomik Tespit (≥3.0σ)" : "Standard Astronomical Detection (≥3.0σ)")
+                    ? (IsTurkish ? "Dengeli" : "Balanced")
                     : _confidenceThreshold < 0.80f
-                        ? (IsTurkish ? "Belirgin Yıldızlar (≥5.0σ)" : "Prominent Stars (≥5.0σ)")
-                        : (IsTurkish ? "Parlak Yıldızlar (≥10.0σ)" : "Bright Stars (≥10.0σ)");
+                        ? (IsTurkish ? "Belirgin yıldızlar" : "Clear stars")
+                        : (IsTurkish ? "Yalnızca parlaklar" : "Only bright ones");
 
     public bool IsLoading
     {
@@ -994,6 +851,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         get => _statusMessage;
         internal set => SetProperty(ref _statusMessage, value);
     }
+
+    private string CountedPhotosText => MosaicProject.Count switch
+    {
+        0 or 1 => IsTurkish ? "1 fotoğraf" : "1 photo",
+        var n => IsTurkish ? $"{n} fotoğraf" : $"{n} photos"
+    };
 
     public string HardwareInfo
     {
@@ -1051,7 +914,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool HasAnomalies => _anomalyCount > 0;
-
 
     public int SpeculativeCount
     {
@@ -1209,8 +1071,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             ConfidenceThreshold = _lastDetectionResult.RecommendedConfidence;
         }
         StatusMessage = IsTurkish
-            ? $"⚡ Dinamik güven eşiği kilitlendi: %{(int)Math.Round(ConfidenceThreshold * 100)} (Format duyarlı gürültü tabanı)"
-            : $"⚡ Dynamic confidence locked: {(int)Math.Round(ConfidenceThreshold * 100)}% (Format-aware noise floor knee-point)";
+            ? $"Hassasiyet sınırı fotoğrafa göre ayarlandı: %{(int)Math.Round(ConfidenceThreshold * 100)}"
+            : $"Sensitivity limit set from the photo: {(int)Math.Round(ConfidenceThreshold * 100)}%";
     }
 
     private void ClearRegions()
@@ -1567,8 +1429,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 (int)Math.Max(0, ImageHeight));
             double mp = bounds.TotalPixels / 1_000_000.0;
             return IsTurkish
-                ? $"Tam Mozaik Piksel Alanı (1:1): {bounds.PixelWidth:N0} × {bounds.PixelHeight:N0} px ({mp:F1} MP • {Math.Max(1, bounds.ActivePanelCount)} Panel)"
-                : $"Full Mosaic Pixel Area (1:1): {bounds.PixelWidth:N0} × {bounds.PixelHeight:N0} px ({mp:F1} MP • {Math.Max(1, bounds.ActivePanelCount)} Panels)";
+                ? $"Asıl boyutta {bounds.PixelWidth:N0} × {bounds.PixelHeight:N0} piksel, {Math.Max(1, bounds.ActivePanelCount)} fotoğraf"
+                : $"{bounds.PixelWidth:N0} × {bounds.PixelHeight:N0} pixels at full size, {Math.Max(1, bounds.ActivePanelCount)} photo(s)";
         }
     }
 
@@ -1591,45 +1453,37 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public string ExportWatermarkNoticeText => IsTurkish
-        ? $"✨ Akıllı Filigran Her Zaman Açık: 'AstroCounter v1.4.1' + {TotalCount:N0} yıldız sayısı yıldızsız boş bir köşeye otomatik eklenir."
-        : $"✨ Smart Watermark Always On: 'AstroCounter v1.4.1' + {TotalCount:N0} star count placed automatically in an empty star-free corner.";
+        ? $"Boş bir köşeye küçük bir AstroCounter yazısı ve yıldız sayısı ({TotalCount:N0}) eklenir."
+        : $"A small AstroCounter mark and the star count ({TotalCount:N0}) are added in an empty corner.";
 
-    public string L_ExportPanelTitle => IsTurkish ? "Gelişmiş Dışa Aktarma & 360° Atlas" : "Advanced Export & 360° Sky Atlas";
-    public string L_ExportButton => IsTurkish ? "🚀 Dışa Aktar..." : "🚀 Export...";
-    public string L_PerformExport => IsTurkish ? "💾 Dosyayı Kaydet" : "💾 Save File";
-    public string L_ExportProjectionLabel => IsTurkish ? "Çıktı Türü:" : "Output Mode:";
-    public string L_ExportProj2D => IsTurkish ? "🖼️ 2D Tam Mozaik / Görsel" : "🖼️ 2D Full Mosaic / Canvas";
-    public string L_ExportProj360 => IsTurkish ? "🌐 360° Panoramik Gök Haritası" : "🌐 360° Panoramic Sky Map";
-    public string L_ExportFormatLabel => IsTurkish ? "Dosya Formatı:" : "Format:";
-    public string L_ExportLayersLabel => IsTurkish ? "Katmanlar & Haritalama:" : "Layers & Mapping:";
-    public string L_ExportScaleLabel => IsTurkish ? "Çözünürlük ve Piksel Alanı:" : "Resolution & Mosaic Area:";
-    public string L_FormatTiffLossless => IsTurkish ? "TIFF (Kayıpsız)" : "TIFF (Lossless)";
-    public string L_ExportBoxes => IsTurkish ? "Tespit Kutuları" : "Detection Boxes";
-    public string L_ExportLabels => IsTurkish ? "Yıldız Etiketleri" : "Star Labels";
-    public string L_ExportGrid => IsTurkish ? "Gökyüzü Izgarası (RA/Dec)" : "Sky Grid (RA/Dec)";
-    public string L_ExportConstellations => IsTurkish ? "Takımyıldızlar & HIP" : "Constellations & HIP";
-    public string L_ExportDso => IsTurkish ? "Derin Uzay (Messier/NGC)" : "Deep-Sky (Messier/NGC)";
-    public string L_ExportHarmonize => IsTurkish ? "Mozaik Gökyüzü Tonunu Eşitle" : "Harmonize Mosaic Sky Tone";
-    public string L_ExportJpgQuality => IsTurkish ? "JPEG Kalitesi:" : "JPEG Quality:";
-    public string L_ResNative => IsTurkish ? "Orijinal 1:1 (Tam Alan)" : "Native 1:1 (Full Area)";
+    public string L_PerformExport => IsTurkish ? "Dosyaya kaydet…" : "Save to a file…";
+    public string L_ExportProjectionLabel => IsTurkish ? "Ne kaydedilsin:" : "What to save:";
+    public string L_ExportProj2D => IsTurkish ? "Fotoğrafların olduğu bölge" : "The area of the photos";
+    public string L_ExportProj360 => IsTurkish ? "Bütün gökyüzü (360°)" : "The whole sky (360°)";
+    public string L_ExportFormatLabel => IsTurkish ? "Dosya türü:" : "File type:";
+    public string L_ExportLayersLabel => IsTurkish ? "Üzerine çizilsin:" : "Draw on it:";
+    public string L_ExportScaleLabel => IsTurkish ? "Boyut:" : "Size:";
+    public string L_FormatTiffLossless => IsTurkish ? "TIFF (en iyi)" : "TIFF (best)";
+    public string L_ExportBoxes => IsTurkish ? "Sayılan yıldızlar" : "Counted stars";
+    public string L_ExportLabels => IsTurkish ? "Yıldızların yazıları" : "Text at the stars";
+    public string L_ExportGrid => IsTurkish ? "Koordinat ızgarası" : "Coordinate grid";
+    public string L_ExportConstellations => IsTurkish ? "Takımyıldızlar" : "Constellations";
+    public string L_ExportDso => IsTurkish ? "Galaksi, bulutsu ve kümeler" : "Galaxies, nebulae and clusters";
+    public string L_ExportHarmonize => IsTurkish ? "Gökyüzü renklerini eşitle" : "Even out the sky";
+    public string L_ExportJpgQuality => IsTurkish ? "JPG kalitesi:" : "JPG quality:";
+    public string L_ResNative => IsTurkish ? "Asıl boyut" : "Full size";
     public string L_Res1x => "1x (2K)";
     public string L_Res2x => "2x (4K)";
     public string L_Res4K => "4K UHD";
     public string L_Res8K => "8K UHD";
-    public string L_ResCustom => IsTurkish ? "Özel Boyut (px)" : "Custom Size (px)";
+    public string L_ResCustom => IsTurkish ? "Kendim yazayım" : "Enter it myself";
     public string L_ExportCustomWidth => IsTurkish ? "Genişlik:" : "Width:";
     public string L_ExportCustomHeight => IsTurkish ? "Yükseklik:" : "Height:";
-    public string L_ExportLockAspect => IsTurkish ? "Oranı Koru" : "Lock Aspect";
-    public string L_ExportOutputSizeLabel => IsTurkish ? "Hedef Çıktı:" : "Output Size:";
-    public string L_ExportOverlayTitle => IsTurkish ? "Gök Haritası Dışa Aktarılıyor..." : "Rendering Sky Export...";
-    public string L_ExportOverlaySubtitle => IsTurkish
-        ? "Projeksiyon, kenar yumuşatma ve yıldız katmanları hazırlanıyor; pencere donmaz."
-        : "Rendering projection, feathered seams & star overlays seamlessly in the background.";
-    public string L_ExportCancelButton => IsTurkish ? "✕ İptal Et" : "✕ Cancel Export";
-    public string L_Scale1x => IsTurkish ? "1x (Orijinal / 2K)" : "1x (Original / 2K)";
-    public string L_Scale2x => IsTurkish ? "2x (Yüksek Çözünürlük / 4K)" : "2x (Super-Res / 4K)";
+    public string L_ExportLockAspect => IsTurkish ? "Oranı koru" : "Keep the shape";
+    public string L_ExportOverlayTitle => IsTurkish ? "Harita kaydediliyor…" : "Saving the map…";
+    public string L_ExportOverlaySubtitle => IsTurkish ? "Büyük haritalarda birkaç dakika sürebilir." : "Large maps can take a few minutes.";
+    public string L_ExportCancelButton => IsTurkish ? "İptal et" : "Cancel";
     public string L_Cancel => IsTurkish ? "Vazgeç" : "Cancel";
-    public string L_PanelDragHint => IsTurkish ? "Başlıktan tutup taşıyın" : "Drag header to move";
 
     public string ExportProjectionMode
     {
@@ -1673,7 +1527,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand SelectMosaicPanelCommand { get; }
     public ICommand CountMosaicAtlasCommand { get; }
     public ICommand ToggleFeatheredBlendingCommand { get; }
-
 
     private void TakeAwayPanel(object? panel, bool fromLibrary)
     {
@@ -1721,7 +1574,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     OnPropertyChanged(nameof(ConfidencePercentText));
                     OnPropertyChanged(nameof(ConfidenceBrush));
                     OnPropertyChanged(nameof(ConfidenceStatusText));
-                    OnPropertyChanged(nameof(ConfidenceButtonText));
                     _suppressConfidenceSync = false;
                 }
                 if (IsSkyPage) ApplyLiveFilter();
@@ -1758,8 +1610,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 OnPropertyChanged(nameof(UseFeatheredBlending));
                 RefreshMosaicProperties();
                 StatusMessage = value
-                    ? (IsTurkish ? "Yumuşak dikiş geçişi (feathered blending) etkinleştirildi." : "Feathered alpha blending enabled.")
-                    : (IsTurkish ? "Yumuşak dikiş geçişi kapatıldı." : "Feathered blending disabled.");
+                    ? (IsTurkish ? "Fotoğrafların kenarları yumuşatılıyor." : "The edges between photos are softened.")
+                    : (IsTurkish ? "Fotoğrafların kenarları keskin gösteriliyor." : "The edges between photos are sharp.");
             }
         }
     }
@@ -1813,7 +1665,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (MosaicProject.MoveUp(panel))
         {
             RefreshMosaicProperties();
-            StatusMessage = IsTurkish ? $"'{panel.Name}' öne taşındı (Katman #{MosaicProject.GetLayerIndex(panel)})." : $"'{panel.Name}' moved up (Layer #{MosaicProject.GetLayerIndex(panel)}).";
+            StatusMessage = IsTurkish ? $"'{panel.Name}' öne getirildi." : $"'{panel.Name}' moved forward.";
         }
     }
 
@@ -1823,7 +1675,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (MosaicProject.MoveDown(panel))
         {
             RefreshMosaicProperties();
-            StatusMessage = IsTurkish ? $"'{panel.Name}' arkaya taşındı (Katman #{MosaicProject.GetLayerIndex(panel)})." : $"'{panel.Name}' moved down (Layer #{MosaicProject.GetLayerIndex(panel)}).";
+            StatusMessage = IsTurkish ? $"'{panel.Name}' arkaya gönderildi." : $"'{panel.Name}' moved back.";
         }
     }
 
@@ -1858,8 +1710,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             RefreshMosaicProperties();
             RequestInvalidateOverlay?.Invoke();
             StatusMessage = IsTurkish
-                ? $"'{source.Name}' katmanı #{MosaicProject.GetLayerIndex(source)} sırasına taşındı."
-                : $"Moved '{source.Name}' to Layer #{MosaicProject.GetLayerIndex(source)}.";
+                ? $"'{source.Name}' {MosaicProject.GetLayerIndex(source)}. sıraya alındı."
+                : $"'{source.Name}' is now number {MosaicProject.GetLayerIndex(source)}.";
         }
     }
 
@@ -1922,7 +1774,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(ConfidencePercentText));
         OnPropertyChanged(nameof(ConfidenceBrush));
         OnPropertyChanged(nameof(ConfidenceStatusText));
-        OnPropertyChanged(nameof(ConfidenceButtonText));
         _suppressConfidenceSync = false;
 
         _displayBrightness = syncPanel.Brightness;
@@ -1964,10 +1815,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             int selCount = MosaicProject.Panels.Count(p => p.IsSelected);
             StatusMessage = selCount > 1
-                ? (IsTurkish ? $"🎯 {selCount} fotoğraf seçili." : $"🎯 {selCount} photos selected.")
+                ? (IsTurkish ? $"{selCount} fotoğraf seçili." : $"{selCount} photos selected.")
                 : (IsTurkish
-                    ? $"🎯 '{panel.Name}' seçildi (Katman #{MosaicProject.GetLayerIndex(panel)})."
-                    : $"🎯 Selected '{panel.Name}' (Layer #{MosaicProject.GetLayerIndex(panel)}).");
+                    ? $"'{panel.Name}' seçildi."
+                    : $"'{panel.Name}' selected.");
         }
 
         OnPropertyChanged(nameof(MosaicPanels));
@@ -2198,8 +2049,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsMosaicEmpty => MosaicProject.Count == 0;
     public bool HasMultipleMosaicPanels => MosaicProject.Count > 1;
     public string MosaicPanelCountText => IsTurkish
-        ? $"Mozaik: {MosaicProject.Count} Panel"
-        : $"Mosaic: {MosaicProject.Count} Panels";
+        ? $"{MosaicProject.Count} fotoğraf"
+        : $"{MosaicProject.Count} photos";
 
     public void AddOrUpdateMosaicPanel(string? filePath, int width, int height, WcsMatrix wcs, string? targetName)
     {
@@ -2261,8 +2112,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             SelectedCatalogueTarget?.CommonName);
 
         StatusMessage = IsTurkish
-            ? $"'{Path.GetFileNameWithoutExtension(SelectedImagePath) ?? "Panel"}' mozaik atlasına eklendi (Toplam panel: {MosaicProject.Count})."
-            : $"Added to mosaic atlas (Total panels: {MosaicProject.Count}).";
+            ? $"'{Path.GetFileNameWithoutExtension(SelectedImagePath) ?? "Fotoğraf"}' haritaya eklendi."
+            : "Added to the map.";
     }
 
     private CancellationTokenSource? _importCts;
@@ -2272,8 +2123,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (!IsExporting) return false;
         StatusMessage = IsTurkish
-            ? "Dışa aktarma sürüyor; bitmesini bekleyin ya da iptal edin."
-            : "An export is running; wait for it or cancel it first.";
+            ? "Harita kaydediliyor; bitmesini bekleyin ya da iptal edin."
+            : "The map is being saved; wait for it or cancel it first.";
         return true;
     }
 
@@ -2352,7 +2203,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     target.IsAutoConfidenceEnabled = value;
                 }
                 _suppressConfidenceSync = wasSuppressed;
-                OnPropertyChanged(nameof(ConfidenceButtonText));
                 if (value && _lastDetectionResult != null)
                 {
                     ExecuteApplyAutoConfidence();
@@ -2383,8 +2233,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         get => string.IsNullOrEmpty(_harmonizeSkyStatusText)
             ? (IsTurkish
-                ? (_isHarmonizeSkyToneEnabled ? "Otomatik Gökyüzü Tonu Eşitleme: Aktif" : "Eşitleme Kapalı (Ham Paneller)")
-                : (_isHarmonizeSkyToneEnabled ? "Auto Sky-Tone Harmonize: Active" : "Harmonization Off (Raw Panels)"))
+                ? (_isHarmonizeSkyToneEnabled ? "Açık" : "Kapalı")
+                : (_isHarmonizeSkyToneEnabled ? "On" : "Off"))
             : _harmonizeSkyStatusText;
         private set => SetProperty(ref _harmonizeSkyStatusText, value);
     }
@@ -2393,7 +2243,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (!_isHarmonizeSkyToneEnabled)
         {
-            HarmonizeSkyStatusText = IsTurkish ? "Eşitleme Kapalı (Ham Paneller)" : "Harmonization Off (Raw Panels)";
+            HarmonizeSkyStatusText = IsTurkish ? "Kapalı" : "Off";
             return;
         }
 
@@ -2402,14 +2252,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             int adjusted = Math.Max(r.PedestalShiftedPanels, r.FlattenedPanels);
             HarmonizeSkyStatusText = IsTurkish
-                ? $"Aktif ({r.PanelsAnalyzed} panel • {adjusted} ton eşitlendi)"
-                : $"Active ({r.PanelsAnalyzed} panels • {adjusted} equalized)";
+                ? adjusted == 0 ? "Fotoğraflar zaten birbirine yakın" : $"{adjusted} fotoğraf eşitlendi"
+                : adjusted == 0 ? "The photos are already alike" : $"Evened out {adjusted} of {r.PanelsAnalyzed} photos";
         }
         else
         {
             HarmonizeSkyStatusText = IsTurkish
-                ? "Otomatik Gökyüzü Tonu Eşitleme: Aktif"
-                : "Auto Sky-Tone Harmonize: Active";
+                ? "Açık"
+                : "On";
         }
     }
 
@@ -2768,8 +2618,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _formatBadgeIcon = "⚠️";
             _formatBadgeText = IsTurkish ? $"Sıkıştırılmış {ext.ToUpperInvariant().TrimStart('.')}" : $"Compressed {ext.ToUpperInvariant().TrimStart('.')}";
             _formatWarningToolTip = IsTurkish
-                ? $"Sıkıştırılmış format ({ext.ToUpperInvariant()}): Bloklama ve DCT sıkıştırma artefaktları sönük yıldız tespit doğruluğunu ve fotometrik duyarlılığı etkileyebilir. Bilimsel hassasiyet için 16-bit TIFF veya FITS önerilir."
-                : $"Compressed format ({ext.ToUpperInvariant()}): Lossy compression artifacts may affect faint star detection and photometric accuracy. 16-bit TIFF or FITS is recommended for scientific precision.";
+                ? $"Bu dosya küçültülmek için sıkıştırılmış; en sönük yıldızlar kaybolmuş olabilir. Varsa kameranın ham dosyası (DNG gibi) ya da TIFF daha iyi sonuç verir."
+                : $"This file was compressed to make it small; the faintest stars may be lost. The raw file of the camera (such as DNG) or a TIFF gives better results.";
             _formatBadgeBackground = new SolidColorBrush(Color.FromRgb(0x2D, 0x1B, 0x04));
             _formatBadgeBorder = new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x06));
             _formatBadgeForeground = new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24));
@@ -2779,8 +2629,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _formatBadgeIcon = "✨";
             _formatBadgeText = IsTurkish ? $"Kayıpsız {ext.ToUpperInvariant().TrimStart('.')}" : $"Lossless {ext.ToUpperInvariant().TrimStart('.')}";
             _formatWarningToolTip = IsTurkish
-                ? $"Kayıpsız Astronomik Format ({ext.ToUpperInvariant()}): Maksimum piksel doğruluğu ve doğrusal fotometrik duyarlılık."
-                : $"Lossless Astronomical Format ({ext.ToUpperInvariant()}): Maximum pixel fidelity and linear photometric accuracy.";
+                ? $"Bu dosya türü görüntüyü olduğu gibi saklar; sönük yıldızlar için iyidir."
+                : $"This kind of file keeps the picture as it is, which is good for faint stars.";
             _formatBadgeBackground = new SolidColorBrush(Color.FromRgb(0x06, 0x2A, 0x1F));
             _formatBadgeBorder = new SolidColorBrush(Color.FromRgb(0x05, 0x96, 0x69));
             _formatBadgeForeground = new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99));
@@ -2817,12 +2667,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             ApplyDisplayAdjustments();
 
             StatusMessage = IsTurkish
-                ? $"Görsel yüklendi: {Path.GetFileName(filePath)} ({ImageWidth}x{ImageHeight})"
-                : $"Image loaded: {Path.GetFileName(filePath)} ({ImageWidth}x{ImageHeight})";
+                ? $"{Path.GetFileName(filePath)} açıldı ({ImageWidth}x{ImageHeight})."
+                : $"Opened {Path.GetFileName(filePath)} ({ImageWidth}x{ImageHeight}).";
         }
         catch (Exception ex)
         {
-            StatusMessage = IsTurkish ? $"Görsel yüklenirken hata: {ex.Message}" : $"Error loading image: {ex.Message}";
+            StatusMessage = IsTurkish ? $"Fotoğraf açılamadı: {ex.Message}" : $"The photo could not be opened: {ex.Message}";
         }
     }
 
@@ -2883,15 +2733,15 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ProgressValue = 0;
         StatusMessage = IsHybridFusionMode
             ? (IsTurkish
-                ? "🔬 Hibrit Füzyon: Fotometri + Yapay Zekâ analizi yapılıyor..."
-                : "🔬 Hybrid Fusion: Photometry + Deep Learning analysis running...")
+                ? "Yıldızlar sayılıyor…"
+                : "Counting the stars…")
             : (IsPhotometricMode
                 ? (IsTurkish
-                    ? "Astronomik fotometri: 2D arka plan modelleniyor ve yıldızlar aranıyor..."
-                    : "Astronomical photometry: modeling 2D background and extracting star centroids...")
+                    ? "Yıldızlar sayılıyor…"
+                    : "Counting the stars…")
                 : (IsTurkish
-                    ? "YOLO SAHI: Görüntü 640x640 dilimleniyor ve model çıkarımı yapılıyor..."
-                    : "YOLO SAHI: slicing image into 640x640 tiles and running inference..."));
+                    ? "Yıldızlar sayılıyor…"
+                    : "Counting the stars…"));
 
         var progress = new Progress<float>(percent =>
         {
@@ -2900,10 +2750,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             ProgressValue = percent * 100.0;
             int pct = (int)(percent * 100);
             StatusMessage = IsHybridFusionMode
-                ? (IsTurkish ? $"🔬 Füzyon analizi: %{pct}" : $"🔬 Fusion analysis: {pct}%")
+                ? (IsTurkish ? $"Yıldızlar sayılıyor: %{pct}" : $"Counting the stars: {pct}%")
                 : (IsPhotometricMode
-                    ? (IsTurkish ? $"Fotometrik analiz: %{pct}" : $"Photometric analysis: {pct}%")
-                    : (IsTurkish ? $"Dilimler işleniyor: %{pct}" : $"Processing tiles: {pct}%"));
+                    ? (IsTurkish ? $"Yıldızlar sayılıyor: %{pct}" : $"Counting the stars: {pct}%")
+                    : (IsTurkish ? $"Yıldızlar sayılıyor: %{pct}" : $"Counting the stars: {pct}%"));
         });
 
         try
@@ -2922,8 +2772,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             ProgressValue = 40.0;
             StatusMessage = IsTurkish
-                ? $"🔬 [Aşama 3/3 - Yıldız Sayımı] {MosaicProject.Count} fotoğraftaki binlerce yıldız tam çözünürlükte sayılıyor ve tekilleştiriliyor..."
-                : $"🔬 [Stage 3/3 - Star Counting] Counting & deduplicating thousands of stars across {MosaicProject.Count} photos at full resolution...";
+                ? $"{MosaicProject.Count} fotoğraftaki yıldızlar sayılıyor…"
+                : $"Counting the stars in {MosaicProject.Count} photos…";
             await Task.Yield();
 
             var mosaicProgress = new Progress<MosaicCountingProgress>(p =>
@@ -2931,8 +2781,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 if (token.IsCancellationRequested) return;
                 ProgressValue = 40.0 + (p.OverallPercent * 60.0);
                 StatusMessage = IsTurkish
-                    ? $"⭐ [Aşama 3/3 - Yıldız Sayımı {p.CompletedPanels}/{p.TotalPanels}] {p.CurrentPanelName} — {p.TotalRawStars:N0} ham yıldız tespit edildi..."
-                    : $"⭐ [Stage 3/3 - Star Counting {p.CompletedPanels}/{p.TotalPanels}] {p.CurrentPanelName} — {p.TotalRawStars:N0} raw stars detected...";
+                    ? $"Yıldızlar sayılıyor ({p.CompletedPanels}/{p.TotalPanels}): {p.CurrentPanelName}, şimdiye kadar {p.TotalRawStars:N0}"
+                    : $"Counting the stars ({p.CompletedPanels}/{p.TotalPanels}): {p.CurrentPanelName}, {p.TotalRawStars:N0} so far";
             });
 
             try
@@ -2986,17 +2836,16 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     OnPropertyChanged(nameof(ConfidencePercentText));
                     OnPropertyChanged(nameof(ConfidenceBrush));
                     OnPropertyChanged(nameof(ConfidenceStatusText));
-                    OnPropertyChanged(nameof(ConfidenceButtonText));
                     _suppressConfidenceSync = false;
                 }
                 ProcessingTimeText = $"{mosaicResult.ElapsedTime.TotalSeconds:F1} s";
-                TileCountText = IsTurkish ? $"{MosaicProject.Count} Panel" : $"{MosaicProject.Count} Panels";
+                TileCountText = CountedPhotosText;
 
                 ApplyLiveFilter();
 
                 StatusMessage = IsTurkish
-                    ? $"🌌 Mozaik tamamlandı! {MosaicProject.Count} panelde {TotalCount:N0} benzersiz gök cismi sayıldı ({mosaicResult.OverlapDetectionsCount:N0} örtüşme birleştirildi, {ProcessingTimeText})."
-                    : $"🌌 Mosaic completed! Counted {TotalCount:N0} unique objects across {MosaicProject.Count} panels ({mosaicResult.OverlapDetectionsCount:N0} overlaps merged, {ProcessingTimeText}).";
+                    ? $"{MosaicProject.Count} fotoğrafta {TotalCount:N0} yıldız sayıldı. Birden çok fotoğrafta görünen {mosaicResult.OverlapDetectionsCount:N0} yıldız bir kez sayıldı ({ProcessingTimeText})."
+                    : $"Counted {TotalCount:N0} stars in {MosaicProject.Count} photos. {mosaicResult.OverlapDetectionsCount:N0} that appear in several photos were counted once ({ProcessingTimeText}).";
 
                 int unsolvedCount = MosaicProject.Panels.Count(p => p.IsVisible && !p.IsSolved);
                 if (unsolvedCount > 0)
@@ -3009,7 +2858,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                StatusMessage = IsTurkish ? $"Mozaik analiz hatası: {ex.Message}" : $"Mosaic analysis error: {ex.Message}";
+                StatusMessage = IsTurkish ? $"Yıldızlar sayılamadı: {ex.Message}" : $"The stars could not be counted: {ex.Message}";
             }
             finally
             {
@@ -3085,20 +2934,17 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 OnPropertyChanged(nameof(ConfidencePercentText));
                 OnPropertyChanged(nameof(ConfidenceBrush));
                 OnPropertyChanged(nameof(ConfidenceStatusText));
-                OnPropertyChanged(nameof(ConfidenceButtonText));
                 _suppressConfidenceSync = false;
             }
             ProcessingTimeText = $"{result.ElapsedTime.TotalMilliseconds:F0} ms";
-            TileCountText = IsPhotometricMode
-                ? (IsTurkish ? "Fotometri - Tam Kare" : "Photometry - Full Frame")
-                : (IsTurkish ? $"{result.TileCount} Dilim" : $"{result.TileCount} Tiles");
+            TileCountText = CountedPhotosText;
 
             ReprojectDetectionResultForActiveProjection();
             ApplyLiveFilter();
 
             StatusMessage = IsTurkish
-                ? $"Tamamlandı! {TotalCount} obje tespit edildi ({ProcessingTimeText})."
-                : $"Completed! {TotalCount} objects detected ({ProcessingTimeText}).";
+                ? $"{TotalCount:N0} yıldız sayıldı ({ProcessingTimeText})."
+                : $"Counted {TotalCount:N0} stars ({ProcessingTimeText}).";
         }
         catch (OperationCanceledException)
         {
@@ -3106,7 +2952,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = IsTurkish ? $"Analiz hatası: {ex.Message}" : $"Analysis error: {ex.Message}";
+            StatusMessage = IsTurkish ? $"Yıldızlar sayılamadı: {ex.Message}" : $"The stars could not be counted: {ex.Message}";
         }
         finally
         {
@@ -3322,8 +3168,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _importCts = new CancellationTokenSource();
         var importToken = _importCts.Token;
         StatusMessage = IsTurkish
-            ? $"🌌 {valid.Count} fotoğraf yükleniyor ve hazırlanıyor..."
-            : $"🌌 Loading {valid.Count} photos...";
+            ? $"{valid.Count} fotoğraf açılıyor…"
+            : $"Opening {valid.Count} photos…";
 
         try
         {
@@ -3361,8 +3207,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 string firstErr = decodedItems.FirstOrDefault(x => !string.IsNullOrEmpty(x.Error))?.Error ?? "Bilinmeyen hata";
                 StatusMessage = IsTurkish
-                    ? $"⚠️ Fotoğraflar içe aktarılamadı ({firstErr})."
-                    : $"⚠️ Failed to import photos ({firstErr}).";
+                    ? $"Fotoğraflar açılamadı ({firstErr})."
+                    : $"The photos could not be opened ({firstErr}).";
                 return;
             }
 
@@ -3407,8 +3253,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (failedCount > 0)
             {
                 StatusMessage = IsTurkish
-                    ? $"⚠️ {successItems.Count} fotoğraf yüklendi, {failedCount} dosya okunamadığı için atlandı."
-                    : $"⚠️ Loaded {successItems.Count} photos; skipped {failedCount} unreadable files.";
+                    ? $"{successItems.Count} fotoğraf eklendi, okunamayan {failedCount} dosya atlandı."
+                    : $"Added {successItems.Count} photos; skipped {failedCount} files that could not be read.";
             }
 
         if (newlyAdded.Count > 0)
@@ -3437,8 +3283,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 int done = Interlocked.Increment(ref solvedCount);
                 ProgressValue = 5.0 + ((double)done / newlyAdded.Count) * 35.0;
                 StatusMessage = IsTurkish
-                    ? $"🔭 [Aşama 1/3 - Astrometri {done}/{newlyAdded.Count}] '{panel.Name}' çözüldü"
-                    : $"🔭 [Stage 1/3 - Astrometry {done}/{newlyAdded.Count}] Solved '{panel.Name}'";
+                    ? $"Yeri aranıyor ({done}/{newlyAdded.Count}): '{panel.Name}'"
+                    : $"Looking for places ({done}/{newlyAdded.Count}): '{panel.Name}'";
             }
             catch { }
             finally
@@ -3467,8 +3313,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             foreach (var panel in unsolvedPanels)
             {
                 StatusMessage = IsTurkish
-                    ? $"🔗 [Aşama 2/3 - Mozaik Kenetleme] '{panel.Name}' komşu karelerle ortak yıldızlardan hizalanıyor..."
-                    : $"🔗 [Stage 2/3 - Mosaic Alignment] Aligning '{panel.Name}' against solved neighbor panels via shared stars...";
+                    ? $"'{panel.Name}' komşu fotoğraflara göre yerleştiriliyor…"
+                    : $"Placing '{panel.Name}' next to its neighbours…";
                 await Task.Yield();
                 importToken.ThrowIfCancellationRequested();
                 try
@@ -3550,8 +3396,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         catch (Exception ex)
         {
             StatusMessage = IsTurkish
-                ? $"⚠️ Toplu içe aktarma hatası: {ex.Message}"
-                : $"⚠️ Batch import error: {ex.Message}";
+                ? $"Fotoğraflar eklenemedi: {ex.Message}"
+                : $"The photos could not be added: {ex.Message}";
         }
         finally
         {
@@ -3585,8 +3431,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             Title = IsTurkish ? "Fotoğraf ekle" : "Add photos",
             Multiselect = true,
             Filter = IsTurkish
-                ? "Desteklenen Görseller (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|Tüm Dosyalar (*.*)|*.*"
-                : "Supported Images (*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng)|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|All Files (*.*)|*.*"
+                ? "Fotoğraflar|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|Bütün dosyalar|*.*"
+                : "Photos|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.fits;*.fit;*.fts;*.dng|All files|*.*"
         };
 
         if (dialog.ShowDialog() == true && dialog.FileNames.Length > 0)
@@ -3607,7 +3453,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = IsTurkish ? $"Plate solving hatası: {ex.Message}" : $"Plate solving error: {ex.Message}";
+            StatusMessage = IsTurkish ? $"Yeri aranırken hata oluştu: {ex.Message}" : $"Looking for its place failed: {ex.Message}";
         }
         finally
         {
@@ -3656,8 +3502,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (bmp != null)
             {
                 StatusMessage = IsTurkish
-                    ? $"⭐ [Aşama 2/3 - Yıldız Çıkarımı] '{panel.Name}' ({panel.Width}x{panel.Height} px) üzerindeki binlerce yıldız taranıyor..."
-                    : $"⭐ [Stage 2/3 - Star Extraction] Extracting thousands of stars in '{panel.Name}' ({panel.Width}x{panel.Height} px)...";
+                    ? $"'{panel.Name}' fotoğrafındaki yıldızlar aranıyor…"
+                    : $"Looking for the stars in '{panel.Name}'…";
                 await Task.Yield();
                 detectedStars = await Task.Run(() => PhotometricStarFinder.DetectStarsFast(
                     bmp,
@@ -3711,8 +3557,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             p.PlaceSearch = PlaceSearch.Running;
 
             StatusMessage = IsTurkish
-                ? $"🔭 [{i + 1}/{MosaicProject.Count}] '{p.Name}' plate solving..."
-                : $"🔭 [{i + 1}/{MosaicProject.Count}] Plate solving '{p.Name}'...";
+                ? $"Yeri aranıyor ({i + 1}/{MosaicProject.Count}): '{p.Name}'"
+                : $"Looking for places ({i + 1}/{MosaicProject.Count}): '{p.Name}'";
 
             try
             {
@@ -3737,8 +3583,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             foreach (var p in unsolvedPanels)
             {
                 StatusMessage = IsTurkish
-                    ? $"🔗 [Aşama 2/3 - Mozaik Kenetleme] '{p.Name}' komşu karelerle ortak yıldızlardan hizalanıyor..."
-                    : $"🔗 [Stage 2/3 - Mosaic Alignment] Aligning '{p.Name}' against solved neighbor panels via shared stars...";
+                    ? $"'{p.Name}' komşu fotoğraflara göre yerleştiriliyor…"
+                    : $"Placing '{p.Name}' next to its neighbours…";
                 await Task.Yield();
                 try
                 {
@@ -3769,8 +3615,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             try
             {
                 StatusMessage = IsTurkish
-                    ? $"Mozaik paneli çözümleniyor: {Path.GetFileName(path)}..."
-                    : $"Solving mosaic panel: {Path.GetFileName(path)}...";
+                    ? $"Yeri aranıyor: {Path.GetFileName(path)}"
+                    : $"Looking for its place: {Path.GetFileName(path)}";
 
                 using var skBmp = ImagePreprocessor.LoadImage(path);
                 int w = skBmp.Width;
@@ -3841,8 +3687,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         StatusMessage = IsTurkish
-            ? $"{count} yeni mozaik paneli başarıyla küreye eklendi (Toplam panel: {MosaicProject.Count})."
-            : $"{count} mosaic panels added to celestial sphere (Total panels: {MosaicProject.Count}).";
+            ? $"{count} fotoğraf haritaya eklendi."
+            : $"{count} photos added to the map.";
 
         if (count > 0)
         {
@@ -3886,7 +3732,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    StatusMessage = IsTurkish ? $"⚠️ CSV kaydedilemedi: {ex.Message}" : $"⚠️ Could not save CSV: {ex.Message}";
+                    StatusMessage = IsTurkish ? $"CSV kaydedilemedi: {ex.Message}" : $"Could not save CSV: {ex.Message}";
                     return;
                 }
                 StatusMessage = IsTurkish ? $"CSV kaydedildi: {Path.GetFileName(sfd.FileName)}" : $"CSV saved: {Path.GetFileName(sfd.FileName)}";
@@ -3910,7 +3756,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    StatusMessage = IsTurkish ? $"⚠️ JSON kaydedilemedi: {ex.Message}" : $"⚠️ Could not save JSON: {ex.Message}";
+                    StatusMessage = IsTurkish ? $"JSON kaydedilemedi: {ex.Message}" : $"Could not save JSON: {ex.Message}";
                     return;
                 }
                 StatusMessage = IsTurkish ? $"JSON kaydedildi: {Path.GetFileName(sfd.FileName)}" : $"JSON saved: {Path.GetFileName(sfd.FileName)}";
@@ -3924,7 +3770,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         var imgSfd = new SaveFileDialog
         {
             Title = IsTurkish ? $"{fmt} Olarak Kaydet" : $"Save as {fmt}",
-            Filter = $"{fmt} (*.{ext})|*.{ext}|All Files (*.*)|*.*",
+            Filter = $"{fmt} (*.{ext})|*.{ext}|All files|*.*",
             FileName = $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss}.{ext}"
         };
 
@@ -3942,12 +3788,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         var activeMask = _activeEquirectangularProjection == null ? _mask : null;
         var activeProject = MosaicProject;
 
-        string kind = IsExportPanorama360 ? (IsTurkish ? "360° Panoramik" : "360° Panorama") : (IsTurkish ? "2D Mozaik" : "2D Mosaic");
+        string kind = IsExportPanorama360 ? (IsTurkish ? "bütün gökyüzü" : "whole sky") : (IsTurkish ? "harita" : "map");
         await RunImageExportAsync(fmt, ExportTargetResolutionText,
             (progress, ct) => ResultExporter.ExportAdvancedImage(sourceImg, filtered, targetPath, cfg, activeWcs, activeMask, activeProject, progress, ct),
             IsTurkish
-                ? $"✅ {fmt} ({kind} • {ExportTargetResolutionText}) kaydedildi: {Path.GetFileName(targetPath)}"
-                : $"✅ {fmt} ({kind} • {ExportTargetResolutionText}) saved: {Path.GetFileName(targetPath)}");
+                ? $"{fmt} ({kind} • {ExportTargetResolutionText}) kaydedildi: {Path.GetFileName(targetPath)}"
+                : $"{fmt} ({kind} • {ExportTargetResolutionText}) saved: {Path.GetFileName(targetPath)}");
     }
 
     /// <summary>Writes a picture in the background behind the progress screen, where it can be cancelled.</summary>
@@ -3961,7 +3807,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
         IsExporting = true;
         ExportProgressValue = 3;
-        ExportProgressStage = IsTurkish ? "Dışa aktarma başlatılıyor..." : "Starting export...";
+        ExportProgressStage = IsTurkish ? "Hazırlanıyor…" : "Getting ready…";
         ExportProgressDetail = detail;
 
         var progress = new Progress<AstroCounter.Core.Export.ExportProgress>(p =>
@@ -3973,12 +3819,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             ExportProgressStage = p.StageKey switch
             {
-                "load" => IsTurkish ? "Paneller ve ton ayarları hazırlanıyor..." : "Preparing panels & tone adjustments...",
-                "render" => IsTurkish ? "Yüksek çözünürlüklü projeksiyon oluşturuluyor..." : "Rendering high-resolution sky projection...",
-                "overlays" => IsTurkish ? "Yıldızlar ve gökyüzü katmanları işleniyor..." : "Drawing detected stars & sky overlays...",
-                "watermark" => IsTurkish ? "Yıldızsız boş köşeye filigran yerleştiriliyor..." : "Placing watermark in empty star-free corner...",
-                "encode" => IsTurkish ? $"{fmt} dosyası kaydediliyor..." : $"Writing {fmt} image file...",
-                "done" => IsTurkish ? "Tamamlandı!" : "Export complete!",
+                "load" => IsTurkish ? "Fotoğraflar hazırlanıyor…" : "Preparing the photos…",
+                "render" => IsTurkish ? "Harita çiziliyor…" : "Drawing the map…",
+                "overlays" => IsTurkish ? "Yıldızlar ve işaretler çiziliyor…" : "Drawing stars and marks…",
+                "watermark" => IsTurkish ? "AstroCounter yazısı ekleniyor…" : "Adding the AstroCounter mark…",
+                "encode" => IsTurkish ? $"Dosya yazılıyor…" : $"Writing the file…",
+                "done" => IsTurkish ? "Bitti" : "Done",
                 _ => ExportProgressStage
             };
         });
@@ -3990,11 +3836,11 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = IsTurkish ? "Dışa aktarma iptal edildi." : "Export cancelled by user.";
+            StatusMessage = IsTurkish ? "Kaydetme iptal edildi." : "Saving was cancelled.";
         }
         catch (Exception ex)
         {
-            StatusMessage = IsTurkish ? $"Dışa aktarma hatası: {ex.Message}" : $"Export error: {ex.Message}";
+            StatusMessage = IsTurkish ? $"Kaydedilemedi: {ex.Message}" : $"Could not save: {ex.Message}";
         }
         finally
         {
@@ -4184,10 +4030,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public string TargetComboPlaceholderText =>
         _availableTargetsInPhoto.Count > 0
-            ? (IsTurkish ? $"Fotoğraftaki Cisimler ({_availableTargetsInPhoto.Count})" : $"Objects in Frame ({_availableTargetsInPhoto.Count})")
+            ? (IsTurkish ? $"Gök cisimleri ({_availableTargetsInPhoto.Count})" : $"Sky objects ({_availableTargetsInPhoto.Count})")
             : (CurrentWcs == null
-                ? (IsTurkish ? "🔭 Cisimler (Önce Gökyüzünü Eşle)" : "🔭 Targets (Solve Sky First)")
-                : (IsTurkish ? "Kadrajda Katalog Cismi Yok" : "No Catalog Objects in Frame"));
+                ? (IsTurkish ? "Gök cisimleri (yeri bulunmuş fotoğraf yok)" : "Sky objects (no photo has a place yet)")
+                : (IsTurkish ? "Bilinen gök cismi yok" : "No known objects here"));
 
     public CataloguePlateSolver.AstronomicalTarget? SelectedCatalogueTarget
     {
@@ -4499,8 +4345,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 ? $"{target.CommonName} — Fotoğraftaki Konum: X={px:F0}, Y={py:F0} px (FOV: {targetFovDeg:F1}°)"
                 : $"{target.CommonName} — Position in Image: X={px:F0}, Y={py:F0} px (FOV: {targetFovDeg:F1}°)";
             StatusMessage = IsTurkish
-                ? $"'{target.CommonName}' üzerine odaklandı (X:{px:F0}, Y:{py:F0} px)."
-                : $"Centered on '{target.CommonName}' (X:{px:F0}, Y:{py:F0} px).";
+                ? $"'{target.CommonName}' gösteriliyor."
+                : $"Showing '{target.CommonName}'.";
 
             if (IsStellariumConnected)
             {
@@ -4518,7 +4364,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception ex)
         {
-            StatusMessage = IsTurkish ? $"Hedefe gidilemedi: {ex.Message}" : $"Could not go to target: {ex.Message}";
+            StatusMessage = IsTurkish ? $"Oraya gidilemedi: {ex.Message}" : $"Could not go there: {ex.Message}";
         }
     }
 
@@ -4688,7 +4534,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             _stellariumPollTimer.Stop();
             IsStellariumConnected = false;
-            StellariumStatusText = IsTurkish ? "Canlı Senk: Bağlan" : "Live Sync: Connect";
+            StellariumStatusText = IsTurkish ? "Stellarium'a bağlan" : "Connect to Stellarium";
             StatusMessage = IsTurkish ? "Stellarium bağlantısı kesildi." : "Stellarium disconnected.";
             return;
         }
@@ -4703,8 +4549,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (exe != null)
             {
                 StatusMessage = IsTurkish
-                    ? "Stellarium pencereli modda başlatılıyor, lütfen bekleyin..."
-                    : "Launching Stellarium in windowed mode, please wait...";
+                    ? "Stellarium açılıyor, lütfen bekleyin…"
+                    : "Starting Stellarium, please wait…";
                 bool launched = StellariumLauncher.LaunchWindowed(exe);
                 if (launched)
                 {
@@ -4722,7 +4568,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (ok)
         {
             IsStellariumConnected = true;
-            StellariumStatusText = IsTurkish ? "Canlı Senk: Bağlı" : "Live Sync: Active";
+            StellariumStatusText = IsTurkish ? "Stellarium bağlı" : "Stellarium connected";
             _stellariumPollTimer.Start();
 
             // Ensure windowed mode, dark sky, and paused clock via API
@@ -4731,15 +4577,15 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (_currentWcs != null || IsSphereModeActive)
             {
                 StatusMessage = IsTurkish
-                    ? "Canlı gök senkronizasyonuna bağlandı. 1:1 odaklanılıyor..."
-                    : "Connected to live sky sync. Synchronizing 1:1...";
+                    ? "Stellarium bağlandı; aynı yere bakılıyor…"
+                    : "Stellarium is connected; turning to the same place…";
                 await SyncCurrentCenterToStellariumAsync();
             }
             else if (!string.IsNullOrEmpty(SelectedImagePath))
             {
                 StatusMessage = IsTurkish
-                    ? "Canlı gök senkronizasyonuna bağlandı. Görsel 1:1 eşitleniyor..."
-                    : "Connected to live sky sync. Solving and synchronizing image 1:1...";
+                    ? "Stellarium bağlandı; fotoğrafın yeri aranıyor…"
+                    : "Stellarium is connected; looking for the place of the photo…";
                 await ExecutePlateSolveAsync();
             }
             else
@@ -4750,17 +4596,17 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     ApplyStellariumSkyAngle(status.SkyRollAngleDegrees);
                 }
                 StatusMessage = IsTurkish
-                    ? "Canlı gök senkronizasyonu aktif. Çift yönlü 1:1 eşitleme devrede."
-                    : "Live sky synchronization active. Bidirectional 1:1 synchronization enabled.";
+                    ? "Stellarium bağlı. İkisi birlikte hareket ediyor."
+                    : "Stellarium is connected. The two move together.";
             }
         }
         else
         {
             IsStellariumConnected = false;
-            StellariumStatusText = IsTurkish ? "Canlı Senk: Çevrimdışı" : "Live Sync: Offline";
+            StellariumStatusText = IsTurkish ? "Stellarium bulunamadı" : "Stellarium not found";
             StatusMessage = IsTurkish
-                ? "Harici planetaryum gök sunucusu bulunamadı veya açılamadı! Lütfen sunucu eklentisinin açık olduğundan (Port 8090) emin olun."
-                : "External celestial planetarium server was not found or could not be reached (Port 8090).";
+                ? "Stellarium bulunamadı ya da açılamadı. Kuruluysa içindeki 'Uzaktan Kontrol' eklentisinin açık olduğuna bakın (kapı 8090)."
+                : "Stellarium was not found or could not be reached. If it is installed, check that its 'Remote Control' plugin is on (port 8090).";
         }
     }
 
@@ -4780,7 +4626,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (string.IsNullOrEmpty(SelectedImagePath) || ImageWidth <= 0 || ImageHeight <= 0)
         {
-            StatusMessage = IsTurkish ? "Lütfen önce bir görsel yükleyin." : "Please load an image first.";
+            StatusMessage = IsTurkish ? "Önce bir fotoğraf ekleyin." : "Add a photo first.";
             return;
         }
 
@@ -4788,8 +4634,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             IsPlateSolving = true;
             StatusMessage = IsTurkish
-                ? "Fotoğraftaki yıldız konumları analiz ediliyor (RANSAC Üçgen Eşleme)..."
-                : "Analyzing star positions in the image (RANSAC Triangle Matching)...";
+                ? "Fotoğrafın gökyüzündeki yeri aranıyor…"
+                : "Looking for the place of the photo in the sky…";
 
             var previousPanel = MosaicProject.Panels.FirstOrDefault(p =>
                 !string.IsNullOrEmpty(p.FilePath) &&
@@ -4905,18 +4751,18 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
                 SolvedCoordinatesText = $"{coords.FormatRa()}  {coords.FormatDec()}";
                 TargetDetailsText = IsTurkish
-                    ? $"{result.TargetName} ({result.MatchedStarCount} yıldız eşleşti, Kadrajda {AvailableTargetsInPhoto.Count} gök cismi bulundu, FOV: {result.Wcs!.FovWidthDegrees:F1}°x{result.Wcs!.FovHeightDegrees:F1}°)"
-                    : $"{result.TargetName} ({result.MatchedStarCount} stars matched, {AvailableTargetsInPhoto.Count} catalog objects in frame, FOV: {result.Wcs!.FovWidthDegrees:F1}°x{result.Wcs!.FovHeightDegrees:F1}°)";
+                    ? $"{result.TargetName} ({result.MatchedStarCount} yıldız eşleşti, bilinen {AvailableTargetsInPhoto.Count} gök cismi var)"
+                    : $"{result.TargetName} ({result.MatchedStarCount} stars matched, {AvailableTargetsInPhoto.Count} known objects)";
                 
                 if (!string.IsNullOrEmpty(result.WarningMessage))
                 {
-                    StatusMessage = $"⚠️ {result.WarningMessage}";
+                    StatusMessage = $"{result.WarningMessage}";
                 }
                 else
                 {
                     StatusMessage = IsTurkish
-                        ? $"Yıldızlardan çözümlendi: {TargetDetailsText}"
-                        : $"Solved from star pattern: {TargetDetailsText}";
+                        ? $"Yeri bulundu: {TargetDetailsText}"
+                        : $"Its place was found: {TargetDetailsText}";
                 }
 
                 if (IsStellariumConnected)
@@ -4941,14 +4787,14 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     CurrentWcs = null;
                     SolvedCoordinatesText = IsTurkish ? "Eşleşme Yok" : "No Match";
                 }
-                DiagnosticWarningText = result.DiagnosticReason ?? (IsTurkish ? "Yıldız üçgen deseni katalogda bulunamadı." : "Star triangle pattern not found in catalog.");
+                DiagnosticWarningText = result.DiagnosticReason ?? (IsTurkish ? "Fotoğraftaki yıldızlar yıldız haritasıyla eşleşmedi." : "The stars in the photo did not match the star map.");
                 TargetDetailsText = DiagnosticWarningText;
-                StatusMessage = $"⚠️ {DiagnosticWarningText}";
+                StatusMessage = $"{DiagnosticWarningText}";
             }
         }
         catch (Exception ex)
         {
-            StatusMessage = IsTurkish ? $"Plate solving hatası: {ex.Message}" : $"Plate solving error: {ex.Message}";
+            StatusMessage = IsTurkish ? $"Yeri aranırken hata oluştu: {ex.Message}" : $"Looking for its place failed: {ex.Message}";
         }
         finally
         {
@@ -4994,12 +4840,12 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 ApplyStellariumSkyAngle(status.SkyRollAngleDegrees);
             }
             StatusMessage = IsTurkish
-                ? $"Gök kubbe görsel merkezine, büyüklüğüne ({fov:F1}°) ve açısına 1:1 odaklandı."
-                : $"Celestial dome synchronized 1:1 to image center, FOV ({fov:F1}°), and roll angle.";
+                ? "Gök küresi fotoğrafa döndürüldü."
+                : "The sky dome was turned to the photo.";
         }
         catch (Exception ex)
         {
-            StatusMessage = IsTurkish ? $"Gök kubbe eşitleme hatası: {ex.Message}" : $"Celestial sync error: {ex.Message}";
+            StatusMessage = IsTurkish ? $"Gök küresi döndürülemedi: {ex.Message}" : $"The sky dome could not be turned: {ex.Message}";
         }
     }
 
@@ -5027,6 +4873,4 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }
-
-
 

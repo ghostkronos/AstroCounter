@@ -297,14 +297,7 @@ public class CelestialSphereControl : Grid
     private readonly TextBlock _hudObjectsInFrame;
     private readonly Button _centerPhotoBtn;
 
-    private double _currentNudgeStep = 0.05;
-    private bool _suppressCameraAutoCenter;
     private bool _isUserCameraActive;
-    private double _cumulativeNudgeRa;
-    private double _cumulativeNudgeDec;
-    private double _cumulativeNudgeRot;
-    private double _cumulativeScaleMult = 1.0;
-    private WcsMatrix? _originalUnnudgedWcs;
 
     public CelestialSphereControl()
     {
@@ -420,7 +413,7 @@ public class CelestialSphereControl : Grid
         });
         _hudTitle = new TextBlock
         {
-            Text = CataloguePlateSolver.UseTurkishLanguage ? "🌌 3D GÖK KUBBE PLANETARYUM" : "🌌 3D CELESTIAL DOME PLANETARIUM",
+            Text = CataloguePlateSolver.UseTurkishLanguage ? "Gök küresi: içeriden bakış" : "Sky dome: seen from inside",
             Foreground = new SolidColorBrush(Color.FromRgb(56, 189, 248)),
             FontWeight = FontWeights.Bold,
             FontSize = 12.5,
@@ -440,7 +433,7 @@ public class CelestialSphereControl : Grid
 
         _hudPanelsInfo = new TextBlock
         {
-            Text = CataloguePlateSolver.UseTurkishLanguage ? "Kubbeye Giydirilen: 0 Panel" : "Projected Panels: 0",
+            Text = CataloguePlateSolver.UseTurkishLanguage ? "Yeri bilinen fotoğraf yok" : "No photo with a known place",
             Foreground = new SolidColorBrush(Color.FromRgb(168, 85, 247)),
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
@@ -481,7 +474,7 @@ public class CelestialSphereControl : Grid
 
         _centerPhotoBtn = new Button
         {
-            Content = CataloguePlateSolver.UseTurkishLanguage ? "🎯 Fotoğrafa Odaklan" : "🎯 Focus on Photo",
+            Content = CataloguePlateSolver.UseTurkishLanguage ? "Fotoğrafa dön" : "Go to the photo",
             Background = new SolidColorBrush(Color.FromArgb(225, 13, 22, 42)),
             Foreground = new SolidColorBrush(Color.FromRgb(125, 211, 252)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(130, 56, 189, 248)),
@@ -491,7 +484,7 @@ public class CelestialSphereControl : Grid
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 4, 0),
             Cursor = Cursors.Hand,
-            ToolTip = CataloguePlateSolver.UseTurkishLanguage ? "Kamerayı seçili fotoğrafın gökyüzündeki merkezine odaklar" : "Centers the 3D camera directly on the active photo",
+            ToolTip = CataloguePlateSolver.UseTurkishLanguage ? "Seçili fotoğrafın olduğu yere bakar" : "Looks at the place of the selected photo",
             Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
                 Color = Colors.Black,
@@ -534,7 +527,7 @@ public class CelestialSphereControl : Grid
         };
         _hudNavHints = new TextBlock
         {
-            Text = "🖱️ Sol Tık + Sürükle: 3D Küreyi Döndür   |   📜 Fare Tekerleği: Yakınlaştır / Uzaklaştır",
+            Text = "Sürükle: döndür   ·   Tekerlek: yakınlaş   ·   Tık: seç   ·   Çift tık: aç",
             Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)),
             FontSize = 11
         };
@@ -564,248 +557,38 @@ public class CelestialSphereControl : Grid
         UpdateCameraVectors();
     }
 
-    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    /// <summary>Turns the view by a part of what is seen: positive looks further right and up.</summary>
+    public void LookAround(double right, double up)
     {
-        base.OnPreviewKeyDown(e);
-        if (CurrentWcs == null) return;
-
-        double step = _currentNudgeStep;
-        bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
-        bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-
-        if (shift)
-        {
-            if (e.Key == Key.Left) { NudgeAlignment(-step, 0, 1.0, 0); e.Handled = true; }
-            else if (e.Key == Key.Right) { NudgeAlignment(step, 0, 1.0, 0); e.Handled = true; }
-            else if (e.Key == Key.Up) { NudgeAlignment(0, step, 1.0, 0); e.Handled = true; }
-            else if (e.Key == Key.Down) { NudgeAlignment(0, -step, 1.0, 0); e.Handled = true; }
-        }
-        else if (ctrl)
-        {
-            if (e.Key == Key.Left) { NudgeAlignment(0, 0, 1.0, -0.25); e.Handled = true; }
-            else if (e.Key == Key.Right) { NudgeAlignment(0, 0, 1.0, 0.25); e.Handled = true; }
-            else if (e.Key == Key.Up) { NudgeAlignment(0, 0, 1.005, 0); e.Handled = true; }
-            else if (e.Key == Key.Down) { NudgeAlignment(0, 0, 0.995, 0); e.Handled = true; }
-        }
-        else if (e.Key == Key.M || e.Key == Key.F)
-        {
-            NudgeAlignment(0, 0, 1.0, 0, toggleFlip: !CurrentWcs.IsFlippedHorizontally);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.L)
-        {
-            ExecuteAutoLockAsync();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.None)
-        {
-            ResetAlignment();
-            e.Handled = true;
-        }
+        _isUserCameraActive = true;
+        double span = IsGlobeView ? 90.0 : CameraFov;
+        double cosDec = IsGlobeView ? 1.0 : Math.Max(0.05, Math.Cos(CameraDec * (Math.PI / 180.0)));
+        CameraRa = ((CameraRa + (right * span / cosDec)) % 360.0 + 360.0) % 360.0;
+        CameraDec = Math.Clamp(CameraDec + (up * span), -89.0, 89.0);
+        UpdateCameraVectors();
+        CameraMoved?.Invoke(CameraRa, CameraDec, CameraFov);
     }
 
-    private static Button CreateHudButton(string content, string toolTip, Action onClick, Brush? bg = null, Brush? fg = null, Thickness? margin = null)
+    /// <summary>A factor below 1 comes closer.</summary>
+    public void Zoom(double factor)
     {
-        var btn = new Button
-        {
-            Content = content,
-            ToolTip = toolTip,
-            Background = bg ?? new SolidColorBrush(Color.FromArgb(220, 30, 41, 59)),
-            Foreground = fg ?? new SolidColorBrush(Color.FromRgb(226, 232, 240)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(140, 56, 189, 248)),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(7, 3, 7, 3),
-            FontSize = 10.5,
-            FontWeight = FontWeights.SemiBold,
-            Margin = margin ?? new Thickness(2, 2, 2, 2),
-            Cursor = Cursors.Hand
-        };
-        btn.Click += (s, e) => onClick();
-        return btn;
-    }
-
-    public void NudgeAlignment(double deltaRaDeg, double deltaDecDeg, double scaleMult, double deltaRotDeg, bool? toggleFlip = null)
-    {
-        if (CurrentWcs == null) return;
-        _originalUnnudgedWcs ??= CurrentWcs;
-
-        _cumulativeNudgeRa += deltaRaDeg;
-        _cumulativeNudgeDec += deltaDecDeg;
-        _cumulativeNudgeRot += deltaRotDeg;
-        _cumulativeScaleMult *= scaleMult;
-
-        _suppressCameraAutoCenter = true;
-        try
-        {
-            var updatedWcs = CurrentWcs.WithAdjustment(deltaRaDeg, deltaDecDeg, scaleMult, deltaRotDeg, toggleFlip);
-            SetOwnWcs(updatedWcs);
-            if (MosaicPanels != null && MosaicPanels.Count(p => p.IsVisible) <= 1)
-            {
-                foreach (var p in MosaicPanels)
-                {
-                    if (!string.IsNullOrEmpty(ActiveFilePath) && string.Equals(p.FilePath, ActiveFilePath, StringComparison.OrdinalIgnoreCase))
-                    {
-                        p.Wcs = updatedWcs;
-                    }
-                }
-            }
-            RebuildPhotoMeshes();
-            _overlayCanvas.InvalidateVisual();
-            UpdateAlignmentHud();
-        }
-        finally
-        {
-            _suppressCameraAutoCenter = false;
-        }
-    }
-
-    public void ResetAlignment()
-    {
-        if (_originalUnnudgedWcs != null)
-        {
-            _suppressCameraAutoCenter = true;
-            try
-            {
-                SetOwnWcs(_originalUnnudgedWcs);
-                _cumulativeNudgeRa = 0;
-                _cumulativeNudgeDec = 0;
-                _cumulativeNudgeRot = 0;
-                _cumulativeScaleMult = 1.0;
-                RebuildPhotoMeshes();
-                _overlayCanvas.InvalidateVisual();
-                UpdateAlignmentHud();
-            }
-            finally
-            {
-                _suppressCameraAutoCenter = false;
-            }
-        }
-    }
-
-    private void UpdateAlignmentHud()
-    {
-    }
-
-    private async void ExecuteAutoLockAsync()
-    {
-        if (CurrentWcs == null) return;
-
-        var bmp = ActiveImageBitmap;
-        if (bmp == null) return;
-
-        try
-        {
-            var wcsSnapshot = CurrentWcs;
-            string? pathSnapshot = ActiveFilePath;
-
-            // The on-screen bitmap is often a downscaled preview; refine against the full-size photo when possible.
-            bool fromFile = !string.IsNullOrEmpty(pathSnapshot) && System.IO.File.Exists(pathSnapshot);
-            var lum = fromFile ? null : BuildLuminanceFromBitmapSource(bmp);
-            if (!fromFile && (lum == null || bmp.PixelWidth != wcsSnapshot.ImageWidth)) return;
-
-            var (refined, report) = await System.Threading.Tasks.Task.Run(() =>
-            {
-                var refWcs = fromFile
-                    ? CatalogLockRefiner.Refine(pathSnapshot!, wcsSnapshot, out var fileReport)
-                    : CatalogLockRefiner.Refine(lum!, wcsSnapshot, out fileReport);
-                return (refWcs, fileReport);
-            });
-
-            // Drop the result if the photo or its solution changed while refining.
-            if (report != null && ReferenceEquals(CurrentWcs, wcsSnapshot) && ActiveFilePath == pathSnapshot && !ReferenceEquals(refined, wcsSnapshot))
-            {
-                _suppressCameraAutoCenter = true;
-                try
-                {
-                    SetOwnWcs(refined);
-                    if (MosaicPanels != null && MosaicPanels.Count(p => p.IsVisible) <= 1)
-                    {
-                        foreach (var p in MosaicPanels)
-                        {
-                            if (!string.IsNullOrEmpty(ActiveFilePath) && string.Equals(p.FilePath, ActiveFilePath, StringComparison.OrdinalIgnoreCase))
-                            {
-                                p.Wcs = refined;
-                            }
-                        }
-                    }
-                    RebuildPhotoMeshes();
-                    _overlayCanvas.InvalidateVisual();
-                }
-                finally
-                {
-                    _suppressCameraAutoCenter = false;
-                }
-            }
-        }
-        catch { }
-    }
-
-    private static CatalogLockRefiner.LuminanceImage? BuildLuminanceFromBitmapSource(BitmapSource src)
-    {
-        if (src == null || src.PixelWidth < 16 || src.PixelHeight < 16) return null;
-        int w = src.PixelWidth;
-        int h = src.PixelHeight;
-
-        FormatConvertedBitmap converted = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
-        converted.Freeze();
-        int stride = w * 4;
-        byte[] pixels = new byte[h * stride];
-        converted.CopyPixels(pixels, stride, 0);
-
-        byte[] lumData = new byte[w * h];
-        for (int y = 0; y < h; y++)
-        {
-            int row = y * stride;
-            int o = y * w;
-            for (int x = 0; x < w; x++)
-            {
-                int i = row + (x * 4);
-                byte b = pixels[i];
-                byte g = pixels[i + 1];
-                byte r = pixels[i + 2];
-                lumData[o + x] = (byte)Math.Min(255, (int)((0.299 * r) + (0.587 * g) + (0.114 * b) + 0.5));
-            }
-        }
-        return new CatalogLockRefiner.LuminanceImage(lumData, w, h, 1.0);
-    }
-
-    private bool _settingOwnWcs;
-
-    /// <summary>Changes the shown WCS without replacing the view model's binding with a local value.</summary>
-    private void SetOwnWcs(WcsMatrix? wcs)
-    {
-        _settingOwnWcs = true;
-        try
-        {
-            SetCurrentValue(CurrentWcsProperty, wcs);
-        }
-        finally
-        {
-            _settingOwnWcs = false;
-        }
+        _isUserCameraActive = true;
+        if (IsGlobeView) GlobeDistance = Math.Clamp(GlobeDistance * factor, 110.0, 500.0);
+        else CameraFov = Math.Clamp(CameraFov * factor, 2.0, 100.0);
+        UpdateCameraVectors();
+        CameraMoved?.Invoke(CameraRa, CameraDec, CameraFov);
     }
 
     private static void OnWcsOrPanelsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is CelestialSphereControl csc)
         {
-            if (e.Property == CurrentWcsProperty && !csc._settingOwnWcs)
-            {
-                // A new solution or photo: earlier nudges and their reset point no longer apply.
-                csc._originalUnnudgedWcs = null;
-                csc._cumulativeNudgeRa = 0;
-                csc._cumulativeNudgeDec = 0;
-                csc._cumulativeNudgeRot = 0;
-                csc._cumulativeScaleMult = 1.0;
-            }
-
             csc.RebuildPhotoMeshes();
             // Preserve user camera state on panel selection or property updates (v1.3.2 / Target 4)
-            if (!csc._suppressCameraAutoCenter && !csc._isUserCameraActive)
+            if (!csc._isUserCameraActive)
             {
                 csc.CenterOnActivePhoto();
             }
-            csc.UpdateAlignmentHud();
         }
     }
 
@@ -823,7 +606,6 @@ public class CelestialSphereControl : Grid
         {
             // Refresh 3D panel materials in place while strictly preserving current camera azimuth/elevation/FOV
             csc.RebuildPhotoMeshes();
-            csc.UpdateAlignmentHud();
         }
     }
 
@@ -895,8 +677,8 @@ public class CelestialSphereControl : Grid
         }
         if (_centerPhotoBtn != null)
         {
-            _centerPhotoBtn.Content = tr ? "🎯 Fotoğrafa Odaklan" : "🎯 Focus on Photo";
-            _centerPhotoBtn.ToolTip = tr ? "Kamerayı seçili fotoğrafın gökyüzündeki merkezine odaklar" : "Centers the 3D camera directly on the active photo";
+            _centerPhotoBtn.Content = tr ? "Fotoğrafa dön" : "Go to the photo";
+            _centerPhotoBtn.ToolTip = tr ? "Seçili fotoğrafın olduğu yere bakar" : "Looks at the place of the selected photo";
         }
         UpdateNavHints();
         UpdateCameraVectors();
@@ -913,14 +695,14 @@ public class CelestialSphereControl : Grid
             if (tr)
             {
                 _hudNavHints.Text = IsGlobeView
-                    ? "🖱️ Sol Tık + Sürükle: 3D Küreyi Döndür   |   📜 Fare Tekerleği: Yaklaş / Uzaklaş   |   🖱️ Tık: Seç, Çift Tık: Aç"
-                    : "🖱️ Sol Tık + Sürükle: Gök Kubbede Dolaş   |   📜 Fare Tekerleği: Görüş Alanı (FOV)   |   🖱️ Tık: Seç, Çift Tık: Aç";
+                    ? "Sürükle: döndür   ·   Tekerlek: yakınlaş   ·   Tık: seç   ·   Çift tık: aç"
+                    : "Sürükle: gökyüzünde gez   ·   Tekerlek: yakınlaş   ·   Tık: seç   ·   Çift tık: aç";
             }
             else
             {
                 _hudNavHints.Text = IsGlobeView
-                    ? "🖱️ Left Drag: Rotate 3D Globe   |   📜 Mouse Wheel: Zoom Distance   |   🖱️ Click: Select, Double-Click: Open"
-                    : "🖱️ Left Drag: Pan Celestial Dome   |   📜 Mouse Wheel: Field of View (FOV)   |   🖱️ Click: Select, Double-Click: Open";
+                    ? "Drag: turn   ·   Wheel: zoom   ·   Click: select   ·   Double-click: open"
+                    : "Drag: look around   ·   Wheel: zoom   ·   Click: select   ·   Double-click: open";
             }
         }
         if (_hudTitle != null)
@@ -928,14 +710,14 @@ public class CelestialSphereControl : Grid
             if (tr)
             {
                 _hudTitle.Text = IsGlobeView
-                    ? "🌐 3D GÖK KÜRESİ"
-                    : "🌌 3D GÖK KUBBE PLANETARYUM";
+                    ? "Gök küresi: dışarıdan bakış"
+                    : "Gök küresi: içeriden bakış";
             }
             else
             {
                 _hudTitle.Text = IsGlobeView
-                    ? "🌐 3D CELESTIAL GLOBE"
-                    : "🌌 3D CELESTIAL DOME PLANETARIUM";
+                    ? "Sky dome: seen from outside"
+                    : "Sky dome: seen from inside";
             }
         }
     }
@@ -968,8 +750,8 @@ public class CelestialSphereControl : Grid
             _camera.FieldOfView = 45.0;
 
             _hudCoordinates.Text = tr
-                ? $"🌐 Dış Gök Küresi | Merkez: RA {coord.FormatRa()} ({CameraRa:F1}°) · Dec {coord.FormatDec()} · Mesafe {GlobeDistance:F0}"
-                : $"🌐 Outer Globe | Center: RA {coord.FormatRa()} ({CameraRa:F1}°) · Dec {coord.FormatDec()} · Dist {GlobeDistance:F0}";
+                ? $"Bakılan yer: RA {coord.FormatRa()} · Dec {coord.FormatDec()}"
+                : $"Looking at: RA {coord.FormatRa()} · Dec {coord.FormatDec()}";
         }
         else
         {
@@ -980,8 +762,8 @@ public class CelestialSphereControl : Grid
             _camera.FieldOfView = CameraFov;
 
             _hudCoordinates.Text = tr
-                ? $"🌌 İç Gök Kubbe | Merkez: RA {coord.FormatRa()} ({CameraRa:F1}°) · Dec {coord.FormatDec()} · FOV {CameraFov:F1}°"
-                : $"🌌 Inner Dome | Center: RA {coord.FormatRa()} ({CameraRa:F1}°) · Dec {coord.FormatDec()} · FOV {CameraFov:F1}°";
+                ? $"Bakılan yer: RA {coord.FormatRa()} · Dec {coord.FormatDec()} · {CameraFov:F0}° genişlik"
+                : $"Looking at: RA {coord.FormatRa()} · Dec {coord.FormatDec()} · {CameraFov:F0}° wide";
         }
 
         UpdateProjectionTransform();
@@ -1008,7 +790,7 @@ public class CelestialSphereControl : Grid
         if (inFrame.Count > 0)
         {
             _hudObjectsInFrame.Visibility = Visibility.Visible;
-            _hudObjectsInFrame.Text = (CataloguePlateSolver.UseTurkishLanguage ? "🔭 Alandaki Objeler: " : "🔭 Objects in Frame: ") + string.Join(", ", inFrame);
+            _hudObjectsInFrame.Text = (CataloguePlateSolver.UseTurkishLanguage ? "Burada: " : "Here: ") + string.Join(", ", inFrame);
         }
         else
         {
@@ -1023,8 +805,8 @@ public class CelestialSphereControl : Grid
         {
             _hudDetections.Visibility = Visibility.Visible;
             _hudDetections.Text = CataloguePlateSolver.UseTurkishLanguage
-                ? $"⭐ Sayılan Nesne: {TotalCount:N0} (Parlak: {Tier1Count} · Orta: {Tier2Count} · Sönük: {Tier3Count})"
-                : $"⭐ Counted: {TotalCount:N0} Objects (Bright: {Tier1Count} · Mid: {Tier2Count} · Faint: {Tier3Count})";
+                ? $"{TotalCount:N0} yıldız sayıldı (belirgin {Tier1Count:N0} · orta {Tier2Count:N0} · sönük {Tier3Count:N0})"
+                : $"{TotalCount:N0} stars counted (clear {Tier1Count:N0} · medium {Tier2Count:N0} · faint {Tier3Count:N0})";
         }
         else
         {
@@ -1256,14 +1038,14 @@ public class CelestialSphereControl : Grid
         if (CataloguePlateSolver.UseTurkishLanguage)
         {
             _hudPanelsInfo.Text = renderedCount > 1
-                ? $"Kubbeye Giydirilen: {renderedCount} Panel Birleştirildi"
-                : (renderedCount == 1 ? "Kubbeye Giydirilen: 1 Panel Yerleştirildi" : "Kubbeye Giydirilen: 0 Panel");
+                ? $"{renderedCount} fotoğraf"
+                : (renderedCount == 1 ? "1 fotoğraf" : "Yeri bilinen fotoğraf yok");
         }
         else
         {
             _hudPanelsInfo.Text = renderedCount > 1
-                ? $"Projected: {renderedCount} Panels Stitched"
-                : (renderedCount == 1 ? "Projected: 1 Panel Placed" : "Projected: 0 Panels");
+                ? $"{renderedCount} photos"
+                : (renderedCount == 1 ? "1 photo" : "No photo with a known place");
         }
 
         _overlayCanvas.InvalidateVisual();
@@ -1412,22 +1194,7 @@ public class CelestialSphereControl : Grid
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
-        _isUserCameraActive = true;
-        double factor = e.Delta > 0 ? 0.85 : 1.18;
-
-        if (IsGlobeView)
-        {
-            // Zoom distance to 3D globe
-            GlobeDistance = Math.Clamp(GlobeDistance * factor, 110.0, 500.0);
-        }
-        else
-        {
-            // Zoom field of view in dome
-            CameraFov = Math.Clamp(CameraFov * factor, 2.0, 100.0);
-        }
-
-        UpdateCameraVectors();
-        CameraMoved?.Invoke(CameraRa, CameraDec, CameraFov);
+        Zoom(e.Delta > 0 ? 0.85 : 1.18);
     }
 
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
@@ -1607,6 +1374,7 @@ public class CelestialSphereControl : Grid
             if (w <= 0 || h <= 0) return;
 
             _owner.UpdateProjectionTransform();
+            _labels.Clear();
 
             if (_owner.ShowSphericalGrid)
             {
@@ -1691,6 +1459,20 @@ public class CelestialSphereControl : Grid
             }
         }
 
+        // Names already written in this picture. One that would cover another is left out; coming closer makes room for it.
+        private readonly List<Rect> _labels = [];
+
+        private bool HasRoom(Rect label)
+        {
+            foreach (var other in _labels)
+            {
+                if (other.IntersectsWith(label)) return false;
+            }
+
+            _labels.Add(label);
+            return true;
+        }
+
         private void DrawConstellations(DrawingContext dc, double w, double h)
         {
             var pen = new Pen(ConstellationPenBrush, 1.4)
@@ -1719,10 +1501,11 @@ public class CelestialSphereControl : Grid
                         if (mx >= 40 && mx <= w - 40 && my >= 40 && my <= h - 40)
                         {
                             labeled.Add(line.ConstellationName);
-                            var ft = new FormattedText(line.DisplayName.ToUpperInvariant(), CultureInfo.InvariantCulture,
+                            var ft = new FormattedText(line.DisplayNameInCapitals, CultureInfo.InvariantCulture,
                                 FlowDirection.LeftToRight, typeface, 11.5, ConstellationTextBrush, dpi);
 
                             var rect = new Rect(mx - (ft.Width * 0.5) - 4, my - (ft.Height * 0.5) - 2, ft.Width + 8, ft.Height + 4);
+                            if (!HasRoom(rect)) continue;
                             dc.DrawRoundedRectangle(BadgeBackground, null, rect, 3, 3);
                             dc.DrawText(ft, new Point(mx - (ft.Width * 0.5), my - (ft.Height * 0.5)));
                         }
@@ -1765,13 +1548,15 @@ public class CelestialSphereControl : Grid
 
                 dc.DrawEllipse(brush, null, new Point(sx, sy), radius, radius);
 
-                if (s.Mag <= 2.8 || (_owner.CameraFov < 15.0 && s.Mag <= 4.5))
+                if (_owner.CameraFov < 15.0 && s.Mag <= 4.5)
                 {
                     string txt = $"HIP {s.HipId} ({s.Mag:F1})";
                     var ft = new FormattedText(txt, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                         typeface, 10.0, StarLabelBrush, dpi);
 
-                    dc.DrawRectangle(BadgeBackground, null, new Rect(sx + radius + 2, sy - (ft.Height * 0.5), ft.Width + 4, ft.Height));
+                    var rect = new Rect(sx + radius + 2, sy - (ft.Height * 0.5), ft.Width + 4, ft.Height);
+                    if (!HasRoom(rect)) continue;
+                    dc.DrawRectangle(BadgeBackground, null, rect);
                     dc.DrawText(ft, new Point(sx + radius + 4, sy - (ft.Height * 0.5)));
                 }
             }
@@ -1801,7 +1586,9 @@ public class CelestialSphereControl : Grid
 
                 double lx = sx - (ft.Width * 0.5);
                 double ly = sy + radius + 3;
-                dc.DrawRoundedRectangle(BadgeBackground, null, new Rect(lx - 4, ly - 2, ft.Width + 8, ft.Height + 4), 3, 3);
+                var rect = new Rect(lx - 4, ly - 2, ft.Width + 8, ft.Height + 4);
+                if (!HasRoom(rect)) continue;
+                dc.DrawRoundedRectangle(BadgeBackground, null, rect, 3, 3);
                 dc.DrawText(ft, new Point(lx, ly));
             }
         }
@@ -1836,7 +1623,7 @@ public class CelestialSphereControl : Grid
                 if (!c0) continue;
                 if (x0 < -40 || x0 > w + 40 || y0 < -40 || y0 > h + 40) continue;
 
-                string badge = $"🎯 {p.Name}";
+                string badge = p.Name;
                 var ft = new FormattedText(badge, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                     typeface, 11.0, selectedBrush, dpi);
 
