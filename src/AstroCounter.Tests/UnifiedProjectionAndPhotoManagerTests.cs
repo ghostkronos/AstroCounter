@@ -262,7 +262,7 @@ public class UnifiedProjectionAndPhotoManagerTests
         var skyFromP2 = res2.Wcs.PixelToEquatorial(p2x, p2y);
         Assert.True(skyFromP1.AngularDistanceTo(skyFromP2) < 0.25, $"Alphecca sky coordinates diverged between P1 and P2 by {skyFromP1.AngularDistanceTo(skyFromP2):F3}°");
 
-        // Verify 2D canvas projection (`MosaicStarCounter` + `GetPanelCanvasTransform`):
+        // Verify 2D canvas projection (`MosaicStarCounter` + `PanelPlacement`):
         // Every star in Panel 1 and Panel 2 must map strictly inside its own 2D rendered quad without Gnomonic cone blowup
         var countRes = await MosaicStarCounter.CountMosaicStarsAsync(
             project,
@@ -271,20 +271,15 @@ public class UnifiedProjectionAndPhotoManagerTests
             targetWcs: masterWcs);
 
         Assert.NotEmpty(countRes.AllObjects);
-        var tr1 = MosaicProject.GetPanelCanvasTransform(project.Panels[0], masterWcs, 0);
-        var tr2 = MosaicProject.GetPanelCanvasTransform(project.Panels[1], masterWcs, 1);
+        var place1 = new PanelPlacement(project.Panels[0], masterWcs, 0);
+        var place2 = new PanelPlacement(project.Panels[1], masterWcs, 1);
 
         foreach (var star in countRes.AllObjects)
         {
-            var tr = star.PanelId == "p1" ? tr1 : tr2;
+            var place = star.PanelId == "p1" ? place1 : place2;
             var p = star.PanelId == "p1" ? project.Panels[0] : project.Panels[1];
 
-            // Invert the 2D affine matrix to recover local sensor pixel (lx, ly)
-            double det = (tr.M11 * tr.M22) - (tr.M12 * tr.M21);
-            double dx = star.CenterX - tr.OffsetX;
-            double dy = star.CenterY - tr.OffsetY;
-            double lx = ((dx * tr.M22) - (dy * tr.M21)) / det;
-            double ly = ((-dx * tr.M12) + (dy * tr.M11)) / det;
+            Assert.True(place.ToPhoto(star.CenterX, star.CenterY, out double lx, out double ly));
 
             Assert.InRange(lx, -1.0, p.Width + 1.0);
             Assert.InRange(ly, -1.0, p.Height + 1.0);
