@@ -80,7 +80,7 @@ public partial class MainViewModel
     public string L_PageStart => IsTurkish ? "Başla" : "Start";
     public string L_PagePhotos => IsTurkish ? "Fotoğraflarım" : "My photos";
     public string L_PageSky => IsTurkish ? "Gökyüzüm" : "My sky";
-    public string L_PageLearn => IsTurkish ? "Öğren" : "Learn";
+    public string L_PageLearn => IsTurkish ? "Yardım" : "Help";
 
     public string L_StartTitle => IsTurkish ? "Ne yapmak istersiniz?" : "What would you like to do?";
     public string L_StartIntro => IsTurkish
