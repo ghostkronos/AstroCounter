@@ -13,6 +13,14 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (InstallingUpdate.IsAskedFor(e.Args))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            InstallUpdate(e.Args);
+            return;
+        }
+
+        SessionEnding += (_, _) => IsWindowsEnding = true;
         if (Array.Find(e.Args, a => a.EndsWith(AstroCounter.Core.Library.MapFile.Extension, StringComparison.OrdinalIgnoreCase)) is { } map) SharedMaps.OpenHere(map);
 
         // Commands run async handlers; an exception escaping one would otherwise terminate the process.
@@ -32,6 +40,24 @@ public partial class App : Application
             Log(args.Exception);
             args.SetObserved();
         };
+        new MainWindow().Show();
+    }
+
+    /// <summary>Windows is shutting down: nothing that takes time may be started any more.</summary>
+    public static bool IsWindowsEnding { get; private set; }
+
+    private async void InstallUpdate(string[] args)
+    {
+        try
+        {
+            await InstallingUpdate.RunAsync(args, Log);
+        }
+        catch (Exception e)
+        {
+            Log(e);
+        }
+
+        Shutdown();
     }
 
     private static readonly Lock LogGate = new();

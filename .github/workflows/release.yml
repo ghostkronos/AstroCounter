@@ -29,18 +29,31 @@ jobs:
     - name: Restore Dependencies
       run: dotnet restore src/AstroCounter.slnx
 
+    # The app compares its own version with the newest release, so both must be the same.
+    - name: Take The Version From The Tag
+      shell: pwsh
+      run: |
+        $v = $env:GITHUB_REF_NAME -replace '^v\.?', ''
+        if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "The tag must look like v2.0.0, not $env:GITHUB_REF_NAME" }
+        "APP_VERSION=$v" >> $env:GITHUB_ENV
+
     - name: Publish Self-Contained Portable Package
       run: >
         dotnet publish src/AstroCounter.UI/AstroCounter.UI.csproj
         -c Release
         -r win-x64
         --self-contained true
+        -p:Version=${{ env.APP_VERSION }}
+        -p:AssemblyVersion=${{ env.APP_VERSION }}.0
+        -p:FileVersion=${{ env.APP_VERSION }}.0
+        -p:InformationalVersion=${{ env.APP_VERSION }}
         -o ./publish/AstroCounter-portable-win-x64
 
     - name: Archive Portable Release
       shell: pwsh
       run: Compress-Archive -Path ./publish/AstroCounter-portable-win-x64/* -DestinationPath ./publish/AstroCounter-portable-win-x64.zip -Force
 
+    # Installed copies look for a package whose name ends with win-x64.zip: do not rename it.
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v2
       with:

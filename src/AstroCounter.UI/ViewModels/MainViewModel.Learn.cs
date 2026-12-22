@@ -131,6 +131,7 @@ public partial class MainViewModel
             E("+  −  0", "Haritada yakınlaş, uzaklaş, hepsini göster"),
             E("Delete", "Seçili fotoğrafları haritadan çıkar"),
             E("Ctrl+B", "Haritanın yan panelini aç ya da kapat"),
+            E("Ctrl+M", "Sol menüyü daralt ya da genişlet"),
             E("Ctrl+E", "Haritayı kaydetme bölümünü aç"),
             E("F1", "Bu sayfa"),
             E("F11", "Pencereyi büyüt ya da eski boyuna getir")
@@ -145,6 +146,7 @@ public partial class MainViewModel
             E("+  −  0", "Zoom in, zoom out, show everything on the map"),
             E("Delete", "Take the selected photos off the map"),
             E("Ctrl+B", "Show or hide the side panel of the map"),
+            E("Ctrl+M", "Narrow or widen the menu on the left"),
             E("Ctrl+E", "Open the part that saves the map"),
             E("F1", "This page"),
             E("F11", "Enlarge the window or bring it back")

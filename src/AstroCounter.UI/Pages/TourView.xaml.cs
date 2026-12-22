@@ -59,10 +59,16 @@ public partial class TourView : UserControl
         var spot = Tour.Find(vm.TourSpot, this);
         Rect hole;
         Point card;
-        if (spot is { } s)
+        var s = spot ?? Rect.Empty;
+        if (!s.IsEmpty)
         {
             s.Inflate(Air, Air);
+            // Empty when the part is scrolled out of the window, or still on its way into it.
             s.Intersect(new Rect(4, 4, w - 8, h - 8));
+        }
+
+        if (!s.IsEmpty)
+        {
             hole = s;
             double y = Math.Clamp(s.Top + 4, Edge, Math.Max(Edge, h - ch - Edge)), x = Math.Clamp(s.Left, Edge, Math.Max(Edge, w - cw - Edge));
             card = s.Right + Gap + cw + Edge <= w ? new(s.Right + Gap, y)

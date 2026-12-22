@@ -154,7 +154,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private string _stellariumStatusText = string.Empty;
     private string _solvedCoordinatesText = "-";
     private string _targetDetailsText = "";
-    private string _cursorCelestialText = "-";
+    private string _sphereCenterText = "-";
+    private (double X, double Y) _flatCenter;
     private readonly DispatcherTimer _stellariumPollTimer;
     private long _lastSyncTicks;
     private bool _isSyncingFromStellarium;
@@ -240,7 +241,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ? "Fotoğraf seç"
         : "Choose photos";
 
-    public string L_CursorLabel => IsTurkish ? "İmlecin yeri: " : "Pointer at: ";
+    public string L_CenterLabel => IsTurkish ? "Ekranın ortası: " : "Middle of the screen: ";
     public string L_ZoomLabel => IsTurkish ? "Yakınlaştırma: " : "Zoom: ";
     public string L_FitButton => IsTurkish ? "Sığdır" : "Fit";
 
@@ -1083,7 +1084,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         DiagnosticWarningText = null;
         StellariumGuideText = null;
         TargetDetailsText = "";
-        CursorCelestialText = "-";
+        OnPropertyChanged(nameof(CenterText));
         _isStarPatternSolved = false;
         _solvedCameraAngle = 0.0;
         _userManualAngleOffset = 0.0;
@@ -2389,10 +2390,17 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                         }
                     }
 
+                    var looks = panelSettings.Select(s => s.Look).ToArray();
                     if (harmonize && allReady) harmRes = _lastHarmonizationResult;
                     else if (harmonize && validBmps.Count >= 2)
                     {
+                        var skies = validBmps.Select(b => MosaicSkyHarmonizer.SamplePanelSkyMetrics(b).Med50Lum).ToArray();
                         harmRes = MosaicSkyHarmonizer.HarmonizeBitmaps(validBmps);
+                        for (int k = 0; k < validIndices.Count; k++)
+                        {
+                            looks[validIndices[k]] = MosaicSkyHarmonizer.LookAfterEvening(looks[validIndices[k]], skies[k], MosaicSkyHarmonizer.SamplePanelSkyMetrics(validBmps[k]).Med50Lum);
+                        }
+
                         for (int k = 0; k < validIndices.Count; k++)
                         {
                             workingBmps[validIndices[k]] = validBmps[k];
@@ -2415,9 +2423,9 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
                             return;
                         }
 
-                        if (!ps.Look.IsOriginal)
+                        if (!looks[i].IsOriginal)
                         {
-                            var toned = ps.Look.Apply(wb);
+                            var toned = looks[i].Apply(wb);
                             wb.Dispose();
                             wb = toned.ColorType == SKColorType.Bgra8888 ? toned : EnsureBgraAndDispose(toned);
                             workingBmps[i] = wb;
@@ -4125,11 +4133,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         private set => SetProperty(ref _targetDetailsText, value);
     }
 
-    public string CursorCelestialText
-    {
-        get => _cursorCelestialText;
-        set => SetProperty(ref _cursorCelestialText, value);
-    }
+    /// <summary>Which place in the sky the middle of the map shows.</summary>
+    public string CenterText => IsSphereModeActive ? _sphereCenterText : FlatCenterText();
 
     private string? _diagnosticWarningText;
     private string? _stellariumGuideText;
@@ -4198,23 +4203,34 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _activeEquirectangularProjection);
     }
 
-    public void OnMouseMoveOnImage(double pixelX, double pixelY)
+    /// <summary>The flat map was moved or zoomed; this pixel is in the middle of the screen now.</summary>
+    public void OnFlatMapMoved(double pixelX, double pixelY)
     {
+        if (_flatCenter == (pixelX, pixelY)) return;
+        _flatCenter = (pixelX, pixelY);
+        if (!IsSphereModeActive) OnPropertyChanged(nameof(CenterText));
+    }
+
+    private string FlatCenterText()
+    {
+        CelestialCoordinates place;
         if (_activeEquirectangularProjection != null)
         {
-            _activeEquirectangularProjection.CanvasToEquatorial(pixelX, pixelY, out double raDeg, out double decDeg);
-            var coords = new CelestialCoordinates(raDeg, decDeg);
-            CursorCelestialText = $"RA: {coords.FormatRa()} | Dec: {coords.FormatDec()}";
+            _activeEquirectangularProjection.CanvasToEquatorial(_flatCenter.X, _flatCenter.Y, out double ra, out double dec);
+            if (Math.Abs(dec) > 90) return "-";
+            place = new(ra, dec);
         }
-        else if (_currentWcs != null && HasSkySolution)
-        {
-            var coords = _currentWcs.PixelToEquatorial(pixelX, pixelY);
-            CursorCelestialText = $"RA: {coords.FormatRa()} | Dec: {coords.FormatDec()}";
-        }
-        else
-        {
-            CursorCelestialText = $"X: {pixelX:F0}, Y: {pixelY:F0} px";
-        }
+        else if (_currentWcs != null && HasSkySolution) place = _currentWcs.PixelToEquatorial(_flatCenter.X, _flatCenter.Y);
+        else return "-";
+        return $"RA {place.FormatRa()}, Dec {place.FormatDec()}";
+    }
+
+    /// <summary>The dome shows another part of the sky, turned by the user or by the app.</summary>
+    public void OnSphereViewChanged(double raDeg, double decDeg)
+    {
+        var place = new CelestialCoordinates(raDeg, decDeg);
+        _sphereCenterText = $"RA {place.FormatRa()}, Dec {place.FormatDec()}";
+        if (IsSphereModeActive) OnPropertyChanged(nameof(CenterText));
     }
 
     /// <summary>
@@ -4228,7 +4244,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _sphereCameraFov = fovDeg;
 
         var coord = new CelestialCoordinates(raDeg, decDeg);
-        CursorCelestialText = $"RA: {coord.FormatRa()} | Dec: {coord.FormatDec()} (FOV: {fovDeg:F1}°)";
 
         if (!_isStellariumConnected || !_isStellariumSyncEnabled || _isSyncingFromStellarium) return;
 
@@ -4700,6 +4715,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _isDisposed = true;
         _workTimer?.Stop();
         CloseLibrary();
+        _updateCancel.Cancel();
+        _updater?.Dispose();
         _stellariumPollTimer.Stop();
         // Stellarium stays open, so it gets its own settings back.
         if (IsStellariumConnected) Task.Run(() => _stellariumClient.RestoreAsync()).Wait(1500);
