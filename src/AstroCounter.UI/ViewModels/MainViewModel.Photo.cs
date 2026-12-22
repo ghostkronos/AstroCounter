@@ -33,7 +33,13 @@ public partial class MainViewModel
     private ICommand? _openPhotoCommand, _openPanelCommand;
     /// <summary>Opens the photo of a card.</summary>
     public ICommand OpenPhotoCommand => _openPhotoCommand ??= new RelayCommand(
-        p => OpenPhoto(((PhotoCard)p!).Photo), p => p is PhotoCard { IsMissing: false });
+        p =>
+        {
+            var photo = ((PhotoCard)p!).Photo;
+            if (IsPhotosPage && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0) SelectPhoto(photo, several: true);
+            else OpenPhoto(photo);
+        },
+        p => p is PhotoCard { IsMissing: false });
     /// <summary>Opens a photo of the map.</summary>
     public ICommand OpenPanelCommand => _openPanelCommand ??= new RelayCommand(p => OpenPhoto((MosaicPanel)p!), p => p is MosaicPanel);
 
@@ -70,6 +76,8 @@ public partial class MainViewModel
     {
         if (before == AppPage.Photo) _photo?.Leave();
         if (_page != AppPage.Sky) return;
+        // The selection may have changed in My photos.
+        RequestInvalidateOverlay?.Invoke();
         if (_mapLightIsStale) ScheduleMosaicDisplayRefresh(immediate: true);
         if (_mapCountIsStale && MosaicProject.Count > 0 && !_isBatchImporting) _ = ExecuteAnalyzeAsync();
         else if (_mapFilterIsStale) ApplyLiveFilter();
@@ -156,7 +164,7 @@ public partial class MainViewModel
     public Task FindPlaceOfAsync(PhotoItem photo) => BlockedByExport() ? Task.CompletedTask : RunInTurnAsync(async () =>
     {
         if (!Library.Photos.Contains(photo) || photo.IsMissing) return;
-        var token = BeginReading();
+        var token = BeginReading(B_Placing);
         StatusMessage = IsTurkish ? $"'{photo.Name}' gökyüzünde aranıyor…" : $"Looking for '{photo.Name}' in the sky…";
         bool found = false;
         try
@@ -187,6 +195,7 @@ public partial class MainViewModel
             : photo.Panel.IsSolved
                 ? (IsTurkish ? $"'{photo.Name}' için yeni bir yer bulunamadı; önceki duruyor." : $"No new place found for '{photo.Name}'; the earlier one is kept.")
                 : (IsTurkish ? $"'{photo.Name}' için gökyüzündeki yer bulunamadı." : $"The place of '{photo.Name}' was not found.");
+        ShowDone(photo, StatusMessage, PhotoStep.Place, isWarning: !found);
         RefreshPhotoCards();
     }, photoCount: 1);
 
@@ -215,7 +224,7 @@ public partial class MainViewModel
             if (_engine is not { } engine) return;
             engine.Mode = _selectedEngineMode;
             string key = MosaicStarCounter.CountKey(engine.Mode, CountConfig, photo.FilePath);
-            var token = BeginReading();
+            var token = BeginReading(B_Counting);
             StatusMessage = IsTurkish ? $"'{photo.Name}' yıldızları sayılıyor…" : $"Counting the stars of '{photo.Name}'…";
             try
             {
@@ -308,7 +317,7 @@ public partial class MainViewModel
             else
             {
                 wasOnMap = Library.IsOnMap(old);
-                if (wasOnMap) ExecuteTakeAway(old.Panel, fromLibrary: false);
+                if (wasOnMap) TakeAway([old], fromLibrary: false, quietly: true);
                 SavedPhoto.Capture(old, layer: 0).ApplySettings(panel);
                 old.Panel.PropertyChanged -= OnMosaicPanelPropertyChanged;
                 made = Library.Renew(old, panel);

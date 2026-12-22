@@ -166,6 +166,7 @@ public partial class MainViewModel
     private async Task ReadLibraryPhotosAsync(IReadOnlyList<PhotoItem> photos, HashSet<PhotoItem> changed)
     {
         _isBatchImporting = true;
+        BusyText = B_Reading;
         IsLoading = true;
         ProgressValue = 2.0;
         _importCts?.Dispose();
@@ -319,7 +320,7 @@ public partial class MainViewModel
     public ICommand FindMissingFileCommand => _findMissingFileCommand ??= new RelayCommand(
         async () => await ExecuteFindMissingFileAsync(), () => HasMissingPhotos && !_isBatchImporting && !IsExporting);
     public ICommand RemoveMissingPhotosCommand => _removeMissingPhotosCommand ??= new RelayCommand(
-        () => Library.Remove(MissingPhotos.ToArray()), () => HasMissingPhotos && !_isBatchImporting && !IsExporting);
+        () => TakeAway(MissingPhotos.ToList(), fromLibrary: true), () => HasMissingPhotos && !_isBatchImporting && !IsExporting);
 
     private async Task ExecuteFindMissingFileAsync()
     {

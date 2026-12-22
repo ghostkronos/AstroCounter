@@ -649,6 +649,70 @@
         </Setter>
     </Style>
 
+    <!-- The menu of a photo, see PhotoMenu.cs -->
+    <Style x:Key="PhotoMenuStyle" TargetType="ContextMenu">
+        <Setter Property="Foreground" Value="#F1F5F9"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="HasDropShadow" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="#0D1728" BorderBrush="#2A3E60" BorderThickness="1" CornerRadius="9" Padding="5" MinWidth="230">
+                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PhotoMenuItemStyle" TargetType="MenuItem">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Foreground" Value="#F1F5F9"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border x:Name="bd" Background="Transparent" CornerRadius="6" Padding="10,8">
+                        <DockPanel>
+                            <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="#7DD3FC" Width="26" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding InputGestureText}" FontSize="12" Foreground="#8395AF" VerticalAlignment="Center" Margin="22,0,0,0"/>
+                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="#17304F"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="bd" Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PhotoMenuTitleStyle" TargetType="MenuItem">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <TextBlock Text="{TemplateBinding Header}" FontSize="12" Foreground="#A9B7CB" Margin="10,6,10,6"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PhotoMenuLineStyle" TargetType="Separator">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Border Height="1" Background="#1E2E48" Margin="6,5"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Told wherever photos are listed: some files are not where they were -->
     <DataTemplate x:Key="MissingPhotosNotice">
         <Border Background="#2A1E08" BorderBrush="#92600A" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,7"

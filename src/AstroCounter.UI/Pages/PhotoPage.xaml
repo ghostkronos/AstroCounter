@@ -98,7 +98,7 @@
                     </StackPanel>
                     <Button Content="{Binding L_AddToMap}" Command="{Binding AddToMapCommand}" Visibility="{Binding CanGoOnMap, Converter={StaticResource BoolToVis}}"
                             Style="{StaticResource PrimaryButtonStyle}" FontSize="13" Padding="16,7" Margin="0,0,8,0"/>
-                    <Button Content="&#xE74D;" FontFamily="{StaticResource IconFont}" Command="{Binding RemoveCommand}" ToolTip="{Binding L_RemoveToolTip}" AutomationProperties.Name="{Binding L_Remove}"
+                    <Button Content="&#xE712;" FontFamily="{StaticResource IconFont}" local:PhotoMenu.For="{Binding Item}" local:PhotoMenu.OnClick="True" ToolTip="{Binding L_MoreActions}" AutomationProperties.Name="{Binding L_MoreActions}"
                             Style="{StaticResource ModernButtonStyle}" FontSize="14" Padding="9,7"/>
                 </StackPanel>
                 <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Foreground="#F8FAFC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding FilePath}" Margin="0,0,14,0"/>

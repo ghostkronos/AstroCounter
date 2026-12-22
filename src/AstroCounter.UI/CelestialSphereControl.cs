@@ -256,6 +256,12 @@ public class CelestialSphereControl : Grid
     /// </summary>
     public event Action<MosaicPanel?>? PanelDoubleClicked;
 
+    /// <summary>A click that did not turn the sky; null beside the photos.</summary>
+    public event Action<MosaicPanel?>? PanelClicked;
+    public event Action<MosaicPanel>? PanelRightClicked;
+    private Point _pressedAt;
+    private bool _isClick;
+
     // Viewport hardware 3D-to-2D projection transform cache
     private GeneralTransform3DTo2D? _cachedTransform3D;
 
@@ -907,14 +913,14 @@ public class CelestialSphereControl : Grid
             if (tr)
             {
                 _hudNavHints.Text = IsGlobeView
-                    ? "🖱️ Sol Tık + Sürükle: 3D Küreyi Döndür   |   📜 Fare Tekerleği: Yaklaş / Uzaklaş   |   🖱️ Çift Tık: Fotoğrafı Seç"
-                    : "🖱️ Sol Tık + Sürükle: Gök Kubbede Dolaş   |   📜 Fare Tekerleği: Görüş Alanı (FOV)   |   🖱️ Çift Tık: Fotoğrafı Seç";
+                    ? "🖱️ Sol Tık + Sürükle: 3D Küreyi Döndür   |   📜 Fare Tekerleği: Yaklaş / Uzaklaş   |   🖱️ Tık: Seç, Çift Tık: Aç"
+                    : "🖱️ Sol Tık + Sürükle: Gök Kubbede Dolaş   |   📜 Fare Tekerleği: Görüş Alanı (FOV)   |   🖱️ Tık: Seç, Çift Tık: Aç";
             }
             else
             {
                 _hudNavHints.Text = IsGlobeView
-                    ? "🖱️ Left Drag: Rotate 3D Globe   |   📜 Mouse Wheel: Zoom Distance   |   🖱️ Double-Click: Select Photo"
-                    : "🖱️ Left Drag: Pan Celestial Dome   |   📜 Mouse Wheel: Field of View (FOV)   |   🖱️ Double-Click: Select Photo";
+                    ? "🖱️ Left Drag: Rotate 3D Globe   |   📜 Mouse Wheel: Zoom Distance   |   🖱️ Click: Select, Double-Click: Open"
+                    : "🖱️ Left Drag: Pan Celestial Dome   |   📜 Mouse Wheel: Field of View (FOV)   |   🖱️ Click: Select, Double-Click: Open";
             }
         }
         if (_hudTitle != null)
@@ -1263,49 +1269,62 @@ public class CelestialSphereControl : Grid
         _overlayCanvas.InvalidateVisual();
     }
 
+    /// <summary>
+    /// The top photo under a point of the screen. It looks the point up in each photo rather than comparing
+    /// outlines, because a wide photo can have corners behind the viewer and curved edges.
+    /// </summary>
     private MosaicPanel? HitTestPanelAtScreenPoint(Point screenPt)
     {
         var panels = MosaicPanels;
-        if (panels == null || panels.Count == 0) return null;
+        if (panels == null || panels.Count == 0 || ScreenToCelestial(screenPt) is not { } sky) return null;
 
-        double w = ActualWidth;
-        double h = ActualHeight;
-        if (w <= 0 || h <= 0) return null;
-
-        // Check from top-most layer (last in list) to bottom-most layer (first in list)
         for (int i = panels.Count - 1; i >= 0; i--)
         {
             var p = panels[i];
             if (!p.IsVisible || p.Wcs == null) continue;
+            if (!p.Wcs.EquatorialToPixel(sky, out double x, out double y)
+                || x < 0 || x > p.Width || y < 0 || y > p.Height) continue;
 
-            var (tl, tr, br, bl) = p.GetFootprintCorners();
-            if (!CelestialToScreen(tl.RaDegrees, tl.DecDegrees, w, h, out double x0, out double y0)) continue;
-            if (!CelestialToScreen(tr.RaDegrees, tr.DecDegrees, w, h, out double x1, out double y1)) continue;
-            if (!CelestialToScreen(br.RaDegrees, br.DecDegrees, w, h, out double x2, out double y2)) continue;
-            if (!CelestialToScreen(bl.RaDegrees, bl.DecDegrees, w, h, out double x3, out double y3)) continue;
-
-            Point[] quad = { new Point(x0, y0), new Point(x1, y1), new Point(x2, y2), new Point(x3, y3) };
-            if (IsPointInPolygon(screenPt, quad))
-            {
-                return p;
-            }
+            // The conversion can also answer for the opposite side of the sky.
+            var back = p.Wcs.PixelToEquatorial(x, y);
+            double cos = (Math.Sin(sky.DecRadians) * Math.Sin(back.DecRadians))
+                       + (Math.Cos(sky.DecRadians) * Math.Cos(back.DecRadians) * Math.Cos(sky.RaRadians - back.RaRadians));
+            if (cos >= 0.96) return p;
         }
 
         return null;
     }
 
-    private static bool IsPointInPolygon(Point pt, Point[] poly)
+    /// <summary>The reverse of <see cref="CelestialToScreen"/>; null beside the globe.</summary>
+    private CelestialCoordinates? ScreenToCelestial(Point screenPt)
     {
-        bool inside = false;
-        for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
-        {
-            if (((poly[i].Y > pt.Y) != (poly[j].Y > pt.Y)) &&
-                (pt.X < (poly[j].X - poly[i].X) * (pt.Y - poly[i].Y) / (poly[j].Y - poly[i].Y + 1e-12) + poly[i].X))
-            {
-                inside = !inside;
-            }
-        }
-        return inside;
+        double w = _viewport.ActualWidth;
+        double h = _viewport.ActualHeight;
+        if (w <= 0 || h <= 0) return null;
+
+        var look = _camera.LookDirection;
+        look.Normalize();
+        var right = Vector3D.CrossProduct(look, _camera.UpDirection);
+        right.Normalize();
+        var up = Vector3D.CrossProduct(right, look);
+
+        double focal = (w * 0.5) / Math.Tan(_camera.FieldOfView * (Math.PI / 360.0));
+        var ray = look + (right * ((screenPt.X - (w * 0.5)) / focal)) + (up * (((h * 0.5) - screenPt.Y) / focal));
+        ray.Normalize();
+
+        // Inside the sky the ray meets the sphere ahead; from outside, its near side counts.
+        const double radius = 98.2;
+        var from = (Vector3D)_camera.Position;
+        double along = Vector3D.DotProduct(from, ray);
+        double root = (along * along) - from.LengthSquared + (radius * radius);
+        if (root < 0) return null;
+        double distance = from.Length > radius ? -along - Math.Sqrt(root) : -along + Math.Sqrt(root);
+        if (distance <= 0) return null;
+
+        var point = (from + (ray * distance)) / radius;
+        double ra = Math.Atan2(point.X, -point.Z) * (180.0 / Math.PI);
+        double dec = Math.Asin(Math.Clamp(point.Y, -1.0, 1.0)) * (180.0 / Math.PI);
+        return new CelestialCoordinates(ra < 0 ? ra + 360.0 : ra, dec);
     }
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
@@ -1324,7 +1343,8 @@ public class CelestialSphereControl : Grid
             }
 
             _isDragging = true;
-            _lastMousePos = e.GetPosition(this);
+            _lastMousePos = _pressedAt = e.GetPosition(this);
+            _isClick = true;
             CaptureMouse();
             Cursor = Cursors.SizeAll;
         }
@@ -1335,8 +1355,10 @@ public class CelestialSphereControl : Grid
         base.OnMouseMove(e);
         if (_isDragging && e.LeftButton == MouseButtonState.Pressed)
         {
-            _isUserCameraActive = true;
             var curPos = e.GetPosition(this);
+            if (_isClick && (curPos - _pressedAt).Length < 4) return;
+            _isClick = false;
+            _isUserCameraActive = true;
             double dx = curPos.X - _lastMousePos.X;
             double dy = curPos.Y - _lastMousePos.Y;
             _lastMousePos = curPos;
@@ -1377,6 +1399,13 @@ public class CelestialSphereControl : Grid
             _isDragging = false;
             ReleaseMouseCapture();
             Cursor = Cursors.Arrow;
+            if (_isClick) PanelClicked?.Invoke(HitTestPanelAtScreenPoint(e.GetPosition(this)));
+            _isClick = false;
+        }
+        else if (e.ChangedButton == MouseButton.Right && HitTestPanelAtScreenPoint(e.GetPosition(this)) is { } pointed)
+        {
+            PanelRightClicked?.Invoke(pointed);
+            e.Handled = true;
         }
     }
 

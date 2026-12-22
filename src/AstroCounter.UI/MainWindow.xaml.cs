@@ -19,7 +19,10 @@ public partial class MainWindow : Window
     private const double InfiniteCanvasMargin = 25000.0;
 
     private Point _lastDragPoint;
+    private Point _panStart;
     private bool _isPanning;
+    /// <summary>The pressed button has not moved the map so far, so letting go selects a photo.</summary>
+    private bool _isClick;
     private double _currentZoom = 1.0;
     private bool _isUpdatingZoomOrRotation;
     private Point _lastCenterPixel;
@@ -34,6 +37,11 @@ public partial class MainWindow : Window
     // Drag-and-drop photo layer reordering state
     private Point _photoCardDragStart;
     private AstroCounter.Core.Astrometry.MosaicPanel? _draggedPhotoPanel;
+
+    // Dragging photos that are not on the map yet from their list onto it
+    private const string PhotosFormat = "AstroPhotos";
+    private Point _addCardDragStart;
+    private PhotoCard? _pressedAddCard;
 
     private MainViewModel? Vm => DataContext as MainViewModel;
 
@@ -57,6 +65,7 @@ public partial class MainWindow : Window
         {
             Vm.PropertyChanged += Vm_PropertyChanged;
             Vm.RequestCenterOnPixel += CenterOnPixel;
+            Vm.RequestShowArea += ShowArea;
             Vm.RequestSetVisiblePixelsHeight += SetVisiblePixelsHeightFromStellarium;
             Vm.RequestSet3DCamera += (ra, dec, fov) => Dispatcher.Invoke(() => SphereControl.SetCamera(ra, dec, fov));
             Vm.RequestScrollToMosaicPanel += ScrollToMosaicPanel;
@@ -83,6 +92,8 @@ public partial class MainWindow : Window
         {
             OpenOrSelect(panel);
         };
+        SphereControl.PanelClicked += SelectOnMap;
+        SphereControl.PanelRightClicked += panel => PhotoMenu.Open(SphereControl, panel);
 
         ApplyToolCursor();
         Loaded += (_, _) => _ = Vm?.OpenLibraryAsync(AstroCounter.Core.Library.LibraryStore.DefaultFolder);
@@ -95,6 +106,29 @@ public partial class MainWindow : Window
         else if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0) Vm?.SelectAndHighlightPanel(panel, openDrawer: true, toggleMultiSelect: true);
         else Vm?.OpenPhoto(panel);
     }
+
+    /// <summary>A single click selects a photo, with Ctrl or Shift several, and beside the photos none.</summary>
+    private void SelectOnMap(AstroCounter.Core.Astrometry.MosaicPanel? panel)
+    {
+        bool several = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0;
+        if (panel != null) Vm?.SelectAndHighlightPanel(panel, toggleMultiSelect: several);
+        else if (!several) Vm?.ClearPanelSelection();
+    }
+
+    /// <summary>Brings a part of the map into view, with some sky around it; null shows the whole map.</summary>
+    private void ShowArea(AstroCounter.Core.Astrometry.MapArea? area) => Dispatcher.BeginInvoke(new Action(() =>
+    {
+        if (area is not { Width: > 1, Height: > 1 } a)
+        {
+            FitToView();
+            return;
+        }
+
+        double viewW = ViewerScrollViewer.ViewportWidth > 0 ? ViewerScrollViewer.ViewportWidth : ViewerScrollViewer.ActualWidth;
+        double viewH = ViewerScrollViewer.ViewportHeight > 0 ? ViewerScrollViewer.ViewportHeight : ViewerScrollViewer.ActualHeight;
+        if (viewW > 0 && viewH > 0) SetZoom(Math.Min(1.5, Math.Min(viewW / a.Width, viewH / a.Height) * 0.6), updateViewport: false);
+        CenterOnPixel(a.CenterX, a.CenterY);
+    }), DispatcherPriority.Loaded);
 
     private void ScrollToMosaicPanel(AstroCounter.Core.Astrometry.MosaicPanel panel)
     {
@@ -283,7 +317,7 @@ public partial class MainWindow : Window
 
     private void Window_DragOver(object sender, DragEventArgs e)
     {
-        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) || (e.Data.GetDataPresent(PhotosFormat) && Vm is { IsSkyPage: true }))
         {
             e.Effects = DragDropEffects.Copy;
         }
@@ -296,6 +330,13 @@ public partial class MainWindow : Window
 
     private void Window_Drop(object sender, DragEventArgs e)
     {
+        if (e.Data.GetData(PhotosFormat) is PhotoItem[] photos)
+        {
+            if (Vm is { IsSkyPage: true }) Vm.AddToMap(photos);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Data.GetDataPresent(DataFormats.FileDrop))
         {
             var files = (string[]?)e.Data.GetData(DataFormats.FileDrop);
@@ -490,6 +531,8 @@ public partial class MainWindow : Window
         if (e.ChangedButton == MouseButton.Middle || leftPan)
         {
             _lastDragPoint = e.GetPosition(ViewerScrollViewer);
+            _panStart = _lastDragPoint;
+            _isClick = e.ChangedButton == MouseButton.Left && vm.Tool == ScanTool.Pan && Keyboard.Modifiers != ModifierKeys.Alt;
             _isPanning = true;
             ViewerScrollViewer.Cursor = Cursors.SizeAll;
             ViewerScrollViewer.CaptureMouse();
@@ -551,6 +594,8 @@ public partial class MainWindow : Window
         if (_isPanning)
         {
             var currentPoint = e.GetPosition(ViewerScrollViewer);
+            if (_isClick && (currentPoint - _panStart).Length < 4) return;
+            _isClick = false;
             var delta = _lastDragPoint - currentPoint;
 
             ViewerScrollViewer.ScrollToHorizontalOffset(ViewerScrollViewer.HorizontalOffset + delta.X);
@@ -575,6 +620,16 @@ public partial class MainWindow : Window
             _isPanning = false;
             ApplyToolCursor();
             ViewerScrollViewer.ReleaseMouseCapture();
+            if (_isClick) SelectOnMap(Overlay.HitTestPanelAtCanvasPoint(e.GetPosition(Overlay)));
+            _isClick = false;
+            return;
+        }
+
+        if (e.ChangedButton == MouseButton.Right && Vm?.Tool == ScanTool.Pan
+            && Overlay.HitTestPanelAtCanvasPoint(e.GetPosition(Overlay)) is { } pointed)
+        {
+            PhotoMenu.Open(ViewerScrollViewer, pointed);
+            e.Handled = true;
             return;
         }
 
@@ -681,6 +736,13 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape)
         {
             CancelDrawing();
+            if (Vm is { IsPhotosPage: true } or { IsSkyPage: true }) Vm.ClearPanelSelection();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Delete && Vm is { IsSkyPage: true } && e.OriginalSource is not TextBox)
+        {
+            // Never more than off the map: what removes a photo from the library says so.
+            if (Vm.TakeSelectedOffCommand.CanExecute(null)) Vm.TakeSelectedOffCommand.Execute(null);
             e.Handled = true;
         }
         else if (e.Key == Key.F1)
@@ -759,6 +821,74 @@ public partial class MainWindow : Window
         FitToView();
         UpdateViewport(notifyStellarium: true);
     }
+
+    // ---------------------------------------------------------------- messages over the page
+
+    private void Notice_Loaded(object sender, RoutedEventArgs e)
+    {
+        // Screen readers are told; the focus stays where the user is working.
+        if (sender is Border { Child: DockPanel row } && row.Children.OfType<StackPanel>().FirstOrDefault()?.Children[0] is TextBlock text)
+        {
+            System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(text)
+                ?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+        }
+    }
+
+    private void Notice_Held(object sender, MouseEventArgs e) => Hold(sender);
+    private void Notice_FocusChanged(object sender, DependencyPropertyChangedEventArgs e) => Hold(sender);
+    private static void Hold(object sender)
+    {
+        if (sender is Border { DataContext: Notice notice } border) notice.IsHeld = border.IsMouseOver || border.IsKeyboardFocusWithin;
+    }
+
+    // ---------------------------------------------------------------- photos from their list onto the map
+
+    private void AddCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _pressedAddCard = (sender as Border)?.Tag as PhotoCard;
+        _addCardDragStart = e.GetPosition(null);
+        (sender as Border)?.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void AddCard_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _pressedAddCard is not { } card || sender is not Border border || Vm is not { } vm) return;
+        var moved = e.GetPosition(null) - _addCardDragStart;
+        if (Math.Abs(moved.X) <= SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) <= SystemParameters.MinimumVerticalDragDistance) return;
+
+        _pressedAddCard = null;
+        border.ReleaseMouseCapture();
+        var photos = vm.DraggedWith(card.Photo).ToArray();
+        if (photos.Length == 0) return;
+        vm.IsDraggingPhotos = true;
+        try
+        {
+            DragDrop.DoDragDrop(border, new DataObject(PhotosFormat, photos), DragDropEffects.Copy);
+        }
+        finally
+        {
+            vm.IsDraggingPhotos = false;
+        }
+    }
+
+    private void AddCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        (sender as Border)?.ReleaseMouseCapture();
+        if (_pressedAddCard is { } card) Vm?.SelectPhoto(card.Photo, several: (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0);
+        _pressedAddCard = null;
+        e.Handled = true;
+    }
+
+    /// <summary>Back on the list means: not after all.</summary>
+    private void AddList_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(PhotosFormat)) return;
+        e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void AddList_Drop(object sender, DragEventArgs e) => e.Handled = e.Data.GetDataPresent(PhotosFormat);
 
     // ---------------------------------------------------------------- drag-and-drop photo layer reordering
 

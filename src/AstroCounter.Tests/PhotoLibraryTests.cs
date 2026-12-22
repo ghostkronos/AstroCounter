@@ -196,4 +196,21 @@ public class PhotoLibraryTests
         Assert.Equal(new[] { "c", "b" }, library.Photos.Select(p => p.Name));
         Assert.Same(made, library.Find(photos[2].FilePath));
     }
+
+    [Fact]
+    public void LeavingOffTheMap_KeepsThePhoto_AndAnEarlierRemovalStaysUndoable()
+    {
+        var (library, photos) = Three();
+        library.TakeOffMap(photos[0]);
+        int changes = 0;
+        library.Changed += () => changes++;
+
+        library.LeaveOffMap([photos[1]]);
+        Assert.Equal("c", Layers(library));
+        Assert.Equal(3, library.Photos.Count);
+        Assert.Equal(1, changes);
+
+        Assert.Equal(new[] { photos[0] }, library.Undo());
+        Assert.Equal("ac", Layers(library));
+    }
 }

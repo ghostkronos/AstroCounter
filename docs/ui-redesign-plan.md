@@ -1,8 +1,8 @@
 # Arayüz yenileme planı
 
 Tarih: 2026-12-20. Dal: `feature/ui-redesign` (`preview/v2` üzerinden, `2d7d58a`).
-Durum: 1. aşama (ortak fotoğraf kaydı), 2. aşama (otomatik kayıt), 3. aşama (sol menü ve sayfalar), 4. aşama (Fotoğraflarım ve Başla: kartlar, bırakma, yükleme sırası) ve 5. aşama (fotoğraf ekranı, adım şeridi, birleştirme bu ekranda, Gökyüzüm'de tek yan panel) bitti, 2026-12-22.
-Sıradaki: 6. aşama, bağlantılar.
+Durum: 1. aşama (ortak fotoğraf kaydı), 2. aşama (otomatik kayıt), 3. aşama (sol menü ve sayfalar), 4. aşama (Fotoğraflarım ve Başla: kartlar, bırakma, yükleme sırası), 5. aşama (fotoğraf ekranı, adım şeridi, birleştirme bu ekranda, Gökyüzüm'de tek yan panel) ve 6. aşama (bağlantılar: tek fotoğraf menüsü, ortak seçim, haritada ekleme listesi ve sürükleme, geri alınabilen bildirimler) bitti, 2026-12-22.
+Sıradaki: 7. aşama.
 
 ## 1. Yapı
 
