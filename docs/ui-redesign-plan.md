@@ -168,8 +168,8 @@ Yanlış yer: önce 0, sonra 0. Tipik sapma ortada 0,01-0,02, kenarda 0,02-0,05 
 - Ayrı 866 karelik denemede (rastgele gökyüzü, telefon, şehir ışığı, ayna görüntüsü, dar alan, az yıldız, rastgele yıldız): bulunan 136 → 405, yanlış yer 0, önceden bulunup kaybolan 0. Rastgele yıldızlı 150 karenin hiçbirine yer verilmedi.
 - Bedeli: yer bulunamayan fotoğraf tek başına yaklaşık 3-6 saniye sürüyor (önce 1-2); arama tabloları bir kez kurulunca bellekte yaklaşık 215 MB kalıyor.
 - Kalan sınırlar: kareye az yıldız oturuyorsa (gürültülü şehir göğü, yaklaşık 110 yıldızdan az) köşeler 30-70 piksel kayabilir; bir şehir karesinde köşe sapması 4,5'ten 33 piksele çıktı. 3 dereceden dar kareler yalnızca bilinen bölgelerde bulunur.
-- Kütüphane kaydı `WcsMatrix.Projection` değerini henüz yazmıyor; balıkgözü fotoğraf yeniden açılınca merkezden uzakta kayar.
-- 2B haritadaki tek düz dönüşüm geniş açılı fotoğrafı bükemez: 24 mm'de ortalama 53, en çok 155 piksel sapma ölçüldü. 3B küre ağı doğru (en çok 0,8 piksel).
+- Kütüphane kaydı mercek türünü de yazar. Bu alanın olmadığı eski kayıtlar eskisi gibi açılır.
+- Tek düz dönüşüm geniş açılı fotoğrafı bükemez: 24 mm'de ortalama 53, en çok 155 piksel sapma ölçüldü. Ekrandaki 2B harita ve 3B küre bunu kullanmıyordu; dışa aktarılan 2B görüntü, yıldız işaretleri ve kenar geçişleri kullanıyordu. Artık hepsi `PanelPlacement` ile gökyüzünü nokta nokta izler.
 - Testler: `LensTests.cs`.
 
 ### Gerçek fotoğraflar (2026-12-22)
@@ -199,7 +199,7 @@ Yer doğruluğu: yıldızı keskin karelerde sapma ortada 0,4-0,8, kenarda 0,4-0
 
 Ölçülen mercek (ana kamera): düz mercek, 35 mm karşılığı 25,0 mm, köşede yaklaşık %1,1-1,4 dışa bükülme, ortası yaklaşık 12-15 piksel kaymış. JPG, DNG, TIFF ve yığınlarda aynı çıktı: bu telefonda JPG'nin merceği ayrıca düzeltilmiyor. Çözücü bu sayıları kullanmaz.
 
-- Komşu panel yığınları gökyüzünde ortanca 0,5-0,8 piksel uyuşuyor. 2B haritada tek düz dönüşüm yüzünden aynı yıldız komşu iki panelde ortanca 24, en çok 148 piksel ayrı çiziliyor.
+- Komşu panel yığınları gökyüzünde ortanca 0,5-0,8 piksel uyuşuyor. Dışa aktarılan 2B görüntüde aynı yıldız, komşu iki panelde ortanca 24, en çok 148 piksel ayrı çiziliyordu; `PanelPlacement` ile tek noktada (testte 0,1 pikselin altında).
 - JPG'deki EXIF yönü uygulanmıyor; fotoğraf yan görünür, yer bundan etkilenmez. Şimdi değiştirmek kayıtlı fotoğrafların yerini bozar.
 - Yapay kareler yeniden ölçüldü: 516/516 bulundu; ayrı 866 karede bulunan 405 → 454, kaybolan 0, yanlış yer 0.
 - Bedeli: yer bulunamayan fotoğrafta bir arama daha yapılır, süre yaklaşık iki katına çıkar. 35 mm balıkgözünde köşe sapması 0,1'den 2,4 piksele çıktı; gürültülü şehir göğünde bazı köşeler iyileşti, bazıları kötüleşti (en çok 73 piksel).

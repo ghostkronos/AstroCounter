@@ -261,7 +261,6 @@ public static class ResultExporter
             int activeCount = 0;
 
             var panels = mosaicProject.Panels;
-            Span<(double lx, double ly)> corners = stackalloc (double, double)[4];
             for (int i = 0; i < panels.Count; i++)
             {
                 var p = panels[i];
@@ -270,22 +269,11 @@ public static class ResultExporter
                     continue;
                 }
 
-                var tr = MosaicProject.GetPanelCanvasTransform(p, effectiveMaster, i);
-                corners[0] = (0.0, 0.0);
-                corners[1] = (p.Width, 0.0);
-                corners[2] = (p.Width, p.Height);
-                corners[3] = (0.0, p.Height);
-
-                foreach (var (lx, ly) in corners)
-                {
-                    double cx = (lx * tr.M11) + (ly * tr.M21) + tr.OffsetX;
-                    double cy = (lx * tr.M12) + (ly * tr.M22) + tr.OffsetY;
-                    if (!double.IsFinite(cx) || !double.IsFinite(cy)) continue;
-                    if (cx < minX) minX = cx;
-                    if (cx > maxX) maxX = cx;
-                    if (cy < minY) minY = cy;
-                    if (cy > maxY) maxY = cy;
-                }
+                var place = new PanelPlacement(p, effectiveMaster, i);
+                minX = Math.Min(minX, place.MinX);
+                maxX = Math.Max(maxX, place.MaxX);
+                minY = Math.Min(minY, place.MinY);
+                maxY = Math.Max(maxY, place.MaxY);
 
                 activeCount++;
             }
@@ -635,10 +623,7 @@ public static class ResultExporter
 
         ReportProgress(progress, 8, "load", config.UseTurkishLanguage ? "Mozaik panelleri hazırlanıyor..." : "Loading mosaic panels...");
         var preparedPanels = LoadPreparedMosaicPanels(mosaicProject, config, allowUnsolved: true, cancellationToken, (panel, index) =>
-        {
-            var tr = MosaicProject.GetPanelCanvasTransform(panel, masterWcs, index);
-            return Math.Sqrt(Math.Abs((tr.M11 * tr.M22) - (tr.M12 * tr.M21))) * uniformScale;
-        });
+            new PanelPlacement(panel, masterWcs, index).Scale * uniformScale);
         try
         {
             if (config.HarmonizeMosaicExposure && preparedPanels.Count >= 2)
@@ -721,13 +706,13 @@ public static class ResultExporter
         MosaicProject mosaicProject,
         WcsMatrix? masterWcs)
     {
-        var panels = new Dictionary<string, (WcsMatrix Wcs, (double M11, double M12, double M21, double M22, double OffsetX, double OffsetY) Tr)>(StringComparer.Ordinal);
+        var panels = new Dictionary<string, (WcsMatrix Wcs, PanelPlacement Place)>(StringComparer.Ordinal);
         for (int i = 0; i < mosaicProject.Panels.Count; i++)
         {
             var p = mosaicProject.Panels[i];
             if (p.Wcs != null && p.IsSolved)
             {
-                panels[p.Id] = (p.Wcs, MosaicProject.GetPanelCanvasTransform(p, masterWcs, i));
+                panels[p.Id] = (p.Wcs, new PanelPlacement(p, masterWcs, i));
             }
         }
 
@@ -736,11 +721,9 @@ public static class ResultExporter
         {
             if (o.PanelId != null && panels.TryGetValue(o.PanelId, out var info) &&
                 o.RaDegrees is double ra && o.DecDegrees is double dec &&
-                info.Wcs.EquatorialToPixel(ra, dec, out double lx, out double ly))
+                info.Wcs.EquatorialToPixel(ra, dec, out double lx, out double ly) &&
+                info.Place.ToCanvas(lx, ly, out double x, out double y))
             {
-                var tr = info.Tr;
-                double x = (lx * tr.M11) + (ly * tr.M21) + tr.OffsetX;
-                double y = (lx * tr.M12) + (ly * tr.M22) + tr.OffsetY;
                 mapped.Add(o with { Box = CenterBoxAt(o.Box, x, y) });
             }
             else
@@ -774,65 +757,15 @@ public static class ResultExporter
         // Fill base deep-space canvas (#05080F)
         const byte bgR = 5, bgG = 8, bgB = 15;
 
-        // Precompute inverse affine mappings + screen bounds per panel
-        var renderInfos = new List<(
-            PreparedPanel Panel,
-            double InvM11, double InvM12, double InvM21, double InvM22,
-            double Tx, double Ty,
-            int MinX, int MaxX, int MinY, int MaxY,
-            nint Ptr, int SrcW, int SrcH, int RowBytes)>(panels.Count);
-
-        Span<(double lx, double ly)> corners = stackalloc (double, double)[4];
-        for (int i = 0; i < panels.Count; i++)
+        var renderInfos = new List<(PhotoGrid Grid, PreparedPanel Panel, nint Ptr, int SrcW, int SrcH, int RowBytes)>(panels.Count);
+        foreach (var pp in panels)
         {
-            var pp = panels[i];
-            var tr = MosaicProject.GetPanelCanvasTransform(pp.Panel!, masterWcs, pp.OriginalIndex);
-
-            // The bitmap may be a reduced copy: map its pixels back to the panel's own pixel grid first.
-            double kx = pp.Panel!.Width > 0 ? pp.Panel.Width / (double)pp.BgraBmp.Width : 1.0;
-            double ky = pp.Panel.Height > 0 ? pp.Panel.Height / (double)pp.BgraBmp.Height : 1.0;
-            double a = tr.M11 * scaleX * kx;
-            double b = tr.M21 * scaleX * ky;
-            double c = tr.M12 * scaleY * kx;
-            double d = tr.M22 * scaleY * ky;
-            double tx = (tr.OffsetX - bounds.MinX) * scaleX;
-            double ty = (tr.OffsetY - bounds.MinY) * scaleY;
-            double det = (a * d) - (b * c);
-            if (Math.Abs(det) < 1e-10 || !double.IsFinite(det)) continue;
-
-            double invDet = 1.0 / det;
-            double invM11 = d * invDet;
-            double invM12 = -b * invDet;
-            double invM21 = -c * invDet;
-            double invM22 = a * invDet;
-
-            int srcW = pp.BgraBmp.Width;
-            int srcH = pp.BgraBmp.Height;
-
-            double pMinX = double.PositiveInfinity, pMinY = double.PositiveInfinity;
-            double pMaxX = double.NegativeInfinity, pMaxY = double.NegativeInfinity;
-            corners[0] = (0, 0);
-            corners[1] = (srcW, 0);
-            corners[2] = (srcW, srcH);
-            corners[3] = (0, srcH);
-            foreach (var (lx, ly) in corners)
+            var place = new PanelPlacement(pp.Panel!, masterWcs, pp.OriginalIndex);
+            var grid = PhotoGrid.Create(place, pp, bounds, scaleX, scaleY, outW, outH, cancellationToken);
+            if (grid != null)
             {
-                double sx = (a * lx) + (b * ly) + tx;
-                double sy = (c * lx) + (d * ly) + ty;
-                if (sx < pMinX) pMinX = sx;
-                if (sx > pMaxX) pMaxX = sx;
-                if (sy < pMinY) pMinY = sy;
-                if (sy > pMaxY) pMaxY = sy;
+                renderInfos.Add((grid, pp, pp.BgraBmp.GetPixels(), pp.BgraBmp.Width, pp.BgraBmp.Height, pp.BgraBmp.RowBytes));
             }
-
-            int ix0 = Math.Clamp((int)Math.Floor(pMinX) - 1, 0, outW - 1);
-            int ix1 = Math.Clamp((int)Math.Ceiling(pMaxX) + 1, 0, outW - 1);
-            int iy0 = Math.Clamp((int)Math.Floor(pMinY) - 1, 0, outH - 1);
-            int iy1 = Math.Clamp((int)Math.Ceiling(pMaxY) + 1, 0, outH - 1);
-            if (ix0 > ix1 || iy0 > iy1) continue;
-
-            renderInfos.Add((pp, invM11, invM12, invM21, invM22, tx, ty, ix0, ix1, iy0, iy1,
-                pp.BgraBmp.GetPixels(), srcW, srcH, pp.BgraBmp.RowBytes));
         }
 
         int completedRows = 0;
@@ -848,15 +781,10 @@ public static class ResultExporter
                 for (int k = 0; k < renderInfos.Count; k++)
                 {
                     var ri = renderInfos[k];
-                    if (py < ri.MinY || py > ri.MaxY || px < ri.MinX || px > ri.MaxX)
+                    if (!ri.Grid.At(px, py, out double ix, out double iy))
                     {
                         continue;
                     }
-
-                    double ux = px - ri.Tx;
-                    double uy = py - ri.Ty;
-                    double ix = (ri.InvM11 * ux) + (ri.InvM12 * uy);
-                    double iy = (ri.InvM21 * ux) + (ri.InvM22 * uy);
 
                     if (ix < 0.0 || ix > ri.SrcW - 1.0 || iy < 0.0 || iy > ri.SrcH - 1.0)
                     {
@@ -920,6 +848,66 @@ public static class ResultExporter
                 ReportProgress(progress, pct, "render", $"{outW} × {outH} px");
             }
         });
+    }
+
+    /// <summary>
+    /// For every output pixel, the pixel of a photo that belongs there. The exact place is worked out at the knots of a
+    /// grid and read off in between, where the sky bends by far less than a pixel.
+    /// </summary>
+    private sealed class PhotoGrid
+    {
+        private int _minX, _minY, _maxX, _maxY, _step, _columns;
+        private (float X, float Y)[] _knots = [];
+
+        public static PhotoGrid? Create(
+            PanelPlacement place, PreparedPanel photo, MosaicExportBounds bounds, float scaleX, float scaleY, int outW, int outH,
+            CancellationToken cancellationToken)
+        {
+            if (!(place.MinX <= place.MaxX) || !(place.MinY <= place.MaxY)) return null;
+            double left = (place.MinX - bounds.MinX) * scaleX, right = (place.MaxX - bounds.MinX) * scaleX;
+            double top = (place.MinY - bounds.MinY) * scaleY, bottom = (place.MaxY - bounds.MinY) * scaleY;
+            var grid = new PhotoGrid
+            {
+                _minX = Math.Clamp((int)Math.Floor(left) - 1, 0, outW - 1),
+                _maxX = Math.Clamp((int)Math.Ceiling(right) + 1, 0, outW - 1),
+                _minY = Math.Clamp((int)Math.Floor(top) - 1, 0, outH - 1),
+                _maxY = Math.Clamp((int)Math.Ceiling(bottom) + 1, 0, outH - 1),
+                // Small photos get a finer grid, so that the knots just outside them stay close to their edge.
+                _step = Math.Clamp((int)(Math.Min(right - left, bottom - top) / 48.0), 1, 16),
+            };
+            grid._columns = ((grid._maxX - grid._minX) / grid._step) + 2;
+            int rows = ((grid._maxY - grid._minY) / grid._step) + 2;
+            grid._knots = new (float, float)[grid._columns * rows];
+
+            // The bitmap may be a reduced copy of the photo.
+            double kx = photo.BgraBmp.Width / (double)Math.Max(1, photo.Panel!.Width);
+            double ky = photo.BgraBmp.Height / (double)Math.Max(1, photo.Panel.Height);
+            Parallel.For(0, rows, new ParallelOptions { CancellationToken = cancellationToken }, r =>
+            {
+                double y = ((grid._minY + (r * grid._step)) / (double)scaleY) + bounds.MinY;
+                for (int c = 0; c < grid._columns; c++)
+                {
+                    double x = ((grid._minX + (c * grid._step)) / (double)scaleX) + bounds.MinX;
+                    grid._knots[(r * grid._columns) + c] = place.ToPhoto(x, y, out double px, out double py)
+                        ? ((float)(px * kx), (float)(py * ky))
+                        : (float.NaN, float.NaN);
+                }
+            });
+            return grid;
+        }
+
+        public bool At(int x, int y, out double photoX, out double photoY)
+        {
+            photoX = photoY = 0;
+            if (x < _minX || x > _maxX || y < _minY || y > _maxY) return false;
+            int c = (x - _minX) / _step, r = (y - _minY) / _step;
+            double u = (x - _minX - (c * _step)) / (double)_step, v = (y - _minY - (r * _step)) / (double)_step;
+            int i = (r * _columns) + c;
+            var (a, b, d, e) = (_knots[i], _knots[i + 1], _knots[i + _columns], _knots[i + _columns + 1]);
+            photoX = ((1 - v) * (((1 - u) * a.X) + (u * b.X))) + (v * (((1 - u) * d.X) + (u * e.X)));
+            photoY = ((1 - v) * (((1 - u) * a.Y) + (u * b.Y))) + (v * (((1 - u) * d.Y) + (u * e.Y)));
+            return !double.IsNaN(photoX);
+        }
     }
 
     /// <summary>

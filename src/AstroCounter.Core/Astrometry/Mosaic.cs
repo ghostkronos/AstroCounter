@@ -609,6 +609,7 @@ public class MosaicProject
     {
         if (_panels.Count <= 1)
         {
+            _overlapLayout = null;
             for (int i = 0; i < _panels.Count; i++)
             {
                 var p = _panels[i];
@@ -624,27 +625,13 @@ public class MosaicProject
         var effectiveMasterWcs = masterWcs ?? ComputeMasterWcs() ?? _panels.FirstOrDefault(p => p.Wcs != null)?.Wcs;
 
         int count = _panels.Count;
-        var transforms = new (double M11, double M12, double M21, double M22, double OffsetX, double OffsetY)[count];
-        var invTransforms = new (double InvM11, double InvM12, double InvM21, double InvM22, double OffsetX, double OffsetY, bool Valid)[count];
+        // Called on every change of a slider too; the layout decides everything below.
+        var layout = _panels.Select(p => ((object)p, (object?)p.Wcs, p.IsVisible, p.IsSolved, p.Width, p.Height)).ToArray();
+        var canvas = effectiveMasterWcs == null ? default : (effectiveMasterWcs.CenterCoordinates, effectiveMasterWcs.PixelScaleArcsec,
+            effectiveMasterWcs.RotationDegrees, effectiveMasterWcs.ReferencePixelX, effectiveMasterWcs.ReferencePixelY);
+        if (_overlapLayout != null && _overlapCanvas == canvas && _overlapLayout.AsSpan().SequenceEqual(layout)) return;
 
-        for (int i = 0; i < count; i++)
-        {
-            var tr = GetPanelCanvasTransform(_panels[i], effectiveMasterWcs, i);
-            transforms[i] = tr;
-
-            double det = (tr.M11 * tr.M22) - (tr.M12 * tr.M21);
-            if (Math.Abs(det) > 1e-9)
-            {
-                invTransforms[i] = (
-                    tr.M22 / det,
-                    -tr.M12 / det,
-                    -tr.M21 / det,
-                    tr.M11 / det,
-                    tr.OffsetX,
-                    tr.OffsetY,
-                    true);
-            }
-        }
+        var places = _panels.Select((p, i) => new PanelPlacement(p, effectiveMasterWcs, i)).ToArray();
 
         const int samplesPerSide = MosaicPanel.PerimeterSampleCount / 4; // 64 samples per edge
         Span<double> interiorSamples = stackalloc double[] { 0.25, 0.50, 0.75 };
@@ -662,7 +649,7 @@ public class MosaicProject
                 continue;
             }
 
-            var tr = transforms[i];
+            var place = places[i];
             var mask = p.PerimeterOverlapMask;
             var depths = p.PerimeterOverlapDepth;
             bool anyOverlap = false;
@@ -676,7 +663,7 @@ public class MosaicProject
                 double t = (s + 0.5) / samplesPerSide;
                 double lx = t * p.Width;
                 double ly = 0;
-                float depth = MeasureUnderlyingOverlapDepth(lx, ly, 0.0, p.Height, tr, i, invTransforms);
+                float depth = MeasureUnderlyingOverlapDepth(lx, ly, 0.0, p.Height, place, i, places);
                 bool isInside = depth > 0f;
                 mask[s] = isInside;
                 depths[s] = depth;
@@ -691,7 +678,7 @@ public class MosaicProject
                 double t = (s + 0.5) / samplesPerSide;
                 double lx = p.Width;
                 double ly = t * p.Height;
-                float depth = MeasureUnderlyingOverlapDepth(lx, ly, -p.Width, 0.0, tr, i, invTransforms);
+                float depth = MeasureUnderlyingOverlapDepth(lx, ly, -p.Width, 0.0, place, i, places);
                 bool isInside = depth > 0f;
                 mask[idx] = isInside;
                 depths[idx] = depth;
@@ -706,7 +693,7 @@ public class MosaicProject
                 double t = 1.0 - ((s + 0.5) / samplesPerSide);
                 double lx = t * p.Width;
                 double ly = p.Height;
-                float depth = MeasureUnderlyingOverlapDepth(lx, ly, 0.0, -p.Height, tr, i, invTransforms);
+                float depth = MeasureUnderlyingOverlapDepth(lx, ly, 0.0, -p.Height, place, i, places);
                 bool isInside = depth > 0f;
                 mask[idx] = isInside;
                 depths[idx] = depth;
@@ -721,7 +708,7 @@ public class MosaicProject
                 double t = 1.0 - ((s + 0.5) / samplesPerSide);
                 double lx = 0;
                 double ly = t * p.Height;
-                float depth = MeasureUnderlyingOverlapDepth(lx, ly, p.Width, 0.0, tr, i, invTransforms);
+                float depth = MeasureUnderlyingOverlapDepth(lx, ly, p.Width, 0.0, place, i, places);
                 bool isInside = depth > 0f;
                 mask[idx] = isInside;
                 depths[idx] = depth;
@@ -740,9 +727,7 @@ public class MosaicProject
             {
                 double lx = 0;
                 double ly = t * p.Height;
-                double cx = (tr.M11 * lx) + (tr.M21 * ly) + tr.OffsetX;
-                double cy = (tr.M12 * lx) + (tr.M22 * ly) + tr.OffsetY;
-                if (IsPointInsideAnyOtherPanel(cx, cy, i, invTransforms))
+                if (IsUnderAnyOtherPanel(lx, ly, place, i, places))
                 {
                     overlap |= EdgeOverlap.Left;
                     break;
@@ -754,9 +739,7 @@ public class MosaicProject
             {
                 double lx = p.Width;
                 double ly = t * p.Height;
-                double cx = (tr.M11 * lx) + (tr.M21 * ly) + tr.OffsetX;
-                double cy = (tr.M12 * lx) + (tr.M22 * ly) + tr.OffsetY;
-                if (IsPointInsideAnyOtherPanel(cx, cy, i, invTransforms))
+                if (IsUnderAnyOtherPanel(lx, ly, place, i, places))
                 {
                     overlap |= EdgeOverlap.Right;
                     break;
@@ -768,9 +751,7 @@ public class MosaicProject
             {
                 double lx = t * p.Width;
                 double ly = 0;
-                double cx = (tr.M11 * lx) + (tr.M21 * ly) + tr.OffsetX;
-                double cy = (tr.M12 * lx) + (tr.M22 * ly) + tr.OffsetY;
-                if (IsPointInsideAnyOtherPanel(cx, cy, i, invTransforms))
+                if (IsUnderAnyOtherPanel(lx, ly, place, i, places))
                 {
                     overlap |= EdgeOverlap.Top;
                     break;
@@ -782,9 +763,7 @@ public class MosaicProject
             {
                 double lx = t * p.Width;
                 double ly = p.Height;
-                double cx = (tr.M11 * lx) + (tr.M21 * ly) + tr.OffsetX;
-                double cy = (tr.M12 * lx) + (tr.M22 * ly) + tr.OffsetY;
-                if (IsPointInsideAnyOtherPanel(cx, cy, i, invTransforms))
+                if (IsUnderAnyOtherPanel(lx, ly, place, i, places))
                 {
                     overlap |= EdgeOverlap.Bottom;
                     break;
@@ -793,104 +772,60 @@ public class MosaicProject
 
             p.OverlappingEdges = overlap;
         }
+
+        _overlapLayout = layout;
+        _overlapCanvas = canvas;
     }
+
+    private (object Panel, object? Wcs, bool Visible, bool Solved, int Width, int Height)[]? _overlapLayout;
+    private (CelestialCoordinates Center, double Scale, double Turn, double X, double Y) _overlapCanvas;
 
     private float MeasureUnderlyingOverlapDepth(
         double edgeLx, double edgeLy,
         double inwardVecX, double inwardVecY,
-        (double M11, double M12, double M21, double M22, double OffsetX, double OffsetY) tr,
+        PanelPlacement place,
         int currentPanelIndex,
-        (double InvM11, double InvM12, double InvM21, double InvM22, double OffsetX, double OffsetY, bool Valid)[] invTransforms)
+        PanelPlacement[] places)
     {
-        double edgeCx = (tr.M11 * edgeLx) + (tr.M21 * edgeLy) + tr.OffsetX;
-        double edgeCy = (tr.M12 * edgeLx) + (tr.M22 * edgeLy) + tr.OffsetY;
-
-        if (!IsPointInsideAnyUnderlyingPanel(edgeCx, edgeCy, currentPanelIndex, invTransforms))
-        {
-            return 0f;
-        }
+        if (!IsOverAnyLowerPanel(edgeLx, edgeLy)) return 0f;
 
         // Probe inward along the panel normal to find how deep the underlying panel extends
         float maxDepth = 0.02f;
         ReadOnlySpan<float> stepFractions = stackalloc float[] { 0.04f, 0.06f, 0.09f, 0.12f, 0.16f, 0.22f, 0.30f, 0.35f };
         foreach (float f in stepFractions)
         {
-            double px = edgeLx + (inwardVecX * f);
-            double py = edgeLy + (inwardVecY * f);
-            double cx = (tr.M11 * px) + (tr.M21 * py) + tr.OffsetX;
-            double cy = (tr.M12 * px) + (tr.M22 * py) + tr.OffsetY;
-            if (IsPointInsideAnyUnderlyingPanel(cx, cy, currentPanelIndex, invTransforms))
-            {
-                maxDepth = f;
-            }
-            else
-            {
-                break;
-            }
+            if (!IsOverAnyLowerPanel(edgeLx + (inwardVecX * f), edgeLy + (inwardVecY * f))) break;
+            maxDepth = f;
         }
         return maxDepth;
-    }
 
-    private bool IsPointInsideAnyUnderlyingPanel(
-        double cx, double cy, int currentPanelIndex,
-        (double InvM11, double InvM12, double InvM21, double InvM22, double OffsetX, double OffsetY, bool Valid)[] invTransforms)
-    {
-        for (int j = 0; j < currentPanelIndex; j++)
+        bool IsOverAnyLowerPanel(double lx, double ly)
         {
-            var other = _panels[j];
-            if (!other.IsVisible || other.Width <= 0 || other.Height <= 0) continue;
-
-            var inv = invTransforms[j];
-            if (!inv.Valid) continue;
-
-            double dx = cx - inv.OffsetX;
-            double dy = cy - inv.OffsetY;
-            double lx = (inv.InvM11 * dx) + (inv.InvM21 * dy);
-            double ly = (inv.InvM12 * dx) + (inv.InvM22 * dy);
-
-            // Require the point to be strictly inside the underlying panel's interior (1% inset)
-            // so flush outer sky borders (e.g. top/bottom edges of side-by-side tiles) are never feathered.
-            double insetX = other.Width * 0.01;
-            double insetY = other.Height * 0.01;
-            if (lx >= insetX && lx <= other.Width - insetX &&
-                ly >= insetY && ly <= other.Height - insetY)
+            if (!place.ToCanvas(lx, ly, out double cx, out double cy)) return false;
+            for (int j = 0; j < currentPanelIndex; j++)
             {
-                return true;
+                if (IsInside(j, cx, cy, places)) return true;
             }
+            return false;
         }
-        return false;
     }
 
-    private bool IsPointInsideAnyOtherPanel(
-        double cx, double cy, int currentPanelIndex,
-        (double InvM11, double InvM12, double InvM21, double InvM22, double OffsetX, double OffsetY, bool Valid)[] invTransforms)
+    private bool IsUnderAnyOtherPanel(double lx, double ly, PanelPlacement place, int currentPanelIndex, PanelPlacement[] places)
     {
+        if (!place.ToCanvas(lx, ly, out double cx, out double cy)) return false;
         for (int j = 0; j < _panels.Count; j++)
         {
-            if (j == currentPanelIndex) continue;
-            var other = _panels[j];
-            if (!other.IsVisible || other.Width <= 0 || other.Height <= 0) continue;
-
-            var inv = invTransforms[j];
-            if (!inv.Valid) continue;
-
-            double dx = cx - inv.OffsetX;
-            double dy = cy - inv.OffsetY;
-            double lx = (inv.InvM11 * dx) + (inv.InvM21 * dy);
-            double ly = (inv.InvM12 * dx) + (inv.InvM22 * dy);
-
-            // Require the point to be strictly inside the underlying panel's interior (1% inset)
-            // so flush outer sky borders (e.g. top/bottom edges of side-by-side tiles) are never feathered.
-            double insetX = other.Width * 0.01;
-            double insetY = other.Height * 0.01;
-            if (lx >= insetX && lx <= other.Width - insetX &&
-                ly >= insetY && ly <= other.Height - insetY)
-            {
-                return true;
-            }
+            if (j != currentPanelIndex && IsInside(j, cx, cy, places)) return true;
         }
         return false;
     }
+
+    /// <summary>
+    /// The point has to be 1% inside, so that outer edges that only touch (such as the top and bottom of photos
+    /// side by side) are never softened.
+    /// </summary>
+    private bool IsInside(int index, double cx, double cy, PanelPlacement[] places) =>
+        _panels[index].IsVisible && _panels[index].Width > 0 && _panels[index].Height > 0 && places[index].Covers(cx, cy, 0.01);
 
     public bool BringToFront(MosaicPanel panel)
     {
@@ -1189,8 +1124,8 @@ public class MosaicProject
     }
 
     /// <summary>
-    /// Computes the exact 2D affine matrix (M11, M12, M21, M22, OffsetX, OffsetY) that maps a panel's
-    /// local sensor pixels [0..Width, 0..Height] onto the unified 2D Master WCS canvas.
+    /// Computes a flat placement (M11, M12, M21, M22, OffsetX, OffsetY) of a panel's pixels [0..Width, 0..Height] on the
+    /// canvas. It is right in the middle of the photo only; <see cref="PanelPlacement"/> follows the sky out to the corners.
     /// Uses spherical local tangent basis at the panel center with bounded visual scaling so panels
     /// from different lenses/telescopes never blow up one photo into a giant background containing another.
     /// </summary>

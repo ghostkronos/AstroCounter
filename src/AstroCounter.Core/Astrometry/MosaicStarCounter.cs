@@ -429,12 +429,12 @@ public static class MosaicStarCounter
             panelDetails.Add(new PanelCountDetail(panel.Id, panel.Name, detections.Count, panelUnique));
         }
 
-        // Precompute exact 2D canvas affine transforms for each panel so every star sits 1:1 on its photo pixel in 2D
-        var panelTransforms = new Dictionary<string, (double M11, double M12, double M21, double M22, double OffsetX, double OffsetY)>(panels.Count);
+        // Every star sits on its own photo pixel, wherever the photo is drawn on the canvas.
+        var placements = new Dictionary<string, PanelPlacement>(panels.Count);
         for (int pIdx = 0; pIdx < allPanels.Count; pIdx++)
         {
             var p = allPanels[pIdx];
-            panelTransforms[p.Id] = MosaicProject.GetPanelCanvasTransform(p, projectionWcs, pIdx);
+            placements[p.Id] = new PanelPlacement(p, projectionWcs, pIdx);
         }
 
         // Project deduplicated stars into equirectangular or 2D master canvas coordinates
@@ -454,13 +454,8 @@ public static class MosaicStarCounter
             {
                 equirectangularProjection.EquatorialToCanvas(u.Sky.RaDegrees, u.Sky.DecDegrees, out px, out py);
             }
-            else if (panelTransforms.TryGetValue(u.FirstPanelId, out var tr))
-            {
-                // Transform local sensor pixel (LocalX, LocalY) through the exact same 2D affine matrix used to draw the photo bitmap
-                px = (u.LocalX * tr.M11) + (u.LocalY * tr.M21) + tr.OffsetX;
-                py = (u.LocalX * tr.M12) + (u.LocalY * tr.M22) + tr.OffsetY;
-            }
-            else if (projectionWcs == null || !projectionWcs.EquatorialToPixel(u.Sky, out px, out py))
+            else if (!((placements.TryGetValue(u.FirstPanelId, out var place) && place.ToCanvas(u.LocalX, u.LocalY, out px, out py)) ||
+                       (projectionWcs != null && projectionWcs.EquatorialToPixel(u.Sky, out px, out py))))
             {
                 continue;
             }
