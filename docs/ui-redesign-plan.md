@@ -204,3 +204,15 @@ Yer doğruluğu: yıldızı keskin karelerde sapma ortada 0,4-0,8, kenarda 0,4-0
 - Yapay kareler yeniden ölçüldü: 516/516 bulundu; ayrı 866 karede bulunan 405 → 454, kaybolan 0, yanlış yer 0.
 - Bedeli: yer bulunamayan fotoğrafta bir arama daha yapılır, süre yaklaşık iki katına çıkar. 35 mm balıkgözünde köşe sapması 0,1'den 2,4 piksele çıktı; gürültülü şehir göğünde bazı köşeler iyileşti, bazıları kötüleşti (en çok 73 piksel).
 - Testler: `HardPhotoTests.cs`.
+
+## 9. Saklanan sonuçlar ve birleştirilen fotoğrafın kareleri
+
+İşlenmiş bir fotoğraf her açılışta yeniden işlenmez. Sonuç, kullanıcı yeniden isteyene kadar olduğu gibi kalır.
+
+- **Saklananlar:** yer (aranıp bulunamadıysa o da), yıldız sayımı ve ölçülen kumlanma, haritadaki ortak sayım ve çizilmiş harita resmi. Son ikisi `map/` klasöründe birer dosyadır; neyden yapıldıkları değişince (`MapKey`) kendiliğinden yenilenir, harita boşalınca silinir. Bozuk ya da eksik dosya yeniden yapılır (`CheckedFile`: sonunda sağlama toplamı).
+- **Asıl fotoğrafın ekran resmi ayrıca saklanmaz:** 15 fotoğrafı okumak yaklaşık 0,8 sn tutuyor.
+- **Eski sayım:** Yöntem, ayar, model ya da sayım sürümü (`MosaicStarCounter.CountingVersion`) farklıysa eski sayım gösterilir, "güncel değil" denir ve "Yeniden say" önerilir. Kendiliğinden sayılmaz. Yıldız arama değişirse `CountingVersion`, yıldız birleştirme değişirse `MergingVersion`, harita çizimi değişirse `MapKey.DrawingVersion` artırılmalıdır.
+- **Dosyası değişen fotoğraf:** Eski yer ve sayım korunur, açıkça söylenir ve "Yeniden işle" önerilir. Boyutu da değiştiyse eski sonuçlar yeni resmin üzerine çizilmez ve harita kaydedilmez.
+- **Kareler:** Uygulamada birleştirilen fotoğrafın altında hangi karelerden yapıldığı yazar: birleştirilenler, kullanılmayanlar ve nedeni, dark ve flat kareler, yerinde olmayan dosyalar. Bu bilgi kaydedilmeden önce birleştirilenlerde yalnızca verilen kareler gösterilir ve hangilerinin kullanıldığının bilinmediği söylenir. Başka fotoğraflarda bu bölüm hiç yoktur.
+
+Ölçüm (15 fotoğraf, haritada 88.770 yıldız, aynı bilgisayar): açılış önce 32-33 sn, sonra yaklaşık 4 sn. Yeni sürümün ilk açılışı eski sayımları çevirdiği için yaklaşık 28 sn sürer.
